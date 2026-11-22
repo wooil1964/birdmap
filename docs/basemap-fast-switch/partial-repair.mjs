@@ -140,7 +140,10 @@ function checkInterruptions() {
     assert(r.name+' no exception',r.exceptions.length===0);
     assert(r.name+' satellite retained',r.state.active==='satellite'&&!r.state.locked);
     assert(r.name+' no stuck Leaflet batch',!r.native.loading&&r.native.noTilesToLoad);
-    assert(r.name+' can continue',a.length>=2);
+    // A 2 px pan keeps the tile in view: its in-flight repair is not cancelled and its 3 s answer heals the hole with
+    // that one request (re-audit D7). Every other case is interrupted and must start again.
+    if(r.name==='B_pan2_then_recover')assert(r.name+' pan keeps the in-flight repair',a.length===1&&r.native.ready.length===0&&r.view.loaded===r.view.total);
+    else assert(r.name+' can continue',a.length>=2);
     assert(r.name+' native completion precedes empty src',r.native.ready.every(e=>!e.empty&&e.loaded));
     assert(r.name+' concurrent bound',a.every(e=>e.active<=2));
     assert(r.name+' rolling bound',a.every(e=>a.filter(f=>f.t<=e.t&&e.t-f.t<1200).length<=8));
@@ -149,7 +152,7 @@ function checkInterruptions() {
     assert(r.name+' per-key bound',a.every(e=>e.attempt<=4));
     if(r.name!=='C_delayedX_persistentY')assert(r.name+' holes healed',r.view.loaded===r.view.total);
   }
-  for(const name of ['A_timeout_then_recover','B_pan2_then_recover','C_delayedX_persistentY','F_hidden_resume'])assert(name+' stopped tile settled',interruptionResults.find(r=>r.name===name).native.ready.length>0);
+  for(const name of ['A_timeout_then_recover','C_delayedX_persistentY','F_hidden_resume'])assert(name+' stopped tile settled',interruptionResults.find(r=>r.name===name).native.ready.length>0);
   const c=interruptionResults.find(r=>r.name==='C_delayedX_persistentY'),counts=Object.values(Object.groupBy(c.repairs.filter(e=>e.event==='start'),e=>e.key)).map(g=>g.length);
   assert('C delayed X heals while Y reaches cap',counts.includes(2)&&counts.includes(4)&&c.view.total-c.view.loaded===1);
   const d=interruptionResults.find(r=>r.name==='D_type_switch_resume');assert('D Base heals before satellite return',d.baseState.active==='vworld'&&d.baseState.reason==='ready');
