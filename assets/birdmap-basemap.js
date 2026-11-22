@@ -19,6 +19,11 @@
   // explicit retry. A batch of that type loading again starts the sequence over.
   var RECOVERY_DELAYS_MS = [60000, 120000, 240000, 480000];
   var SLOW_REPAIR_DELAY_MS = 900000;
+  // Failed tiles remembered for repair (each of VWorld and OSM). At the bound the oldest record goes, never one in flight
+  // or failed in the current view, so a new view's failures are always repaired and a long session stays bounded.
+  var REPAIR_HISTORY_MAX = 2048;
+  // A whole-layer recovery waits until the page has been online and visible this long (from whichever came last).
+  var NETWORK_RETRY_MS = 1000;
   // A recovery (which resets those pauses) needs a batch that ran to its end and left the current view loaded: at least
   // this share of its tiles without an error. A screen is 24 (1366x768) to 48 (1920x1080) tiles, so two to four stray
   // failures still count as recovered; a screen with more than one tile in ten missing, a cancelled batch or a single
@@ -102,6 +107,12 @@
     var failedKeys = new Map();
     var recoveries = new Map();
     var recoveryAttempts = new Map();
+    // Locks taken while the browser was offline, recoveries that came due while it was offline or hidden, the one hold
+    // running since the page became online and visible again, and whether it was both at the last such event.
+    var lockedOffline = new Set();
+    var recoveryDue = new Set();
+    var networkRetry = null;
+    var wasReady = true;
     var preference = savedPreference();
     var active = 'osm';
     var reason = 'preparing';
@@ -252,14 +263,16 @@
       overlayHandlers = null;
       overlayState = 'off';
       if (previous) {
+        stopRepairs(true, previous);
         if (handlers) previous.off(handlers);
         if (map.hasLayer(previous)) map.removeLayer(previous);
       }
     }
 
-    // Partial repairs share one budget across primary map types. They never enter the outage counters.
+    // Partial repairs share one budget across primary map types and the Hybrid overlay (two in flight, eight starts and
+    // one canary per rolling 60 s). They never enter the outage counters. Each layer keeps its own round (_repairRound).
     var repairHistory = new Map(), repairOrigins = new WeakMap(), repairTasks = new Set();
-    var repairStarts = [], canaryStarts = [], repairTimer = null, repairRound = null, repairEpoch = 0;
+    var repairStarts = [], canaryStarts = [], repairTimer = null, repairDue = Infinity, repairEpoch = 0;
     var repairMoving = false, repairMovedAt = -Infinity;
     var repairDocument = global.document || document;
     function repairNow() { return global.performance ? global.performance.now() : Date.now(); }
@@ -267,11 +280,27 @@
     function repairPause(n) { return (n < 4 ? RECOVERY_DELAYS_MS[n] : SLOW_REPAIR_DELAY_MS) + Math.random() * 15000; }
     function repairId(layer, key) { return lockId(layer._birdmapKind) + '|' + key; }
     function viewFailures(layer) { return layer._viewTiles().failed || []; }
-    function repairCurrent(task) { return current(task.token, task.layer) && task.epoch === repairEpoch; }
+    function repairLive(token, layer) { return layer === overlay ? overlayCurrent(token, layer) : current(token, layer); }
+    function repairCurrent(task) { return repairLive(task.token, task.layer) && task.epoch === repairEpoch; }
+    // The shown layers whose failed tiles may be repaired: the VWorld layer and its Hybrid overlay.
+    function repairLayers() {
+      return [vworld, overlay].filter(function (layer) { return layer && repairLive(generation, layer) && map.hasLayer(layer); });
+    }
+    // At the bound, drop the oldest record that `kept` does not protect.
+    function makeRoom(history, kept) {
+      if (history.size < REPAIR_HISTORY_MAX) return true;
+      var keys = history.keys(), next;
+      while (!(next = keys.next()).done) if (!kept(next.value)) { history.delete(next.value); return true; }
+      return false;
+    }
     function repairRecord(layer, key) {
-      var id = repairId(layer, key), record = repairHistory.get(id);
-      if (!record && repairHistory.size < 2048) {
-        record = { id: id, key: key, n: 0, next: repairNow() + repairPause(0) };
+      var id = repairId(layer, key), record = repairHistory.get(id), kept = new Set([id]);
+      if (!record && repairHistory.size >= REPAIR_HISTORY_MAX) {
+        repairTasks.forEach(function (task) { kept.add(task.record.id); });
+        repairLayers().forEach(function (shown) { viewFailures(shown).forEach(function (k) { kept.add(repairId(shown, k)); }); });
+      }
+      if (!record && makeRoom(repairHistory, function (other) { return kept.has(other); })) {
+        record = { id: id, key: key, n: 0, next: repairNow() + repairPause(0), offline: offline() };
         repairHistory.set(id, record);
       }
       return record;
@@ -279,6 +308,7 @@
     function clearRepairTimer() {
       if (repairTimer !== null) global.clearTimeout(repairTimer);
       repairTimer = null;
+      repairDue = Infinity;
     }
     function repairNotice(layer) {
       if (!current(generation, layer) || !map.hasLayer(layer) || loading) return;
@@ -290,53 +320,67 @@
       task.done = true;
       global.clearTimeout(task.timer);
       repairTasks.delete(task);
+      // A repair cancelled before its answer (Leaflet dropped its tile on a move, the page hid, the network went, the
+      // layer left) gets its attempt back; the request it sent still counts against the start budget. Only an answer or
+      // the 12 s timeout uses an attempt and its backoff.
       if (ok) repairHistory.delete(task.record.id);
+      else if (task.cancelled && !task.timedOut) task.record.n = Math.max(0, task.record.n - 1);
       else task.record.next = repairNow() + repairPause(task.record.n);
-      if (repairCurrent(task) && task.canary && repairRound === task.round) {
+      if (repairCurrent(task) && task.canary && task.layer._repairRound === task.round) {
         if (ok) task.round.ready = true;
-        else repairRound = null;
+        else task.layer._repairRound = null;
       }
+      // A finished task frees a slot either layer may be waiting for.
       later(function () {
-        if (!current(task.token, task.layer)) return;
-        repairNotice(task.layer);
-        scheduleRepair(task.token, task.layer);
+        if (vworld) repairNotice(vworld);
+        scheduleRepair();
       });
     }
-    function abortRepair(task, discard) {
+    function abortRepair(task, discard, timedOut) {
       if (task.done) return;
       // Prevent the old img completion callback from calling Leaflet a second time.
       task.cancelled = true;
+      task.timedOut = !!timedOut;
       if (task.el) L.DomEvent.off(task.el);
-      if (!discard && current(task.token, task.layer) && task.layer._tiles[task.key] && task.layer._tiles[task.key].el === task.el) {
+      if (!discard && repairLive(task.token, task.layer) && task.layer._tiles[task.key] && task.layer._tiles[task.key].el === task.el) {
         task.layer._tileReady(task.layer._tiles[task.key].coords, new Error('tile repair stopped'), task.el);
       }
       // Leaflet 1.9.3 ignores _tileReady once src is empty: settle the live tile before cancelling transport.
       if (task.el) task.el.src = L.Util.emptyImageUrl;
       completeRepair(task, false);
     }
-    function stopRepairs(discard) {
-      repairEpoch++;
-      clearRepairTimer();
-      repairRound = null;
-      Array.from(repairTasks).forEach(function (task) { abortRepair(task, discard); });
+    // Every repair, or (`only`) those of one layer that is leaving.
+    function stopRepairs(discard, only) {
+      if (!only) { repairEpoch++; clearRepairTimer(); }
+      [vworld, overlay, only].forEach(function (layer) { if (layer && (!only || layer === only)) layer._repairRound = null; });
+      Array.from(repairTasks).forEach(function (task) { if (!only || task.layer === only) abortRepair(task, discard); });
     }
-    function scheduleRepair(token, layer, delay) {
+    // One timer for both layers, at the earliest time either needs; it pumps each shown layer.
+    function scheduleRepair(delay) {
       if (delay !== undefined && !isFinite(delay)) return;
-      if (!current(token, layer) || !map.hasLayer(layer) || repairDocument.hidden || offline() || repairTimer !== null) return;
-      if (!viewFailures(layer).length && !repairRound) return;
-      repairTimer = global.setTimeout(function () { repairTimer = null; pumpRepairs(token, layer); }, Math.max(1, delay || 1));
+      if (destroyed || repairDocument.hidden || offline()) return;
+      if (!repairLayers().some(function (layer) { return layer._repairRound || viewFailures(layer).length; })) return;
+      var wait = Math.max(1, delay || 1), due = repairNow() + wait;
+      if (repairTimer !== null && repairDue <= due) return;
+      clearRepairTimer();
+      repairDue = due;
+      repairTimer = global.setTimeout(function () {
+        repairTimer = null;
+        repairDue = Infinity;
+        repairLayers().forEach(function (layer) { pumpRepairs(layer); });
+      }, wait);
     }
-    function pumpRepairs(token, layer) {
-      if (!current(token, layer) || !map.hasLayer(layer) || repairDocument.hidden || offline()) return;
+    function pumpRepairs(layer) {
+      if (repairLayers().indexOf(layer) < 0 || repairDocument.hidden || offline()) return;
       var now = repairNow();
       if (repairMoving) return; // moveend/zoomend wakes this queue.
-      if (layer._zoomRest || map._animatingZoom || (map.scrollWheelZoom && map.scrollWheelZoom._startTime)) return scheduleRepair(token, layer, 300);
-      if (now < repairMovedAt + 750) return scheduleRepair(token, layer, repairMovedAt + 750 - now);
+      if (layer._zoomRest || map._animatingZoom || (map.scrollWheelZoom && map.scrollWheelZoom._startTime)) return scheduleRepair(300);
+      if (now < repairMovedAt + 750) return scheduleRepair(repairMovedAt + 750 - now);
       // Normal activity owns the old inactivity deadline. A repair must not prolong it.
-      if (layer._unanswered() || loading || repairTasks.size >= 2) return;
+      if (loading || repairLayers().some(function (shown) { return shown._unanswered(); }) || repairTasks.size >= 2) return;
       repairStarts = repairStarts.filter(function (t) { return now - t < 60000; });
       canaryStarts = canaryStarts.filter(function (t) { return now - t < 60000; });
-      if (repairStarts.length >= 8) return scheduleRepair(token, layer, repairStarts[0] + 60000 - now);
+      if (repairStarts.length >= 8) return scheduleRepair(repairStarts[0] + 60000 - now);
       var failed = new Set(viewFailures(layer)), candidates = [], followers = [], earliest = Infinity;
       // Map insertion order is rotated only on an actual start: older due keys cannot starve.
       repairHistory.forEach(function (record) {
@@ -346,27 +390,28 @@
         // A successful canary covers the initial jitter of the whole view, but never skips a failed retry's backoff.
         if (record.next <= now || record.n === 0) followers.push(record);
       });
-      if (!repairRound) {
-        if (!candidates.length) return scheduleRepair(token, layer, earliest - now);
-        if (canaryStarts.length) return scheduleRepair(token, layer, canaryStarts[0] + 60000 - now);
-        repairRound = { ready: false, queue: followers.filter(function (r) { return r !== candidates[0]; }).slice(0, 7).map(function (r) { return { record: r, el: layer._tiles[r.key].el }; }) };
-        startRepair(token, layer, candidates[0], true);
+      var round = layer._repairRound;
+      if (!round) {
+        if (!candidates.length) return scheduleRepair(earliest - now);
+        if (canaryStarts.length) return scheduleRepair(canaryStarts[0] + 60000 - now);
+        layer._repairRound = { ready: false, queue: followers.filter(function (r) { return r !== candidates[0]; }).slice(0, 7).map(function (r) { return { record: r, el: layer._tiles[r.key].el }; }) };
+        startRepair(generation, layer, candidates[0], true);
         return;
       }
-      if (!repairRound.ready) return;
-      while (repairRound.queue.length && repairTasks.size < 2 && repairStarts.length < 8) {
-        var item = repairRound.queue.shift(), tile = layer._tiles[item.record.key];
-        if (tile && tile.el === item.el && failed.has(item.record.key) && (item.record.next <= now || item.record.n === 0)) startRepair(token, layer, item.record, false);
+      if (!round.ready) return;
+      while (round.queue.length && repairTasks.size < 2 && repairStarts.length < 8) {
+        var item = round.queue.shift(), tile = layer._tiles[item.record.key];
+        if (tile && tile.el === item.el && failed.has(item.record.key) && (item.record.next <= now || item.record.n === 0)) startRepair(generation, layer, item.record, false);
       }
-      if (!repairTasks.size) {
-        repairRound = null;
-        scheduleRepair(token, layer);
+      if (!Array.from(repairTasks).some(function (task) { return task.layer === layer; })) {
+        layer._repairRound = null;
+        scheduleRepair();
       }
     }
     function startRepair(token, layer, record, canary) {
       var key = record.key, previous = layer._tiles[key];
       if (!previous || !previous.loaded || previous.el.className.indexOf('leaflet-tile-loaded') >= 0) return;
-      var task = { token: token, layer: layer, epoch: repairEpoch, key: key, record: record, canary: canary, round: repairRound, done: false };
+      var task = { token: token, layer: layer, epoch: repairEpoch, key: key, record: record, canary: canary, round: layer._repairRound, done: false };
       // createTile consumes the permit before assigning img.src. Normal tiles created by _update stay normal.
       layer._birdmapRepair = task;
       var parent = previous.el.parentNode;
@@ -379,30 +424,76 @@
         }
         if (task.el) abortRepair(task, false);
         else completeRepair(task, false);
-        repairRound = null;
+        layer._repairRound = null;
       }
       finally { layer._birdmapRepair = null; }
-      if (task.done || !task.el) { repairRound = null; return; }
-      task.timer = global.setTimeout(function () { if (repairCurrent(task)) abortRepair(task, false); }, TILE_BATCH_TIMEOUT_MS);
+      if (task.done || !task.el) { layer._repairRound = null; return; }
+      task.timer = global.setTimeout(function () { if (repairCurrent(task)) abortRepair(task, false, true); }, TILE_BATCH_TIMEOUT_MS);
     }
-    function repairMoveStart() { repairMoving = true; stopRepairs(false); stopOsmRepairs(); }
+    // A move keeps repairs in flight: Leaflet keeps their tiles while they stay in view, and a tile it drops (out of range,
+    // another zoom level) cancels its repair without using an attempt (_dropRepairs). Nothing new starts until the move
+    // has ended and the 750 ms quiet period has passed.
+    function repairMoveStart() { repairMoving = true; clearRepairTimer(); stopOsmRepairs(); }
     function repairMoveEnd() {
       repairMoving = false; repairMovedAt = repairNow();
-      if (vworld) { repairNotice(vworld); scheduleRepair(generation, vworld, 750); }
+      if (vworld) repairNotice(vworld);
+      scheduleRepair(750);
       scheduleOsmRepair(750);
     }
     function repairVisibility() {
+      noteReadiness();
       if (repairDocument.hidden) { stopRepairs(false); stopOsmRepairs(); }
-      else { if (vworld) scheduleRepair(generation, vworld); scheduleOsmRepair(); }
+      else { scheduleRepair(); scheduleOsmRepair(); }
     }
 
     function offline() { return global.navigator && global.navigator.onLine === false; }
+    function clearNetworkRetry() {
+      if (networkRetry !== null) global.clearTimeout(networkRetry);
+      networkRetry = null;
+    }
+    // Online and visible. Becoming so (from offline or hidden, in either order) starts the one NETWORK_RETRY_MS hold;
+    // going offline or hidden cancels it. Repeated online or visibilitychange events while already ready change nothing,
+    // so they and the recovery timers never start a second attempt. An online event alone does not prove the Internet is
+    // back: a failure after the hold locks the layer again at its next pause.
+    function ready() { return !offline() && !repairDocument.hidden; }
+    function noteReadiness() {
+      var now = ready();
+      if (!now) clearNetworkRetry();
+      else if (!wasReady) {
+        clearNetworkRetry();
+        networkRetry = global.setTimeout(function () { networkRetry = null; resumeLocks(); }, NETWORK_RETRY_MS);
+      }
+      wasReady = now;
+    }
     function repairNetwork() {
+      noteReadiness();
       if (offline()) { stopRepairs(false); stopOsmRepairs(); return; }
-      if (vworld) scheduleRepair(generation, vworld);
+      // Tiles that failed while offline failed for the network, not VWorld: their first repair comes due at once (the
+      // canary and start permits still apply). A failure seen online keeps its pause.
+      repairHistory.forEach(function (r) { if (r.offline && r.n === 0) r.next = Math.min(r.next, repairNow() + 750); });
+      scheduleRepair();
       // Wake failed OSM tiles promptly without redrawing successful tiles or refunding request permits.
       osmFailures.forEach(function (r) { if (r.n < 4) r.next = Math.min(r.next, repairNow() + 750); });
       clearOsmTimer(); scheduleOsmRepair(750);
+    }
+    // At the end of the hold: locks taken offline are tried again in place of their pending recovery (whose attempt they
+    // give back), and recoveries that came due meanwhile run now (A-4, A-5). One reconcile for all of them.
+    function resumeLocks() {
+      if (destroyed || !ready() || networkRetry !== null) return;
+      var woke = false;
+      lockedOffline.forEach(function (id) {
+        if (!failedKeys.has(id)) return;
+        // The network failed, not VWorld: give back the attempt its pending (or deferred) recovery took.
+        if (recoveries.has(id) || recoveryDue.has(id)) recoveryAttempts.set(id, Math.max(0, (recoveryAttempts.get(id) || 0) - 1));
+        clearRecovery(id);
+        failedKeys.delete(id);
+        woke = true;
+      });
+      recoveryDue.forEach(function (id) { if (failedKeys.delete(id)) woke = true; });
+      lockedOffline.clear();
+      recoveryDue.clear();
+      // A user who chose OSM keeps it.
+      if (woke && preference !== 'osm') reconcile();
     }
 
     // The supplied OSM layer stays a normal Leaflet TileLayer. Repair only its failed visible tiles, with its own
@@ -485,7 +576,9 @@
         if (destroyed || !e || !e.coords) return;
         var key = osm._tileCoordsToKey(e.coords), tile = osm._tiles[key];
         if (!tile || tile.el !== e.tile) return;
-        if (!osmFailures.has(key) && osmFailures.size < 2048) osmFailures.set(key, { n: 0, next: repairNow() + osmPauses[0] });
+        if (!osmFailures.has(key) && makeRoom(osmFailures, function (k) { return k === key || osmTasks.has(k) || osmVisible(k); })) {
+          osmFailures.set(key, { n: 0, next: repairNow() + osmPauses[0] });
+        }
         if (osmTasks.has(key)) finishOsmRepair(key, false);
         else scheduleOsmRepair(osmPauses[0]);
       },
@@ -534,12 +627,15 @@
       recoveries.set(id, global.setTimeout(function () {
         recoveries.delete(id);
         if (destroyed || !failedKeys.has(id)) return;
+        // Offline, hidden or within the hold: no layer and no request now; the attempt runs at the end of the hold.
+        if (!ready() || networkRetry !== null) { recoveryDue.add(id); return; }
         failedKeys.delete(id);
         reconcile();
       }, RECOVERY_DELAYS_MS[attempt]));
     }
 
     function clearRecovery(id) {
+      recoveryDue.delete(id);
       if (!recoveries.has(id)) return;
       global.clearTimeout(recoveries.get(id));
       recoveries.delete(id);
@@ -566,19 +662,24 @@
       return view.total > 0 && view.loaded >= RECOVERED_SHARE * view.total;
     }
 
+    // Remember failed credentials only in memory. Changing views or providers
+    // cannot create an automatic retry loop for the same key in this session.
+    function lock(id, why) {
+      failedKeys.set(id, why);
+      if (offline()) lockedOffline.add(id);
+      else lockedOffline.delete(id);
+      scheduleRecovery(id);
+    }
+
     function fail(nextReason, token, layer) {
       if (!current(token, layer)) return;
-      // Remember failed credentials only in memory. Changing views or providers
-      // cannot create an automatic retry loop for the same key in this session.
-      failedKeys.set(lockId(vworldKind), nextReason);
-      scheduleRecovery(lockId(vworldKind));
+      lock(lockId(vworldKind), nextReason);
       showOsm(nextReason);
     }
 
     function failOverlay(token, layer) {
       if (!overlayCurrent(token, layer)) return;
-      failedKeys.set(lockId('overlay'), 'overlay_error');
-      scheduleRecovery(lockId('overlay'));
+      lock(lockId('overlay'), 'overlay_error');
       detachOverlay();
       overlayState = 'failed';
       if (active === 'hybrid') active = 'satellite';
@@ -699,11 +800,26 @@
       // view needs.
       _abortLoading: function () {
         tileProto._abortLoading.call(this);
+        this._dropRepairs();
         this._closeIdleBatch();
       },
       _removeTile: function (key) {
         tileProto._removeTile.call(this, key);
+        this._dropRepairs();
         this._closeIdleBatch();
+      },
+      // A repair whose tile Leaflet has dropped (panned out of range, another zoom level) is cancelled, not failed: its
+      // late answer reaches nothing (Leaflet emptied the img) and it frees its slot at once instead of after 12 s.
+      _dropRepairs: function () {
+        var layer = this;
+        Array.from(repairTasks).forEach(function (task) {
+          if (task.layer !== layer || task.done || !task.el) return;
+          var tile = layer._tiles[task.key];
+          if (tile && tile.el === task.el) return;
+          task.cancelled = true;
+          L.DomEvent.off(task.el);
+          completeRepair(task, false);
+        });
       },
       _closeIdleBatch: function () {
         var layer = this;
@@ -718,6 +834,7 @@
       },
       onRemove: function (target) {
         if (this === vworld) stopRepairs(true);
+        else if (this === overlay) stopRepairs(true, this);
         global.clearTimeout(this._zoomRest);
         this._zoomRest = null;
         var result = tileProto.onRemove.call(this, target);
@@ -758,42 +875,72 @@
         opts.zIndex = 3;
         layer = new SettlingTileLayer(template('overlay'), opts);
         overlay = layer;
-        var batch = 0;
+        // Its failed tiles are repaired like the primary layer's, within the same budget (A-3).
+        layer._birdmapKind = 'overlay';
+        var batch = 0, normalLoading = true;
         var failLater = function () { var mine = batch; later(function () { if (mine === batch) failOverlay(token, layer); }); };
+        var beginNormal = function () {
+          batch++;
+          overlayErrors = 0;
+          overlayBatchSuccesses = 0;
+          overlayBatchErrors = 0;
+          normalLoading = true;
+          overlayState = 'loading';
+          armOverlayDeadline(token, layer);
+        };
+        // As for the primary layer: a batch ends when its own tiles have answered, whatever repair is still in flight.
+        var finishNormal = function (e) {
+          if (!overlayCurrent(token, layer)) return;
+          if (!normalLoading) { scheduleRepair(); return; }
+          if (layer._unanswered()) return;
+          if (outage(overlayBatchErrors, overlayBatchSuccesses, 0, overlayDrawn)) return failLater();
+          normalLoading = false;
+          clearOverlayDeadline();
+          // Labels that really loaded show the overlay; only a finished, (nearly) whole view ends a recovery.
+          if (overlayBatchSuccesses > 0) overlayDrawn = true;
+          if (recovered(layer, e)) recoveryAttempts.delete(lockId('overlay'));
+          overlayState = overlayDrawn ? 'ready' : 'loading';
+          render();
+          scheduleRepair();
+        };
+        var normalAnswered = function (e) {
+          if (!e || !e.tile) return;
+          var mine = batch;
+          if (!layer._unanswered(e.tile)) later(function () { if (mine === batch) finishNormal(e); });
+        };
         overlayHandlers = {
+          tileloadstart: function (e) {
+            if (!overlayCurrent(token, layer) || repairOrigins.has(e.tile)) return;
+            if (!normalLoading) beginNormal();
+          },
           tileerror: function (e) {
             if (!overlayCurrent(token, layer)) return;
+            var task = e && repairOrigins.get(e.tile);
+            if (task) { completeRepair(task, false); return; }
+            if (e && e.coords) repairRecord(layer, layer._tileCoordsToKey(e.coords));
             overlayErrors++;
             overlayBatchErrors++;
             if (outage(overlayBatchErrors, overlayBatchSuccesses, layer._unanswered(e && e.tile), overlayDrawn)) failLater();
+            normalAnswered(e);
           },
-          tileload: function () {
+          tileload: function (e) {
             if (!overlayCurrent(token, layer)) return;
+            var task = e && repairOrigins.get(e.tile);
+            if (task) { completeRepair(task, true); return; }
+            if (e && e.coords) repairHistory.delete(repairId(layer, layer._tileCoordsToKey(e.coords)));
             overlayBatchSuccesses++;
             if (overlayDeadline !== null) armOverlayDeadline(token, layer);
+            normalAnswered(e);
           },
-          tileabort: function () {
-            if (overlayCurrent(token, layer) && overlayDeadline !== null) armOverlayDeadline(token, layer);
+          tileabort: function (e) {
+            if (!overlayCurrent(token, layer) || (e && repairOrigins.has(e.tile))) return;
+            if (overlayDeadline !== null) armOverlayDeadline(token, layer);
+            normalAnswered(e && { tile: e.tile, cancelled: true });
           },
           loading: function () {
-            if (!overlayCurrent(token, layer)) return;
-            batch++;
-            overlayErrors = 0;
-            overlayBatchSuccesses = 0;
-            overlayBatchErrors = 0;
-            overlayState = 'loading';
-            armOverlayDeadline(token, layer);
+            if (overlayCurrent(token, layer) && !layer._birdmapRepair) beginNormal();
           },
-          load: function (e) {
-            if (!overlayCurrent(token, layer)) return;
-            if (outage(overlayBatchErrors, overlayBatchSuccesses, 0, overlayDrawn)) return failLater();
-            clearOverlayDeadline();
-            // Labels that really loaded show the overlay; only a finished, (nearly) whole view ends a recovery.
-            if (overlayBatchSuccesses > 0) overlayDrawn = true;
-            if (recovered(layer, e)) recoveryAttempts.delete(lockId('overlay'));
-            overlayState = overlayDrawn ? 'ready' : 'loading';
-            render();
-          }
+          load: finishNormal
         };
         layer.on(overlayHandlers);
         armOverlayDeadline(token, layer);
@@ -841,7 +988,7 @@
         }
         function finishNormal(e) {
           if (!current(token, layer)) return;
-          if (!normalLoading) { repairNotice(layer); scheduleRepair(token, layer); return; }
+          if (!normalLoading) { repairNotice(layer); scheduleRepair(); return; }
           if (layer._unanswered()) return;
           if (outage(batchErrors, batchSuccesses, 0, drawn)) return failLater();
           normalLoading = false;
@@ -850,7 +997,7 @@
           if (recovered(layer, e)) recoveryAttempts.delete(lockId(kind));
           loading = !drawn;
           reason = batchErrors > 0 || viewFailures(layer).length ? 'partial_error' : drawn ? 'ready' : 'loading';
-          syncBackdrop(); render(); scheduleRepair(token, layer);
+          syncBackdrop(); render(); scheduleRepair();
         }
         function normalAnswered(e) {
           // Leaflet marks tile.loaded only after its event. Finish outside that event, for this batch only.
@@ -1007,6 +1154,7 @@
       if (destroyed) return;
       destroyed = true;
       clearSettle();
+      clearNetworkRetry();
       recoveries.forEach(function (timer) { global.clearTimeout(timer); });
       recoveries.clear();
       map.off('zoomend moveend', reconcile);
@@ -1042,6 +1190,7 @@
     map.on('zoomend moveend', reconcile);
     map.on('movestart zoomstart', repairMoveStart);
     map.on('moveend zoomend', repairMoveEnd);
+    wasReady = ready();
     if (repairDocument.addEventListener) repairDocument.addEventListener('visibilitychange', repairVisibility);
     if (global.addEventListener) { global.addEventListener('online', repairNetwork); global.addEventListener('offline', repairNetwork); }
     if (osm.on) osm.on(osmHandlers);

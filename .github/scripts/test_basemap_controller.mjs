@@ -124,6 +124,8 @@ function environment({ stored = null, blockedStorage = false, key = '', tileCrea
     answer(k,ok=true,l=created.at(-1)) { firing++;try{const el=l._tiles[k].el;el._done(ok?null:Error('fault'),el);}finally{firing--;}while(nextTurn.length)nextTurn.shift()(); },
     network(online) { window.navigator.onLine=online;network.get(online?'online':'offline')?.(); },
     networkListeners: network,
+    // The controller's TileLayer subclass methods (only createTile is copied onto the in-memory layers).
+    subclass: () => subclass,
     hide(value) { doc.hidden=value;doc.visibilitychange?.(); }
   };
 }
@@ -750,4 +752,107 @@ test('VWorld network return preserves backoff and the four fast attempts even af
   assert.equal(e.state().partialRetryActive, 0, 'network or visibility events do not reset exhausted fast retries');
   e.advance(900000 - 20); assert.equal(e.state().partialRetryActive, 1);
   e.answer('0:0:11'); e.advance(1); assert.equal(l._viewTiles().failed.length, 0); e.api.destroy();
+});
+
+// Re-audit 2026-11-21 defects D7, D8 and D10 (D9 needs the real overlay layer: docs/basemap-fast-switch/audit-recovery.mjs).
+test('re-audit D8: at the 2,048 bound a failure in the current view is still tracked and repaired', () => {
+  const e = environment({ key: 'LOCAL_TEST_KEY', partial: true }), l = e.faultView(1);
+  for (let i = 0; i < 2050; i++) { l.fire('loading'); l.unanswered = 1; l.fire('tileerror', { coords: { x: 10000 + i, y: 0, z: 11 }, tile: new Element('img') }); l.unanswered = 0; l.fire('tileload').fire('load'); }
+  const coords = { x: 50, y: 0, z: 11 }, el = new Element('img'); el.className = '';
+  l.keys.push('50:0:11'); l._tiles['50:0:11'] = { coords, el, loaded: 1 };
+  l.fire('loading'); l.unanswered = 1; l.fire('tileerror', { coords, tile: el }); l.unanswered = 0; l.fire('load');
+  assert.equal(e.state().partialRetryTracked, 2048, 'the history stays at its bound');
+  for (let t = 0; t < 80000 && l._viewTiles().failed.length; t += 100) {
+    e.advance(100);
+    for (const k of Object.keys(l._tiles)) if (!l._tiles[k].loaded && l._tiles[k].el._done) e.answer(k);
+  }
+  assert.deepEqual(l._viewTiles().failed, [], 'both holes of the current view repaired, the one failed after the bound included');
+  e.api.destroy(); assert.equal(e.timers.size + e.recoveries.size, 0);
+});
+test('re-audit D7: a move keeps a repair in flight; a tile Leaflet drops gives its attempt back, not its permit', () => {
+  const e = environment({ key: 'LOCAL_TEST_KEY', partial: true }), l = e.faultView(1);
+  e.advance(60000); assert.equal(e.state().partialRetryActive, 1);
+  e.map.fire('movestart'); e.map.fire('moveend'); assert.equal(e.state().partialRetryActive, 1, 'the move leaves the repair in flight');
+  e.answer('0:0:11'); e.advance(1); assert.deepEqual(l._viewTiles().failed, [], 'its answer is applied');
+  e.api.destroy();
+  const d = environment({ key: 'LOCAL_TEST_KEY', partial: true }), m = d.faultView(1), failed = m._tiles['0:0:11'];
+  d.advance(60000); assert.equal(d.state().partialRetryActive, 1);
+  // Leaflet drops the tile (panned out of range or another zoom level): cancelled, not failed.
+  d.map.fire('movestart'); delete m._tiles['0:0:11']; m._dropRepairs = d.subclass()._dropRepairs; m._dropRepairs();
+  assert.equal(d.state().partialRetryActive, 0, 'the slot is freed at once');
+  m._tiles['0:0:11'] = failed; d.map.fire('moveend');
+  // The attempt is back (no 120 s backoff); the canary permit is not (one per rolling 60 s).
+  d.advance(59999); assert.equal(d.state().partialRetryActive, 0, 'canary permit still used');
+  d.advance(2); assert.equal(d.state().partialRetryActive, 1, 'retried as the first attempt, not after the second pause');
+  d.api.destroy(); assert.equal(d.timers.size + d.recoveries.size, 0);
+});
+test('re-audit D10: a layer lost while offline is tried again a second after the network returns, its attempt given back', () => {
+  const fail3 = l => { l.fire('loading'); l.fire('tileerror'); l.fire('tileerror'); l.fire('tileerror'); };
+  const e = environment({ config: WORKER }); e.last().fire('tileload').fire('load');
+  e.network(false); fail3(e.last()); assert.deepEqual([e.state().active, e.state().locked], ['osm', true]);
+  const n = e.created.length;
+  for (let i = 0; i < 5; i++) { e.network(true); e.advance(500); e.network(false); e.advance(500); }
+  assert.equal(e.created.length, n, 'flaps shorter than a second request nothing');
+  e.network(true); e.advance(999); assert.equal(e.created.length, n);
+  e.advance(1); assert.deepEqual([e.created.length, e.state().active, e.recoveries.size], [n + 1, 'vworld', 0], 'one attempt, in place of the pending one');
+  fail3(e.last()); assert.deepEqual([...e.recoveries.values()].map(t => t.ms), [60000], 'a failure online starts at the first pause again');
+  e.network(false); e.network(true); e.advance(5000); assert.equal(e.created.length, n + 1, 'an online event does not retry a lock taken online');
+  e.api.destroy(); assert.equal(e.timers.size + e.recoveries.size, 0);
+  const o = environment({ config: WORKER }); o.last().fire('tileload').fire('load');
+  o.network(false); fail3(o.last()); o.api.setPreference('osm'); const k = o.created.length;
+  o.network(true); o.advance(5000); assert.deepEqual([o.created.length, o.state().active], [k, 'osm'], 'a user who chose OSM keeps it');
+  o.api.destroy();
+});
+test('re-audit A-4: tiles that failed while offline are repaired soon after the network returns; failures seen online keep their pause', () => {
+  const e = environment({ key: 'LOCAL_TEST_KEY', partial: true }); e.network(false); e.faultView(1); e.network(true);
+  e.advance(749); assert.equal(e.state().partialRetryActive, 0); e.advance(1); assert.equal(e.state().partialRetryActive, 1, 'first repair 750 ms after online');
+  e.api.destroy();
+  const s = environment({ key: 'LOCAL_TEST_KEY', partial: true }); s.faultView(1); s.network(false); s.network(true);
+  s.advance(59999); assert.equal(s.state().partialRetryActive, 0, 'a failure seen online keeps its 60 s pause');
+  s.advance(1); assert.equal(s.state().partialRetryActive, 1); s.api.destroy();
+});
+test('re-audit A-5: no automatic whole-layer recovery while offline or hidden; it runs once both clear, backoff kept', () => {
+  const fail3 = l => { l.fire('loading'); l.fire('tileerror'); l.fire('tileerror'); l.fire('tileerror'); };
+  for (const blocked of ['offline', 'hidden']) {
+    const e = environment({ config: WORKER }); e.last().fire('tileload').fire('load'); fail3(e.last());
+    const n = e.created.length;
+    if (blocked === 'offline') e.network(false); else e.hide(true);
+    e.recover(); assert.deepEqual([e.created.length, e.state().active], [n, 'osm'], 'no layer created while ' + blocked);
+    if (blocked === 'offline') e.network(true); else e.hide(false);
+    e.advance(999); assert.equal(e.created.length, n, 'nothing within a second of ' + blocked + ' clearing');
+    e.advance(1);
+    assert.deepEqual([e.created.length, e.state().active], [n + 1, 'vworld'], 'the due attempt runs a second after ' + blocked + ' clears');
+    fail3(e.last()); assert.deepEqual([...e.recoveries.values()].map(t => t.ms), [120000], 'that was the first attempt: the next pause is the second');
+    e.api.destroy(); assert.equal(e.timers.size + e.recoveries.size, 0);
+  }
+  const b = environment({ config: WORKER }); b.last().fire('tileload').fire('load'); fail3(b.last()); const k = b.created.length;
+  b.network(false); b.hide(true); b.recover(); b.network(true); b.advance(5000); assert.equal(b.created.length, k, 'online but hidden: still nothing');
+  b.hide(false); b.advance(999); assert.equal(b.created.length, k, 'shown, still within the second');
+  b.advance(1); assert.equal(b.created.length, k + 1, 'visible and online for a second: one attempt'); b.api.destroy();
+  const o = environment({ config: WORKER }); o.last().fire('tileload').fire('load'); fail3(o.last()); o.hide(true); o.recover();
+  o.api.setPreference('osm'); const j = o.created.length; o.hide(false);
+  assert.deepEqual([o.created.length, o.state().active], [j, 'osm'], 'a user who chose OSM keeps it'); o.api.destroy();
+});
+test('re-audit A-5b (Codex): online while hidden, shown 100 ms later: the one-second hold counts from being shown; no duplicate attempt', () => {
+  const fail3 = l => { l.fire('loading'); l.fire('tileerror'); l.fire('tileerror'); l.fire('tileerror'); };
+  const lockOffline = () => { const e = environment({ config: WORKER }); e.last().fire('tileload').fire('load'); e.network(false); fail3(e.last()); return e; };
+  // Codex: offline and hidden, the layer locks; online; 100 ms later shown.
+  const e = lockOffline(); e.hide(true); const n = e.created.length;
+  e.network(true); e.advance(100); e.hide(false);
+  e.advance(999); assert.equal(e.created.length, n, 'no layer within a second of being shown');
+  e.advance(1); assert.deepEqual([e.created.length, e.state().active], [n + 1, 'vworld'], 'one layer a second after shown');
+  e.network(true); e.hide(false); e.recover(); e.advance(5000); assert.equal(e.created.length, n + 1, 'repeated events and timers: no second attempt');
+  e.api.destroy(); assert.equal(e.timers.size + e.recoveries.size, 0);
+  // Its recovery timer comes due while hidden, then shown: still a second's hold.
+  const r = lockOffline(); r.hide(true); r.recover(); r.network(true); r.advance(3000); const k = r.created.length;
+  r.hide(false); r.advance(999); assert.equal(r.created.length, k); r.advance(1); assert.equal(r.created.length, k + 1); r.api.destroy();
+  // Hidden again within the hold: nothing until shown and a full second again.
+  const f = lockOffline(); const j = f.created.length; f.network(true); f.advance(600); f.hide(true); f.advance(5000);
+  assert.equal(f.created.length, j, 'hidden within the hold: nothing');
+  f.hide(false); f.advance(999); assert.equal(f.created.length, j); f.advance(1); assert.equal(f.created.length, j + 1); f.api.destroy();
+  // A lock taken online keeps its 60 s pause through a network blip while hidden and shown.
+  const o = environment({ config: WORKER }); o.last().fire('tileload').fire('load'); fail3(o.last()); const m = o.created.length;
+  o.hide(true); o.network(false); o.network(true); o.hide(false); o.advance(5000);
+  assert.deepEqual([o.created.length, [...o.recoveries.values()].map(t => t.ms)], [m, [60000]], 'online lock: no early attempt, 60 s pause kept');
+  o.api.destroy();
 });
