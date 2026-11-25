@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {canonicalDb,publicEnv,ORIGIN,jsonWithoutTimes} from './helpers.mjs';
+import {canonicalDb,publicEnv,ORIGIN,jsonMaskingTimes} from './helpers.mjs';
 import {confirmedIdentityAction,reporterKeySql,reporterNameSql,identityAutoAliasEnabled} from '../src/reporter-identity.js';
 import {adminStats} from '../src/admin-stats.js';
 import {handleRequest as publicHandle} from '../src/public.js';
@@ -132,9 +132,11 @@ test('auto-linked punctuation typo is normalized to the official name (no coordi
   assert.deepEqual(names.species,env===AUTO?['참새','호사비오리']:['참새']);
   assert.equal(names.unclassified,undefined);
   assert.equal(names.restricted,false);
-  // serverTime 등 시각 값의 초("…:36.316Z")가 '36.' 처럼 보이는 거짓 실패 방지: 시각 값만 빼고 검사한다.
-  const text=jsonWithoutTimes(names);
-  for(const key of ['lat','lon','36.','37.','127.'])assert.ok(!text.includes(key),key);
+  // 금지 필드(lat·lon)는 원본 응답에서, 좌표 숫자 조각은 계약상 시각 값만 가린 응답에서 검사한다
+  // (serverTime 의 초 "…:36.316Z" 가 '36.' 처럼 보이는 거짓 실패 방지).
+  const raw=JSON.stringify(names),masked=jsonMaskingTimes(names);
+  for(const key of ['lat','lon'])assert.ok(!raw.includes(key),key);
+  for(const key of ['36.','37.','127.'])assert.ok(!masked.includes(key),key);
   assert.equal(identity(db,D,env).k,env===AUTO?'group:'+group.groupId:'name:행복합니다');
  }
  assert.equal(select(db,'SELECT report_ids FROM reporter_identity_groups WHERE id=?',group.groupId).report_ids,original);

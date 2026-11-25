@@ -5,7 +5,7 @@ import { handleRequest } from "../src/public.js";
 import {
   ORIGIN,
   fakeDb,
-  jsonWithoutTimes,
+  jsonMaskingTimes,
   publicEnv,
   submitRequest,
   validBody,
@@ -352,10 +352,13 @@ test("제보자는 접수 번호로 상태만 확인한다", async () => {
   const body = await response.json();
   assert.equal(body.status, "pending");
   assert.equal(body.publicVisibility, "withheld");
-  const raw = jsonWithoutTimes(body);  // receivedAt 의 초·밀리초가 "37.2" 처럼 보이는 거짓 실패 방지
+  // 이름·종명·좌표 키는 원본 응답에서, 좌표 숫자 조각은 계약상 시각 값만 가린 응답에서 검사한다
+  // (receivedAt 의 초·밀리초 "…:37.254Z" 가 "37.2" 처럼 보이는 거짓 실패 방지).
+  const raw = JSON.stringify(body);
   assert.equal(raw.includes("홍길동"), false);
   assert.equal(raw.includes("넓적부리도요"), false);
-  assert.equal(raw.includes("37.2"), false);
+  assert.equal(/"(lat|lon)"/.test(raw), false);
+  assert.equal(jsonMaskingTimes(body).includes("37.2"), false);
 
   const missing = await handleRequest(
     new Request("https://reports.example/reports/22222222-2222-4222-8222-222222222222/status", { headers: ORIGIN }),
@@ -364,21 +367,31 @@ test("제보자는 접수 번호로 상태만 확인한다", async () => {
   assert.equal(missing.status, 404);
 });
 
-test("비노출 검사 보조: 값 전체가 ISO 시각인 문자열만 빼고 좌표·이름·날짜는 그대로 잡는다", () => {
+test("비노출 검사 보조: 계약상 시각 필드의 유효한 시각 값만 가리고, 키와 다른 모든 값은 그대로 검사한다", () => {
   const at = "2026-11-25T12:43:37.254Z", later = "2026-11-25T13:41:36.316Z";
   assert.equal(JSON.stringify({ receivedAt: at }).includes("37.2"), true, "예전 검사는 여기서 거짓 경보");
-  const timesOnly = jsonWithoutTimes({ receivedAt: at, decidedAt: null, publication: { serverTime: later }, list: [at] });
-  for (const needle of ["37.2", "37.", "36.", "12:43", "2026-11-25T"]) assert.equal(timesOnly.includes(needle), false, needle);
-  // 실제 좌표·이름·날짜는 시각과 함께 있어도 남는다.
-  assert.equal(jsonWithoutTimes({ receivedAt: at, lat: 37.2, lon: 126.5 }).includes("37.2"), true);
-  assert.equal(jsonWithoutTimes({ serverTime: later, spot: { lat: 36.5, lon: 127.1 } }).includes("36."), true);
-  assert.equal(jsonWithoutTimes({ serverTime: later, lat: 36.5 }).includes('"lat"'), true);
-  assert.equal(jsonWithoutTimes({ at, reporter: "홍길동", species: "넓적부리도요" }).includes("홍길동"), true);
-  assert.equal(jsonWithoutTimes({ observedOn: "2026-09-21" }).includes("2026-09-21"), true, "날짜만 있는 값은 시각이 아니다");
-  // 시각이 섞인 일반 문자열이나 시각처럼 생기지 않은 값은 지우지 않는다(좌표를 숨길 통로가 되지 않음).
-  assert.equal(jsonWithoutTimes({ note: "37.2 근처 " + at }).includes("37.2"), true);
-  assert.equal(jsonWithoutTimes({ receivedAt: "37.2" }).includes("37.2"), true);
-  assert.equal(jsonWithoutTimes({ receivedAt: "2026-11-25T37.2Z" }).includes("37.2"), true);
+  // 계약상 시각 필드(어느 깊이든)의 유효한 값만 가린다. 키 이름은 남는다.
+  const masked = jsonMaskingTimes({ receivedAt: at, decidedAt: null, generatedAt: at, publication: { serverTime: later },
+    update: { expiresAt: at, firstSeenAt: at, updatedAt: later, history: [{ status: "seen", at }] } });
+  for (const needle of ["37.2", "37.", "36.", "12:43"]) assert.equal(masked.includes(needle), false, needle);
+  for (const key of ["receivedAt", "decidedAt", "generatedAt", "serverTime", "expiresAt", "firstSeenAt", "updatedAt", "at"]) assert.equal(masked.includes('"' + key + '"'), true, key);
+  // 실제 좌표·이름은 시각과 함께 있어도 그대로 잡힌다.
+  assert.equal(jsonMaskingTimes({ receivedAt: at, lat: 37.2, lon: 126.5 }).includes("37.2"), true);
+  assert.equal(jsonMaskingTimes({ serverTime: later, spot: { lat: 36.5, lon: 127.1 } }).includes("36."), true);
+  assert.equal(jsonMaskingTimes({ serverTime: later, reporter: "홍길동" }).includes("홍길동"), true);
+  // 금지 필드에 시각 문자열이 들어가도 가려지지 않는다: 원본의 키 검사와 숫자 조각 검사 모두 잡는다.
+  const leak = { lat: at, lon: later };
+  assert.equal(/"(lat|lon)"/.test(JSON.stringify(leak)), true);
+  assert.equal(jsonMaskingTimes(leak).includes("37.2"), true);
+  assert.equal(jsonMaskingTimes(leak).includes("36."), true);
+  // 일반 필드의 시각 모양 문자열, 시각 필드의 유효하지 않은 값·시각이 아닌 값은 가리지 않는다.
+  assert.equal(jsonMaskingTimes({ note: at }).includes("37.2"), true);
+  assert.equal(jsonMaskingTimes({ observedAt: at, createdAt: at }).includes("37.2"), true, "계약 밖 필드");
+  assert.equal(jsonMaskingTimes({ receivedAt: "37.2" }).includes("37.2"), true);
+  assert.equal(jsonMaskingTimes({ receivedAt: "2026-11-25T37:12:00Z" }).includes("37:12"), true, "25시 이상");
+  assert.equal(jsonMaskingTimes({ receivedAt: "2026-02-30T12:37:20.000Z" }).includes("37:20"), true, "없는 날짜");
+  assert.equal(jsonMaskingTimes({ receivedAt: "37.2 " + at }).includes("37.2"), true, "시각이 섞인 문자열");
+  assert.equal(jsonMaskingTimes({ receivedAt: 37.2 }).includes("37.2"), true, "숫자 값");
 });
 
 test("공개 Worker 에는 승인 기능이 없다", async () => {
