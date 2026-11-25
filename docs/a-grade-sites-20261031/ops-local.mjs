@@ -38,7 +38,13 @@ try{
   fs.writeFileSync(targetPath,JSON.stringify({name:'local',account_id:'local',database_id:LOCAL_DB,environment:'staging'}));
   const ops=async mode=>{process.argv=[process.argv[0],'registry-ops.mjs',mode,targetPath,planPath];
     const exit=process.exit;let code=0;process.exit=c=>{code=c;throw Object.assign(Error('exit'),{exitCode:c});};
-    try{await import('./registry-ops.mjs?'+mode+(++runs));}catch(e){if(e.message!=='exit')throw e;}finally{process.exit=exit;}return code;};
+    // Feed the same historical registry to the operator's read-only plan.
+    const readFileSync=fs.readFileSync;
+    if(mode==='plan'){
+      fs.readFileSync=(filename,...options)=>filename==='index.html'?BATCH_HTML:readFileSync(filename,...options);
+    }
+    try{await import('./registry-ops.mjs?'+mode+(++runs));}catch(e){if(e.message!=='exit')throw e;}
+    finally{process.exit=exit;fs.readFileSync=readFileSync;}return code;};
   const count=async()=>(await db.prepare('SELECT COUNT(*) n FROM sites').first()).n;
   const reports=async()=>JSON.stringify((await db.prepare('SELECT * FROM reports').all()).results);
   const rep0=await reports();
