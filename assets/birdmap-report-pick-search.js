@@ -1,7 +1,7 @@
 (function (global) {
   'use strict';
   // Compact report-location panel: title + ×, then GPS + address/place search (Kakao Maps JavaScript SDK services).
-  // A result only moves the map; the report location is still set by a map tap or GPS (existing code paths).
+  // A result or a map tap places the one temporary point with a popup; only its '이 위치로 제보하기' opens the report form.
   // JavaScript key only (public by design, works only on the domains registered for app 1630711). Never a REST/Admin key.
   // Set to '' to switch search off; the compact panel, GPS and map picking keep working.
   var KAKAO_JS_KEY = '6c88cf4bb5c55c0b019e72ad7fded007';
@@ -84,14 +84,67 @@
   function choose(place) {
     closeList();
     input.blur();
-    var m = map(), go = function () {
+    var mine = token, m = map(), go = function () {
+      if (mine !== token) return;  // a map tap, another search or × came first: the newest action wins
       // A pending popup update can auto-pan the map away from the search result.
       m.closePopup();
       m.setView([place.lat, place.lon], 16, { animate: false });
+      // The result becomes the temporary point (same path as a map tap); the report form opens only from its button.
+      global.reportLocationSource = 'map'; global.reportPickError = '';
+      chosen = place;
+      global.setReportLocation(place.lat, place.lon);
+      global.startReportPicking();
     };
     // Leaflet ignores setView during a zoom animation (~250 ms after a zoom button or pinch): move once it ends.
     if (m._animatingZoom) m.once('zoomend', go); else go();
-    say('지도를 눌러 발견 지점을 지정하세요.', 'hint');
+  }
+
+  // Temporary-point popup: name, address, coordinates and '이 위치로 제보하기'. It lives on the existing single
+  // reportPickMarker, so replacing or clearing that marker removes the popup too. Nothing here is stored or sent.
+  var chosen = null, lookup = 0, lookupTimer = 0, LOOKUP_DELAY = 300;
+  var NO_ADDRESS = '주소를 확인할 수 없습니다. 좌표로 제보합니다.';
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
+  // One Kakao coord2Address call; any failure or no answer within TIMEOUT ends as ''.
+  function addressAt(lat, lon) {
+    var timer, late = new Promise(function (resolve) { timer = global.setTimeout(function () { resolve(''); }, TIMEOUT); });
+    var asked = services().then(function (s) {
+      return new Promise(function (resolve) {
+        new s.Geocoder().coord2Address(lon, lat, function (rows, status) {
+          var a = status === s.Status.OK && rows && rows[0];
+          resolve(a ? clean((a.road_address && a.road_address.address_name) || (a.address && a.address.address_name)) : '');
+        });
+      });
+    }, function () { return ''; });
+    return Promise.race([asked, late]).then(function (text) { global.clearTimeout(timer); return text; });
+  }
+  function pin(place) {
+    var marker = global.reportPickMarker, picked = global.reportPicked, mine = lookup;
+    if (!marker || !picked) return;
+    var box = el('div', 'rpsPop'), addr = el('div', 'rpsPopAddr'), button = el('button', 'rpsPopGo', '이 위치로 제보하기');
+    box.appendChild(el('b', '', place ? place.name : '선택한 위치'));
+    addr.textContent = place ? place.address : (KAKAO_JS_KEY ? '주소 확인 중…' : NO_ADDRESS);
+    if (addr.textContent) box.appendChild(addr);
+    box.appendChild(el('div', 'rpsPopCoord', '위도 ' + picked.lat + ' · 경도 ' + picked.lon));
+    button.type = 'button';
+    button.addEventListener('click', function () { marker.closePopup(); global.confirmReportLocation(); });
+    box.appendChild(button);
+    // No auto-pan: the map never moves on its own (PR #103), and a pan would slide this popup's button under a quick
+    // next tap. Near an edge the popup may be clipped; the panel's own '이 위치로 제보' button stays available.
+    marker.bindPopup(box, { className: 'rpsPopup', autoPan: false, closeOnClick: false, minWidth: 180, maxWidth: 240 });
+    // Existing opt-out (species-search report popups): stays a small popup at the point on phones, not the
+    // bottom detail sheet that would cover the report panel.
+    marker.getPopup()._birdmapReportLocation = true;
+    marker.openPopup();
+    if (place || !KAKAO_JS_KEY) return;
+    // Map taps only: one lookup after the taps settle; a newer point or a cleared marker drops it (no call, no update).
+    lookupTimer = global.setTimeout(function () {
+      if (mine !== lookup || global.reportPickMarker !== marker) return;
+      addressAt(picked.lat, picked.lon).then(function (text) {
+        if (mine !== lookup || global.reportPickMarker !== marker) return;
+        addr.textContent = text || NO_ADDRESS;
+        if (marker.isPopupOpen()) marker.getPopup().update();  // relayout only (autoPan is off)
+      });
+    }, LOOKUP_DELAY);
   }
 
   // Every Enter asks Kakao again: results are shown and dropped, never stored or cached (Kakao policy).
@@ -172,6 +225,15 @@
     };
     // A map tap / GPS fix (or closing) ends the search step; the typed text stays for a retry.
     global.stopReportPicking = function () { reset(false); return stop.apply(this, arguments); };
+    // Every new point (tap, search result, GPS) cancels the previous point's address lookup; GPS keeps its old look (no popup).
+    var setLocation = global.setReportLocation;
+    global.setReportLocation = function () {
+      var place = chosen, result;
+      chosen = null; lookup++; global.clearTimeout(lookupTimer);
+      result = setLocation.apply(this, arguments);
+      if (global.reportLocationSource === 'map') pin(place);
+      return result;
+    };
     var gps = document.getElementById('reportGpsPickBtn');
     gps.textContent = global.reportGpsIdleLabel(gps);
   }
