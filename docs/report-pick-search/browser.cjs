@@ -27,7 +27,9 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': mime(file), 'Cache-Control': 'no-store' }); res.end(fs.readFileSync(file));
   } catch { res.writeHead(404); res.end(); }
 });
-function check(value, name, evidence) { assert.ok(value, name + (evidence ? ': ' + JSON.stringify(evidence) : '')); checks.push({ name, ...(evidence ? { evidence } : {}) }); }
+// REPORT_PICK_SOFT=1 (local before/after comparison only): record failed checks and keep going.
+const SOFT = process.env.REPORT_PICK_SOFT === '1', softFailed = [];
+function check(value, name, evidence) { if (!value && SOFT) { softFailed.push(name); console.log('FAIL ' + name); return; } assert.ok(value, name + (evidence ? ': ' + JSON.stringify(evidence) : '')); checks.push({ name, ...(evidence ? { evidence } : {}) }); }
 
 // Fake Kakao Maps SDK served for dapi.kakao.com (same API shape: kakao.maps.load + services.Places/Geocoder/Status).
 const FAKE_SDK = `(function(){
@@ -110,12 +112,13 @@ const mapRect = async page => rect(page, '#' + await page.evaluate(() => map_701
 // Tap a map point dx px right of centre, above the panel; returns the expected coordinates.
 async function tapMap(page, touch, dx, dy = 0) {
   const map = await mapRect(page), panelTop = (await rect(page, '#reportPickPanel')).top;
-  const x = Math.round(map.x + map.w / 2 + dx);
-  let y = Math.round(map.y + Math.min(map.h / 2, panelTop - 60) + dy);
-  // A tap on the open popup is not a map tap (by design); short landscape maps need the tap just below it.
-  // Touch hit-testing snaps a few px onto nearby targets, so keep a 16 px margin around the popup.
-  const under = await page.evaluate(([x, y]) => { const q = document.querySelector('.rpsPopup'); if (!q || q.style.opacity === '0') return 0; const r = q.getBoundingClientRect(); return x > r.left - 16 && x < r.right + 16 && y > r.top - 16 && y < r.bottom + 16 ? r.bottom : 0; }, [x, y]);
-  if (under) y = Math.min(Math.round(under + 22 + Math.abs(dy) / 4), Math.round(panelTop - 8));
+  let x = Math.round(map.x + map.w / 2 + dx), y = Math.round(map.y + Math.min(map.h / 2, panelTop - 60) + dy);
+  // A tap on the open popup is not a map tap (by design). Touch hit-testing snaps a few px onto nearby targets,
+  // so keep a 16 px margin: step below the popup if there is room above the panel, else beside it.
+  // A fading popup still catches taps for 200 ms, so it counts too.
+  const r = await page.evaluate(([x, y]) => { const q = document.querySelector('.rpsPopup'); if (!q) return null; const r = q.getBoundingClientRect(); return x > r.left - 16 && x < r.right + 16 && y > r.top - 16 && y < r.bottom + 16 ? { l: r.left, r: r.right, b: r.bottom } : null; }, [x, y]);
+  if (r && r.b + 22 < panelTop - 8) y = Math.min(Math.round(r.b + 22 + Math.abs(dy) / 4), Math.round(panelTop - 8));
+  else if (r) x = r.l - 24 - Math.abs(dx) / 8 > map.x + 10 ? Math.round(r.l - 24 - Math.abs(dx) / 8) : Math.round(r.r + 24 + Math.abs(dx) / 8);
   const expected = await page.evaluate(([x, y]) => { const ll = map_7010a44f6ac2025090f0fe07508ed485.containerPointToLatLng([x, y]); return { lat: ll.lat, lon: ll.lng }; }, [x - map.x, y - map.y]);
   if (touch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y);
   return expected;
@@ -144,6 +147,7 @@ async function openPage(browser, origin, width, height, touch, { sdk = 'ok', key
     if (u.hostname === 'dapi.kakao.com' && u.pathname === '/v2/maps/sdk.js') {
       network.kakaoSdk++; page.sdkRequests.push(Object.fromEntries(u.searchParams));
       if (sdk === 'fail') return route.abort();
+      if (sdk === 'delay') await new Promise(resolve => setTimeout(resolve, 1500));  // SDK still loading when the user cancels
       return route.fulfill({ status: 200, contentType: 'text/javascript', body: sdk === 'broken' ? 'window.kakao = {};' : FAKE_SDK });
     }
     if (u.pathname.startsWith('/tiles/') || /(^|\.)tile\.openstreetmap\.org$/.test(u.hostname)) { network.syntheticTiles++; return route.fulfill({ status: 200, contentType: 'image/png', body: tile }); }
@@ -160,6 +164,91 @@ async function openPage(browser, origin, width, height, touch, { sdk = 'ok', key
   await page.waitForSelector('#reportPickPanel.rpsCompact', { state: 'visible' });
   return { page, label };
 }
+// The popup's report button is fully on screen and is the element actually hit at its centre.
+const buttonUsable = page => page.evaluate(() => {
+  const open = [...document.querySelectorAll('.rpsPopup')].filter(n => n.style.opacity !== '0');
+  const b = open[0] && open[0].querySelector('.rpsPopGo'); if (!b) return { ok: false };
+  const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y);
+  return { ok: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && !!hit && b.contains(hit), rect: { l: r.left, t: r.top, r: r.right, b: r.bottom }, hit: hit && (hit.id || String(hit.className)) };
+});
+const center = page => page.evaluate(() => { const c = map_7010a44f6ac2025090f0fe07508ed485.getCenter(); return { lat: c.lat, lon: c.lng, zoom: map_7010a44f6ac2025090f0fe07508ed485.getZoom() }; });
+async function tapAt(page, touch, x, y) { if (touch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); }
+
+// Codex review of PR #104 head 19d0fa1: reproduction checks for P1, P2 and P4 (P3 needs a slow SDK page).
+async function reviewDefects(page, label, touch, width, height) {
+  await page.evaluate(() => { window.__modalOpens = 0; const open = window.openReportModal; window.openReportModal = function () { __modalOpens++; return open.apply(this, arguments); }; });
+  const modal = () => page.evaluate(() => ({ opens: __modalOpens, shown: document.getElementById('reportModal').style.display === 'flex', coord: document.getElementById('reportCoord').textContent, picked: reportPicked }));
+
+  // P1: the fading popup of a replaced point must not confirm the new point.
+  await tapMap(page, touch, -60); await settle(page);
+  await tapMap(page, touch, 60, 30);
+  const stale = await page.evaluate(() => {
+    const old = [...document.querySelectorAll('.rpsPopup')].find(n => n.style.opacity === '0');
+    if (!old) return { found: false };
+    const b = old.querySelector('.rpsPopGo'); b.click();
+    return { found: true, disabled: b.disabled };
+  });
+  let m = await modal();
+  check(stale.found && stale.disabled && m.opens === 0 && !m.shown, label + ' P1 fading popup of a replaced point is disabled and cannot confirm', { stale, m });
+  // Double click on the current button opens the form once, with the coordinates the popup shows.
+  await settle(page);
+  const shown = (await temp(page)).pop.coord;
+  await page.evaluate(() => { const b = document.querySelector('.rpsPopup:not([style*="opacity: 0"]) .rpsPopGo'); b.click(); b.click(); });
+  m = await modal();
+  check(m.opens === 1 && m.shown && m.coord === shown && shown === '위도 ' + m.picked.lat + ' · 경도 ' + m.picked.lon, label + ' P1 double click opens the form once with the shown coordinates', { m, shown });
+  await page.evaluate(() => closeReportModal());
+
+  // P2: a GPS answer arriving after a newer choice (search, tap, ×) changes nothing.
+  const ui = () => page.evaluate(() => ({ picked: reportPicked, source: reportLocationSource, picking: document.body.classList.contains('reportPicking'), warn: document.getElementById('reportPickWarn').textContent,
+    gps: document.getElementById('reportGpsPickBtn').textContent, gpsDisabled: document.getElementById('reportGpsPickBtn').disabled }));
+  await page.click('#reportToggleBtn');
+  await page.evaluate(() => __mock.geo.length = 0);
+  await page.click('#reportGpsPickBtn');
+  await search(page, '쌍문역'); await page.locator('.rpsResults button').first().click();
+  let before = await ui();
+  check(before.picked.lat === 37.6486 && !before.gpsDisabled && before.gps === '현재 위치', label + ' P2 newer search releases the pending GPS button', before);
+  await page.evaluate(() => __mock.geo.at(-1).ok({ coords: { latitude: 35.0961, longitude: 128.9488, accuracy: 25 }, timestamp: Date.now() }));
+  let after = await ui();
+  check(JSON.stringify(after) === JSON.stringify(before), label + ' P2 late GPS success after a search changes nothing', { before, after });
+
+  await page.click('#reportGpsPickBtn');
+  const tapped = await tapMap(page, touch, -30, 20); await settle(page);
+  before = await ui();
+  await page.evaluate(() => __mock.geo.at(-1).error({ code: 1 }));
+  after = await ui();
+  check(near(before.picked, tapped) && JSON.stringify(after) === JSON.stringify(before) && after.warn === '', label + ' P2 late GPS failure after a tap changes nothing', { before, after });
+
+  await page.click('#reportGpsPickBtn');
+  await page.click('.rpsClose');
+  await page.evaluate(() => __mock.geo.at(-1).ok({ coords: { latitude: 35.0961, longitude: 128.9488, accuracy: 25 }, timestamp: Date.now() }));
+  after = await ui();
+  check(!after.picked && !after.picking && after.source === null, label + ' P2 late GPS success after × changes nothing', after);
+
+  // Normal GPS (no newer choice) still sets the location.
+  if (!(await ui()).picking) await page.click('#reportToggleBtn');
+  await page.click('#reportGpsPickBtn');
+  await page.evaluate(() => __mock.geo.at(-1).ok({ coords: { latitude: 35.0961, longitude: 128.9488, accuracy: 25 }, timestamp: Date.now() }));
+  after = await ui();
+  check(after.picked.lat === 35.0961 && after.source === 'gps' && after.picking, label + ' P2 normal GPS still works', after);
+
+  // P4: points near the left/right edges, just under the title box and just above the panel: button usable, map unmoved.
+  await search(page, '창동역'); await page.locator('.rpsResults button').first().click(); await page.waitForTimeout(250);
+  const map = await mapRect(page), panelTop = (await rect(page, '#reportPickPanel')).top, title = await rect(page, '#mapTitleBox');
+  const midY = Math.round(map.y + Math.min(map.h / 2, panelTop - 60) + 40);
+  const spots = { left: [map.x + 14, midY], right: [map.x + map.w - 14, midY + 20], 'under title': [Math.round(map.x + map.w / 2 + 50), Math.round(title.bottom + 14)], 'above panel': [Math.round(map.x + map.w / 2 - 50), Math.round(panelTop - 14)] };
+  for (const [name, [x, y]] of Object.entries(spots)) {
+    // Taps that would land on a control or the panel are not map taps; skip that spot rather than test the wrong thing.
+    const free = await page.evaluate(([x, y]) => { const n = document.elementFromPoint(x, y); return !!n && !!n.closest('.leaflet-container') && !n.closest('.leaflet-control,.rpsPopup'); }, [x, y]);
+    if (!free) { await page.evaluate(() => map_7010a44f6ac2025090f0fe07508ed485.closePopup()); }
+    const c0 = await center(page);
+    await tapAt(page, touch, x, y); await settle(page);
+    const usable = await buttonUsable(page), c1 = await center(page);
+    check(usable.ok && JSON.stringify(c0) === JSON.stringify(c1), label + ' P4 popup button usable at the ' + name + ' and the map does not move', { x, y, usable, c0, c1 });
+  }
+  await shot(page, label.replace(/ /g, '-'), 'p4-edges');
+  await page.click('.rpsClose');
+}
+
 // After a search failure: GPS and a map tap still set the location through the existing code.
 async function fallbackStillWorks(page, label, touch) {
   await page.click('#reportGpsPickBtn');
@@ -267,7 +356,8 @@ async function shot(page, label, name) { if (SHOTS) await page.screenshot({ path
         await shot(page, label, '4-picked');
 
         // Repeated taps: still one marker; the lookup waits for the taps to settle, so only the last point is asked.
-        for (const dx of [-40, 10, 45]) await tapMap(page, touch, dx);
+        // (popup closed between taps so a short landscape map has room; the subject is one marker and one lookup)
+        for (const dx of [-40, 10, 45]) { await page.evaluate(() => map_7010a44f6ac2025090f0fe07508ed485.closePopup()); await tapMap(page, touch, dx); }
         const last = (await state(page)).picked;
         await settle(page);
         s = await state(page);
@@ -433,6 +523,35 @@ async function shot(page, label, name) { if (SHOTS) await page.screenshot({ path
       finally { await page.close(); }
     }
 
+    // Review defects P1–P4 (Codex, PR #104 head 19d0fa1): stale popup confirm, late GPS, lookup after cancel, edge popups.
+    for (const [width, height, touch] of [[1440, 900, false], [390, 844, true], [844, 390, true]].filter(([w]) => !widths || widths.includes(w))) {
+      const { page, label } = await openPage(browser, origin, width, height, touch);
+      try { await reviewDefects(page, label + ' review', touch, width, height); console.log('PASS ' + label + ' review'); }
+      catch (error) { await page.screenshot({ path: path.join(OUT, 'failure-' + label + '-review.png') }).catch(() => {}); throw error; }
+      finally { await page.close(); }
+    }
+    for (const [width, height, touch] of [[1440, 900, false], [360, 800, true]].filter(([w]) => !widths || widths.includes(w))) {
+      const { page, label } = await openPage(browser, origin, width, height, touch, { sdk: 'delay' });
+      try {
+        // P3: × while the SDK is still loading for a tap lookup: no coord2Address call once it loads.
+        await tapMap(page, touch, 20); await settle(page);
+        check(page.sdkRequests.length === 1, label + ' tap lookup started the SDK load', page.sdkRequests.length);
+        await page.click('.rpsClose');
+        await page.waitForTimeout(2000);
+        const t = await temp(page);
+        check(t.coords === 0 && t.temps === 0 && t.popups === 0, label + ' P3 cancel during SDK load sends no reverse lookup', t);
+        // Two settled taps after the load: each is asked once (2 calls), and the popup shows the newest point.
+        await page.click('#reportToggleBtn');
+        await tapMap(page, touch, -20); await settle(page);
+        await tapMap(page, touch, 30, 30); await settle(page);
+        await page.waitForFunction(() => document.querySelector('.rpsPopAddr') && document.querySelector('.rpsPopAddr').textContent !== '주소 확인 중…', null, { timeout: 5000 });
+        const u = await temp(page), picked = await page.evaluate(() => reportPicked);
+        check(u.coords === 2 && u.pop.addr === '도로명 ' + picked.lat.toFixed(5), label + ' P3 after the load: one lookup per settled tap, newest address shown', u);
+        console.log('PASS ' + label);
+      } catch (error) { await page.screenshot({ path: path.join(OUT, 'failure-' + label + '.png') }).catch(() => {}); throw error; }
+      finally { await page.close(); }
+    }
+
     // Kakao outages on a PC and a phone: SDK blocked, SDK without kakao.maps, callbacks never answered, and no key at all.
     for (const [width, height, touch] of [[1440, 900, false], [360, 800, true]]) {
       for (const sdk of ['fail', 'broken']) {
@@ -475,5 +594,5 @@ async function shot(page, label, name) { if (SHOTS) await page.screenshot({ path
   check(network.missingCache.length === 0, 'all dependencies cached; no external requests continued', network);
 })().catch(error => { errors.push(error.stack); process.exitCode = 1; console.error(error); }).finally(() => {
   fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify({ passed: checks.length, failed: errors.length, checks, errors, network, scope: 'Actual Chrome and Leaflet; synthetic report API, GPS, tiles, Kakao Maps SDK and keyboard; no external requests' }, null, 2));
-  server.close(); console.log('PASS checks: ' + checks.length + '; errors: ' + errors.length);
+  server.close(); console.log('PASS checks: ' + checks.length + '; errors: ' + errors.length + (SOFT ? '; soft failures: ' + softFailed.length : ''));
 });

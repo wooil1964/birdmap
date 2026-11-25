@@ -105,9 +105,11 @@
   var NO_ADDRESS = '주소를 확인할 수 없습니다. 좌표로 제보합니다.';
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
   // One Kakao coord2Address call; any failure or no answer within TIMEOUT ends as ''.
-  function addressAt(lat, lon) {
+  // still() is checked again once the SDK has loaded: a point cancelled or replaced meanwhile sends nothing.
+  function addressAt(lat, lon, still) {
     var timer, late = new Promise(function (resolve) { timer = global.setTimeout(function () { resolve(''); }, TIMEOUT); });
     var asked = services().then(function (s) {
+      if (!still()) return '';
       return new Promise(function (resolve) {
         new s.Geocoder().coord2Address(lon, lat, function (rows, status) {
           var a = status === s.Status.OK && rows && rows[0];
@@ -126,25 +128,62 @@
     if (addr.textContent) box.appendChild(addr);
     box.appendChild(el('div', 'rpsPopCoord', '위도 ' + picked.lat + ' · 경도 ' + picked.lon));
     button.type = 'button';
-    button.addEventListener('click', function () { marker.closePopup(); global.confirmReportLocation(); });
+    function current() { return mine === lookup && global.reportPickMarker === marker; }
+    // Confirms only the point this popup shows: a replaced point's fading popup, or a second click, does nothing.
+    button.addEventListener('click', function () {
+      var now = global.reportPicked;
+      if (button.disabled || !current() || !now || now.lat !== picked.lat || now.lon !== picked.lon) return;
+      button.disabled = true;
+      marker.closePopup(); global.confirmReportLocation();
+    });
+    marker.once('remove', function () { button.disabled = true; });  // replaced or cleared: off at once, not after the fade
     box.appendChild(button);
     // No auto-pan: the map never moves on its own (PR #103), and a pan would slide this popup's button under a quick
-    // next tap. Near an edge the popup may be clipped; the panel's own '이 위치로 제보' button stays available.
+    // next tap. Near an edge placePopup moves the popup itself instead.
     marker.bindPopup(box, { className: 'rpsPopup', autoPan: false, closeOnClick: false, minWidth: 180, maxWidth: 240 });
     // Existing opt-out (species-search report popups): stays a small popup at the point on phones, not the
     // bottom detail sheet that would cover the report panel.
     marker.getPopup()._birdmapReportLocation = true;
     marker.openPopup();
+    // Measure after the caller has re-entered picking mode (setReportLocation leaves it for a moment, which
+    // briefly changes the phone top-bar layout); still before the next paint.
+    Promise.resolve().then(function () { if (current()) placePopup(marker); });
     if (place || !KAKAO_JS_KEY) return;
     // Map taps only: one lookup after the taps settle; a newer point or a cleared marker drops it (no call, no update).
     lookupTimer = global.setTimeout(function () {
-      if (mine !== lookup || global.reportPickMarker !== marker) return;
-      addressAt(picked.lat, picked.lon).then(function (text) {
-        if (mine !== lookup || global.reportPickMarker !== marker) return;
+      if (!current()) return;
+      addressAt(picked.lat, picked.lon, current).then(function (text) {
+        if (!current()) return;
         addr.textContent = text || NO_ADDRESS;
-        if (marker.isPopupOpen()) marker.getPopup().update();  // relayout only (autoPan is off)
+        placePopup(marker);
       });
     }, LOOKUP_DELAY);
+  }
+
+  // Keeps the popup and its button clear of the map edges, the title box, map controls and the report panel by
+  // moving the popup (its offset) only, never the map: above the point if it fits, else below, else as high as the
+  // button stays clear of what is underneath. A moved popup hides its tip.
+  var OBSTACLES = '#mapTitleBox,#togglePanelBtn,.leaflet-control-zoom,.birdmap-basemap,#reportPickPanel';
+  function placePopup(marker) {
+    var popup = marker.getPopup(), node = popup && popup.getElement(), m = map();
+    if (!node || !marker.isPopupOpen()) return;
+    popup.options.offset = [0, 7]; node.classList.remove('rpsShifted'); popup.update();  // Leaflet default position
+    var r = node.getBoundingClientRect(), box = m.getContainer().getBoundingClientRect();
+    var y = box.top + m.latLngToContainerPoint(marker.getLatLng()).y;
+    var dx = Math.max(0, box.left + 6 - r.left) || Math.min(0, box.right - 6 - r.right);
+    var left = r.left + dx, right = r.right + dx, top = box.top + 6, bottom = box.bottom - 6;
+    Array.prototype.forEach.call(document.querySelectorAll(OBSTACLES), function (n) {
+      var o = n.getBoundingClientRect();
+      if (!o.width || !o.height || o.right <= left || o.left >= right) return;
+      if ((o.top + o.bottom) / 2 < y) top = Math.max(top, o.bottom + 6); else bottom = Math.min(bottom, o.top - 6);
+    });
+    var h = r.height, want = r.top;
+    if (want < top) want = y + 12 + h <= bottom ? y + 12 : bottom - h;
+    want = Math.min(want, bottom - h);  // the button (bottom of the popup) wins when there is not room for all of it
+    var dy = Math.round(want - r.top);
+    dx = Math.round(dx);
+    if (!dx && !dy) return;
+    popup.options.offset = [dx, 7 + dy]; node.classList.add('rpsShifted'); popup.update();
   }
 
   // Every Enter asks Kakao again: results are shown and dropped, never stored or cached (Kakao policy).
