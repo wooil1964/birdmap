@@ -53,16 +53,22 @@ class ValidatorTimeContractTests(unittest.TestCase):
 
     def test_saved_batch_requires_regeneration_for_expanded_registry(self):
         runtime = load_runtime_sites()
+        runtime_ids = {str(site["id"]) for site in runtime}
         new_id = "248"
-        self.assertIn(new_id, {str(site["id"]) for site in runtime})
+        self.assertIn(new_id, runtime_ids)
         for document, weekly in ((self.document(), False), (copy.deepcopy(self.week), True)):
-            with self.subTest(weekly=weekly):
+            with self.subTest(weekly=weekly, batch="saved"):
                 document["sites"].pop(new_id, None)
-                expected_ids = set(document["sites"]) | {new_id}
-                expanded = [site for site in runtime if str(site["id"]) in expected_ids]
-                self.assertEqual({str(site["id"]) for site in expanded} - set(document["sites"]), {new_id})
                 with self.assertRaisesRegex(AssertionError, "IDs mismatch"):
-                    self.run_validator(document, weekly=weekly, runtime=expanded)
+                    self.run_validator(document, weekly=weekly, runtime=runtime)
+            with self.subTest(weekly=weekly, batch="only ID 248 missing"):
+                # Membership is checked before individual forecast records are validated.
+                document["sites"] = {
+                    site_id: document["sites"].get(site_id, {})
+                    for site_id in runtime_ids - {new_id}
+                }
+                with self.assertRaisesRegex(AssertionError, "IDs mismatch"):
+                    self.run_validator(document, weekly=weekly, runtime=runtime)
 
     def document(self):
         # Align synthetic input and evaluation explicitly; do not edit the source fixture.
