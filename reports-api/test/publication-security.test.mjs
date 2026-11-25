@@ -11,6 +11,7 @@ import { schemaReady } from '../src/canonical/control.js';
 import { publicationRevision, PUBLICATION_GUARDS } from '../src/publication.js';
 import { persistQuick } from '../src/canonical/persistence.js';
 import { shadowRead } from '../src/canonical/shadow.js';
+import { jsonWithoutTimes } from './helpers.mjs';
 
 const ORIGIN = 'https://wooil1964.github.io';
 const CONTRACT = 'publication-v1';
@@ -118,7 +119,8 @@ const post = (env, id, action, body, options = {}) => call(env, '/field-updates/
 const field = (sqlite, id) => sqlite.prepare('SELECT * FROM field_updates WHERE id=?').get(id);
 const events = (sqlite, id) => sqlite.prepare('SELECT * FROM field_update_events WHERE field_update_id=? ORDER BY rowid').all(id);
 const count = (sqlite, id) => sqlite.prepare('SELECT COUNT(*) AS n FROM field_update_confirmations WHERE field_update_id=?').get(id).n;
-function noCoordinates(result) { assert.equal(JSON.stringify(result.body).includes('37.123'), false); assert.equal(JSON.stringify(result.body).includes('127.456'), false); }
+// 시각 값만 빼고 검사한다: 실행 순간이 "…:37.123Z" 이면 시각 문자열이 좌표 '37.123' 과 겹치는 거짓 실패가 난다.
+function noCoordinates(result) { const text = jsonWithoutTimes(result.body); assert.equal(text.includes('37.123'), false); assert.equal(text.includes('127.456'), false); }
 
 test('publication: additive migration preserves canonical schemaReady and fresh schema contract', async () => {
   const before = fixture({ migrate: false });

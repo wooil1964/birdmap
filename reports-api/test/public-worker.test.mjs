@@ -5,6 +5,7 @@ import { handleRequest } from "../src/public.js";
 import {
   ORIGIN,
   fakeDb,
+  jsonWithoutTimes,
   publicEnv,
   submitRequest,
   validBody,
@@ -351,7 +352,7 @@ test("제보자는 접수 번호로 상태만 확인한다", async () => {
   const body = await response.json();
   assert.equal(body.status, "pending");
   assert.equal(body.publicVisibility, "withheld");
-  const raw = JSON.stringify(body);
+  const raw = jsonWithoutTimes(body);  // receivedAt 의 초·밀리초가 "37.2" 처럼 보이는 거짓 실패 방지
   assert.equal(raw.includes("홍길동"), false);
   assert.equal(raw.includes("넓적부리도요"), false);
   assert.equal(raw.includes("37.2"), false);
@@ -361,6 +362,23 @@ test("제보자는 접수 번호로 상태만 확인한다", async () => {
     publicEnv(fakeDb()),
   );
   assert.equal(missing.status, 404);
+});
+
+test("비노출 검사 보조: 값 전체가 ISO 시각인 문자열만 빼고 좌표·이름·날짜는 그대로 잡는다", () => {
+  const at = "2026-11-25T12:43:37.254Z", later = "2026-11-25T13:41:36.316Z";
+  assert.equal(JSON.stringify({ receivedAt: at }).includes("37.2"), true, "예전 검사는 여기서 거짓 경보");
+  const timesOnly = jsonWithoutTimes({ receivedAt: at, decidedAt: null, publication: { serverTime: later }, list: [at] });
+  for (const needle of ["37.2", "37.", "36.", "12:43", "2026-11-25T"]) assert.equal(timesOnly.includes(needle), false, needle);
+  // 실제 좌표·이름·날짜는 시각과 함께 있어도 남는다.
+  assert.equal(jsonWithoutTimes({ receivedAt: at, lat: 37.2, lon: 126.5 }).includes("37.2"), true);
+  assert.equal(jsonWithoutTimes({ serverTime: later, spot: { lat: 36.5, lon: 127.1 } }).includes("36."), true);
+  assert.equal(jsonWithoutTimes({ serverTime: later, lat: 36.5 }).includes('"lat"'), true);
+  assert.equal(jsonWithoutTimes({ at, reporter: "홍길동", species: "넓적부리도요" }).includes("홍길동"), true);
+  assert.equal(jsonWithoutTimes({ observedOn: "2026-09-21" }).includes("2026-09-21"), true, "날짜만 있는 값은 시각이 아니다");
+  // 시각이 섞인 일반 문자열이나 시각처럼 생기지 않은 값은 지우지 않는다(좌표를 숨길 통로가 되지 않음).
+  assert.equal(jsonWithoutTimes({ note: "37.2 근처 " + at }).includes("37.2"), true);
+  assert.equal(jsonWithoutTimes({ receivedAt: "37.2" }).includes("37.2"), true);
+  assert.equal(jsonWithoutTimes({ receivedAt: "2026-11-25T37.2Z" }).includes("37.2"), true);
 });
 
 test("공개 Worker 에는 승인 기능이 없다", async () => {

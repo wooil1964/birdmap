@@ -84,6 +84,14 @@ export function fakeDb(initialRows = []) {
 
 export const ORIGIN = { Origin: "https://wooil1964.github.io" };
 
+// 개인정보·좌표 비노출 문자열 검사용 직렬화. 값 전체가 ISO 시각인 문자열(receivedAt·serverTime·generatedAt 같은
+// 시계 값)만 빼고 나머지는 그대로 둔다. 실행한 순간의 초("…:37.254Z")가 좌표 조각("37.2")처럼 보여 생기던
+// 간헐 거짓 실패를 막는다. 좌표(숫자)·이름·날짜·시각이 섞인 일반 문자열은 지우지 않으므로 검사 강도는 같다.
+const ISO_INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/;
+export function jsonWithoutTimes(value) {
+  return JSON.stringify(value, (key, v) => (typeof v === "string" && ISO_INSTANT.test(v) ? undefined : v));
+}
+
 export function publicEnv(db, overrides = {}) {
   return {
     FIELD_NEWS_RETIRED: 'false', // historical field/D1 security fixtures only
