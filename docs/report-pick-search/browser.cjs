@@ -233,6 +233,16 @@ async function reviewDefects(page, label, touch, width, height) {
   after = await ui();
   check(after.picked.lat === 35.0961 && after.source === 'gps' && after.picking, label + ' P2 normal GPS still works', after);
 
+  // D1 (full review of 9cc66f1): confirming a popup is the newest choice; a GPS answer started before it changes nothing.
+  const pinned = await tapMap(page, touch, -40, 30); await settle(page);
+  const pinnedText = (await temp(page)).pop.coord;
+  await page.click('#reportGpsPickBtn');
+  await page.evaluate(() => document.querySelector('.rpsPopup:not([style*="opacity: 0"]) .rpsPopGo').click());
+  await page.evaluate(() => __mock.geo.at(-1).ok({ coords: { latitude: 35.0961, longitude: 128.9488, accuracy: 25 }, timestamp: Date.now() }));
+  m = await modal(); after = await ui();
+  check(m.shown && near(m.picked, pinned) && m.coord === pinnedText && after.source === 'map' && !after.gpsDisabled, label + ' D1 GPS started before the popup confirm changes nothing', { m, after, pinned, pinnedText });
+  await page.evaluate(() => closeReportModal()); await page.click('#reportToggleBtn');
+
   // P4: points near the left/right edges, just under the title box and just above the panel: button usable, map unmoved.
   await search(page, '창동역'); await page.locator('.rpsResults button').first().click(); await page.waitForTimeout(250);
   const map = await mapRect(page), panelTop = (await rect(page, '#reportPickPanel')).top, title = await rect(page, '#mapTitleBox');
@@ -357,13 +367,19 @@ async function shot(page, label, name) { if (SHOTS) await page.screenshot({ path
         check(s.lat === before.lat && s.lon === before.lon && s.zoom === before.zoom, label + ' tap popup and its late address never move the map', { before, after: s });
         await shot(page, label, '4-picked');
 
-        // Repeated taps: still one marker; the lookup waits for the taps to settle, so only the last point is asked.
+        // Repeated taps: still one marker; the lookup waits 300 ms after a tap, so only a tap left alone that long is asked.
         // (popup closed between taps so a short landscape map has room; the subject is one marker and one lookup)
+        // The page records when each point is set: a slow runner whose taps are more than 300 ms apart gets one lookup
+        // per settled tap by design, so the bound counts those gaps instead of failing on runner speed.
+        const sentBefore = s.coords;
+        await page.evaluate(() => { window.__setAt = []; const set = window.setReportLocation; window.setReportLocation = function () { __setAt.push(performance.now()); return set.apply(this, arguments); }; });
         for (const dx of [-40, 10, 45]) { await page.evaluate(() => map_7010a44f6ac2025090f0fe07508ed485.closePopup()); await tapMap(page, touch, dx); }
         const last = (await state(page)).picked;
         await settle(page);
         s = await state(page);
-        check(s.temps === 1 && s.popups === 1 && s.coords === 2 && s.pop.addr === '도로명 ' + last.lat.toFixed(5), label + ' repeated taps keep one marker and send one lookup', s);
+        const gaps = await page.evaluate(() => { const t = __setAt.splice(0); return t.slice(1).map((v, i) => Math.round(v - t[i])); });
+        const burst = s.coords - sentBefore, allowed = 1 + gaps.filter(g => g >= 300).length;
+        check(gaps.length === 2 && s.temps === 1 && s.popups === 1 && burst >= 1 && burst <= allowed && s.pop.addr === '도로명 ' + last.lat.toFixed(5), label + ' repeated taps keep one marker and send one lookup (plus one per gap over 300 ms)', { burst, allowed, gaps, s });
 
         // Lookups answered out of order: the older answer never overwrites the newer point.
         await page.evaluate(() => { __coordMode = 'hold'; __coordHeld.length = 0; });
