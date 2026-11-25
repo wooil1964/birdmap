@@ -52,13 +52,17 @@ class ValidatorTimeContractTests(unittest.TestCase):
                     return validator.validate(path)
 
     def test_saved_batch_requires_regeneration_for_expanded_registry(self):
-        runtime=load_runtime_sites()
-        for document,weekly in [(self.document(),False),(copy.deepcopy(self.week),True)]:
-            missing={str(s['id']) for s in runtime}-set(document['sites'])
-            if missing:
-                self.assertEqual(missing,{'235','236','237','238','240','241','242','243','244','245','247'})
-                with self.assertRaisesRegex(AssertionError,'IDs mismatch'):
-                    self.run_validator(document,weekly=weekly,runtime=runtime)
+        runtime = load_runtime_sites()
+        new_id = "248"
+        self.assertIn(new_id, {str(site["id"]) for site in runtime})
+        for document, weekly in ((self.document(), False), (copy.deepcopy(self.week), True)):
+            with self.subTest(weekly=weekly):
+                document["sites"].pop(new_id, None)
+                expected_ids = set(document["sites"]) | {new_id}
+                expanded = [site for site in runtime if str(site["id"]) in expected_ids]
+                self.assertEqual({str(site["id"]) for site in expanded} - set(document["sites"]), {new_id})
+                with self.assertRaisesRegex(AssertionError, "IDs mismatch"):
+                    self.run_validator(document, weekly=weekly, runtime=expanded)
 
     def document(self):
         # Align synthetic input and evaluation explicitly; do not edit the source fixture.
