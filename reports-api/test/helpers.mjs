@@ -84,6 +84,24 @@ export function fakeDb(initialRows = []) {
 
 export const ORIGIN = { Origin: "https://wooil1964.github.io" };
 
+// 개인정보·좌표 비노출 문자열 검사용 직렬화.
+// 응답 계약상 시각 필드에 든 유효한 ISO 시각 값만 "<시각>"으로 바꾸고 키 이름은 남긴다.
+//   상태 응답 receivedAt·decidedAt(public.js handleStatus), 목록 generatedAt, 공개 응답 serverTime(publication.js),
+//   현장 업데이트 expiresAt·firstSeenAt·updatedAt·history[].at(field-updates.js 공개 형태). 실행 순간의 초("…:37.254Z")가 좌표 조각("37.2")처럼
+// 보여 생기던 간헐 거짓 실패를 막는다. 다른 필드(lat·lon·note 등)에 든 시각 모양 문자열, 시각 필드의 유효하지 않은
+// 값은 그대로 검사한다. lat·lon 같은 금지 필드의 존재는 이 함수가 아니라 원본 응답(JSON.stringify)에서 검사한다.
+export const RESPONSE_TIME_FIELDS = Object.freeze(["receivedAt", "decidedAt", "generatedAt", "serverTime", "expiresAt", "firstSeenAt", "updatedAt", "at"]);
+const ISO_INSTANT = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d{1,9})?Z$/;
+export function isValidIsoInstant(value) {
+  const parts = typeof value === "string" && ISO_INSTANT.exec(value);
+  if (!parts) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 19) === parts[1];  // 2월 30일·25시 등 넘침 거부
+}
+export function jsonMaskingTimes(value) {
+  return JSON.stringify(value, (key, v) => (RESPONSE_TIME_FIELDS.includes(key) && isValidIsoInstant(v) ? "<시각>" : v));
+}
+
 export function publicEnv(db, overrides = {}) {
   return {
     FIELD_NEWS_RETIRED: 'false', // historical field/D1 security fixtures only
