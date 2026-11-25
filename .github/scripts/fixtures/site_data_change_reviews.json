@@ -1,5 +1,69 @@
 {
   "version": 1,
-  "changes": [],
+  "changes": [
+    {
+      "kind": "new_site",
+      "id": "248",
+      "baseCommit": "5aff2acdca5b39e232208d0ce9e67c51de2aa48d",
+      "reason": "Issue #100 관리자 승인에 따른 엑셀 적용 예외. 대표 지점은 망월3리마을회관 인근의 일반 위치 안내용이며 실제 출입과 주차는 미확인.",
+      "sources": [
+        "https://github.com/wooil1964/birdmap/issues/100",
+        "https://place.map.kakao.com/24053467",
+        "https://findby.co.kr/details/23016-287104271347-st-6592e0a414ee9c10098f6b0f",
+        "https://encykorea.aks.ac.kr/Article/E0001503",
+        "https://news.nate.com/view/20210331n29306"
+      ],
+      "recordDigest": "618e10cdc6f5106caa3201afde4c886980bf601b7858e40010e1bea3a675d669",
+      "coordinateChecks": {
+        "source": [
+          37.7473228,
+          126.3645355
+        ],
+        "kakao": [
+          37.7473228,
+          126.3645355
+        ],
+        "windy": [
+          37.7473228,
+          126.3645355
+        ],
+        "worker": [
+          37.7473228,
+          126.3645355
+        ]
+      },
+      "excelException": "https://github.com/wooil1964/birdmap/issues/100",
+      "speciesSources": {
+        "쇠기러기": [
+          "https://news.nate.com/view/20210331n29306"
+        ],
+        "큰기러기": [
+          "https://news.nate.com/view/20210331n29306"
+        ]
+      },
+      "historicalObservations": [
+        {
+          "species": "줄기러기",
+          "status": "사용자 제공 현장 정보. 관찰일·개체수·독립 출처 미확인.",
+          "source": "https://github.com/wooil1964/birdmap/issues/100"
+        },
+        {
+          "species": "분홍찌르레기",
+          "status": "사용자 제공 현장 정보. 관찰일·개체수·독립 출처 미확인.",
+          "source": "https://github.com/wooil1964/birdmap/issues/100"
+        },
+        {
+          "species": "회색기러기",
+          "status": "2021년 2월 26일 망월리 평야 관찰 기록.",
+          "source": "https://news.nate.com/view/20210331n29306"
+        },
+        {
+          "species": "흰이마기러기",
+          "status": "2021년 3월 4일 망월리 평야 관찰 기록. 보호 정책 적용.",
+          "source": "https://news.nate.com/view/20210331n29306"
+        }
+      ]
+    }
+  ],
   "protectedApprovals": []
 }

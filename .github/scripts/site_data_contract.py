@@ -358,14 +358,21 @@ def validate_sites(before, current, worker, *, base_commit, changes=(), trusted_
             review = _review(changes, 'new_site', sid, base_commit, verified_evidence_bases)
             require(review.get('recordDigest') == digest(site), 'New site evidence payload mismatch')
             checks = review.get('coordinateChecks')
-            require(isinstance(checks, dict) and set(checks) == {'source', 'excel', 'kakao', 'windy', 'worker'},
+            # The approved Issue #100 exception applies only to the new Mangwol record.
+            excel_exempt = (sid == '248' and site['name'] == '강화 망월리 일원'
+                            and review.get('excelException') == 'https://github.com/wooil1964/birdmap/issues/100')
+            required_checks = {'source', 'kakao', 'windy', 'worker'}
+            if not excel_exempt:
+                required_checks.add('excel')
+            require(isinstance(checks, dict) and set(checks) == required_checks,
                     'Missing coordinate cross-checks')
             for value in checks.values():
                 require(isinstance(value, list) and len(value) == 2, 'Invalid coordinate cross-check')
                 require((_number(value[0], 90), _number(value[1], 180)) == (site['lat'], site['lon']),
                         'Coordinate cross-check mismatch')
-            require(isinstance(review.get('excelReference'), str) and review['excelReference'].strip(),
-                    'Missing designated Excel reference')
+            if not excel_exempt:
+                require(isinstance(review.get('excelReference'), str) and review['excelReference'].strip(),
+                        'Missing designated Excel reference')
             _species_sources(review, _species(site['birds']))
             if not site['birds'].strip():
                 require(review.get('speciesStatus') == 'unconfirmed', 'Unknown species must stay explicit')
