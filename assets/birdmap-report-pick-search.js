@@ -84,7 +84,11 @@
   function choose(place) {
     closeList();
     input.blur();
-    var m = map(), go = function () { m.setView([place.lat, place.lon], 16, { animate: false }); };
+    var m = map(), go = function () {
+      // A pending popup update can auto-pan the map away from the search result.
+      m.closePopup();
+      m.setView([place.lat, place.lon], 16, { animate: false });
+    };
     // Leaflet ignores setView during a zoom animation (~250 ms after a zoom button or pinch): move once it ends.
     if (m._animatingZoom) m.once('zoomend', go); else go();
     say('지도를 눌러 발견 지점을 지정하세요.', 'hint');
