@@ -216,10 +216,25 @@ async function shot(page, label, name) { if (SHOTS) await page.screenshot({ path
         await search(page, '경남 창원시 의창구 동읍 월잠리 1');
         found = await page.$$eval('.rpsResults button', list => list.map(b => ({ name: b.querySelector('b').textContent, address: (b.querySelector('span') || {}).textContent })));
         check(found.length === 1 && found[0].name === '경남 창원시 의창구 동읍 월잠리 1' && found[0].address === undefined, label + ' lot-number address result', found);
-        // Chosen while a zoom animation is still running (a pinch or zoom button just before): the move still happens.
-        const animating = await page.evaluate(() => new Promise(resolve => { const m = map_7010a44f6ac2025090f0fe07508ed485; m.once('zoomanim', () => resolve(!!m._animatingZoom)); setTimeout(() => resolve('no zoomanim'), 1500); m.zoomOut(); }));
-        check(animating === true, label + ' zoom animation is running when the result is chosen', animating);
-        await page.locator('.rpsResults button').first().click();
+        // Keep the popup open until the deferred search move, then exercise a late update.
+        const transition = await page.evaluate(() => new Promise((resolve, reject) => {
+          const m = map_7010a44f6ac2025090f0fe07508ed485;
+          const popup = L.popup({ autoPan: true }).setLatLng(m.getCenter()).setContent('Regression popup').openOn(m);
+          const timeout = setTimeout(() => reject(new Error('zoom animation did not start')), 1500);
+          m.once('zoomanim', () => {
+            clearTimeout(timeout);
+            const animating = !!m._animatingZoom;
+            document.querySelector('.rpsResults button').click();
+            const openWhileDeferred = m.hasLayer(popup);
+            setTimeout(() => {
+              popup.update();
+              resolve({ animating, openWhileDeferred, openAfterUpdate: m.hasLayer(popup), autoPan: popup.options.autoPan });
+            }, 750);
+          });
+          m.zoomOut();
+        }));
+        const { animating, openWhileDeferred, openAfterUpdate, autoPan } = transition;
+        check(animating && openWhileDeferred && !openAfterUpdate && autoPan, label + ' deferred search closes the popup before the move and survives a late update', transition);
         await page.waitForFunction(() => Math.abs(map_7010a44f6ac2025090f0fe07508ed485.getCenter().lat - 35.3201) < 1e-4, null, { timeout: 3000 }).catch(() => {});
         s = await state(page);
         check(Math.abs(s.lat - 35.3201) < 1e-4 && Math.abs(s.lon - 128.6702) < 1e-4 && s.zoom === 16 && s.picked && s.source === 'map', label + ' address result moves the map (even mid zoom animation) and keeps the picked location', { ...s, animating });
