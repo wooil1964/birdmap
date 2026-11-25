@@ -52,13 +52,23 @@ class ValidatorTimeContractTests(unittest.TestCase):
                     return validator.validate(path)
 
     def test_saved_batch_requires_regeneration_for_expanded_registry(self):
-        runtime=load_runtime_sites()
-        for document,weekly in [(self.document(),False),(copy.deepcopy(self.week),True)]:
-            missing={str(s['id']) for s in runtime}-set(document['sites'])
-            if missing:
-                self.assertEqual(missing,{'235','236','237','238','240','241','242','243','244','245','247'})
-                with self.assertRaisesRegex(AssertionError,'IDs mismatch'):
-                    self.run_validator(document,weekly=weekly,runtime=runtime)
+        runtime = load_runtime_sites()
+        runtime_ids = {str(site["id"]) for site in runtime}
+        new_id = "248"
+        self.assertIn(new_id, runtime_ids)
+        for document, weekly in ((self.document(), False), (copy.deepcopy(self.week), True)):
+            with self.subTest(weekly=weekly, batch="saved"):
+                document["sites"].pop(new_id, None)
+                with self.assertRaisesRegex(AssertionError, "IDs mismatch"):
+                    self.run_validator(document, weekly=weekly, runtime=runtime)
+            with self.subTest(weekly=weekly, batch="only ID 248 missing"):
+                # Membership is checked before individual forecast records are validated.
+                document["sites"] = {
+                    site_id: document["sites"].get(site_id, {})
+                    for site_id in runtime_ids - {new_id}
+                }
+                with self.assertRaisesRegex(AssertionError, "IDs mismatch"):
+                    self.run_validator(document, weekly=weekly, runtime=runtime)
 
     def document(self):
         # Align synthetic input and evaluation explicitly; do not edit the source fixture.
