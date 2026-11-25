@@ -212,6 +212,8 @@ async function reviewDefects(page, label, touch, width, height) {
   check(JSON.stringify(after) === JSON.stringify(before), label + ' P2 late GPS success after a search changes nothing', { before, after });
 
   await page.click('#reportGpsPickBtn');
+  // Close the search popup first: on a short landscape map the test tap could otherwise land on its button (fonts differ on CI).
+  await page.evaluate(() => map_7010a44f6ac2025090f0fe07508ed485.closePopup()); await page.waitForTimeout(250);
   const tapped = await tapMap(page, touch, -30, 20); await settle(page);
   before = await ui();
   await page.evaluate(() => __mock.geo.at(-1).error({ code: 1 }));
