@@ -5486,7 +5486,8 @@ function reportsConfigured(){
 function reportMapClick(e){
   if(!reportPicking)return;
   // 확대/축소 등 지도 컨트롤 위의 클릭은 위치 선택으로 보지 않는다.
-  if(e.target&&e.target.closest&&e.target.closest('.leaflet-control'))return;
+  // 임시 위치 안내창(.rpsPopup)의 '이 위치로 제보하기' 버튼 클릭도 새 위치로 보지 않는다.
+  if(e.target&&e.target.closest&&e.target.closest('.leaflet-control,.rpsPopup'))return;
   // 마커 위를 클릭해도 위치를 찍을 수 있어야 하므로 Leaflet 보다 먼저 가로챈다.
   e.stopPropagation();
   e.preventDefault();
@@ -5670,7 +5671,15 @@ function setReportGpsInfo(text,kind){
   box.className='reportGpsInfo'+(kind?' '+kind:'');
 }
 
+/* 위치 선택 세대 번호. 새 위치·취소·GPS 요청마다 올라가며, 그 사이에 늦게 도착한 GPS 응답은 버린다(마지막 선택 우선). */
+var reportPickGen=0;
+function reportPickSupersede(){
+  reportPickGen++;
+  if(reportGpsBusy)setReportGpsBusy(false);   // 대기 중이던 GPS 버튼을 바로 되돌린다
+}
+
 function setReportLocation(lat,lon){
+  reportPickSupersede();
   setReportGpsInfo('','');
   reportPicked={lat:Number(lat.toFixed(6)),lon:Number(lon.toFixed(6))};
   if(reportPickMarker)map_7010a44f6ac2025090f0fe07508ed485.removeLayer(reportPickMarker);
@@ -5706,6 +5715,7 @@ function stopReportPicking(){
 }
 
 function clearReportPick(){
+  reportPickSupersede();
   if(reportPickMarker){
     map_7010a44f6ac2025090f0fe07508ed485.removeLayer(reportPickMarker);
     reportPickMarker=null;
@@ -5748,7 +5758,9 @@ function useCurrentReportLocation(){
   setReportGpsInfo('','');
   reportPickError='';
   updateReportPickBanner();
+  var gen=++reportPickGen;
   navigator.geolocation.getCurrentPosition(function(position){
+    if(gen!==reportPickGen)return;   // 그 사이 검색·지도 선택·취소가 있었다: 늦은 응답은 아무것도 바꾸지 않는다
     setReportGpsBusy(false);
     var c=position.coords,accuracy=Math.round(c.accuracy);
     reportLocationSource='gps';reportGpsAccuracy=accuracy;
@@ -5759,6 +5771,7 @@ function useCurrentReportLocation(){
     setReportGpsInfo('현재 위치 · 오차 약 '+accuracy+'m'+(accuracy>=100?'\nGPS 정확도가 낮습니다. 위치를 확인해 주세요.':''),accuracy>=100?'warn':'');
     updateReportPickBanner();
   },function(error){
+    if(gen!==reportPickGen)return;
     setReportGpsBusy(false);
     reportGpsFail(REPORT_GPS_MESSAGES[error&&error.code]||REPORT_GPS_MESSAGES[2]);
   },{enableHighAccuracy:true,timeout:10000,maximumAge:30000});
@@ -5766,6 +5779,7 @@ function useCurrentReportLocation(){
 
 function confirmReportLocation(){
   if(!reportPicked)return;
+  reportPickSupersede();   // 확정도 마지막 선택이다: 그 전에 시작된 GPS 응답은 확정한 좌표를 바꾸지 않는다
   stopReportPicking();
   openReportModal();
 }

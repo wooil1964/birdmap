@@ -1,7 +1,7 @@
 (function (global) {
   'use strict';
   // Compact report-location panel: title + ×, then GPS + address/place search (Kakao Maps JavaScript SDK services).
-  // A result only moves the map; the report location is still set by a map tap or GPS (existing code paths).
+  // A result or a map tap places the one temporary point with a popup; only its '이 위치로 제보하기' opens the report form.
   // JavaScript key only (public by design, works only on the domains registered for app 1630711). Never a REST/Admin key.
   // Set to '' to switch search off; the compact panel, GPS and map picking keep working.
   var KAKAO_JS_KEY = '6c88cf4bb5c55c0b019e72ad7fded007';
@@ -84,14 +84,106 @@
   function choose(place) {
     closeList();
     input.blur();
-    var m = map(), go = function () {
+    var mine = token, m = map(), go = function () {
+      if (mine !== token) return;  // a map tap, another search or × came first: the newest action wins
       // A pending popup update can auto-pan the map away from the search result.
       m.closePopup();
       m.setView([place.lat, place.lon], 16, { animate: false });
+      // The result becomes the temporary point (same path as a map tap); the report form opens only from its button.
+      global.reportLocationSource = 'map'; global.reportPickError = '';
+      chosen = place;
+      global.setReportLocation(place.lat, place.lon);
+      global.startReportPicking();
     };
     // Leaflet ignores setView during a zoom animation (~250 ms after a zoom button or pinch): move once it ends.
     if (m._animatingZoom) m.once('zoomend', go); else go();
-    say('지도를 눌러 발견 지점을 지정하세요.', 'hint');
+  }
+
+  // Temporary-point popup: name, address, coordinates and '이 위치로 제보하기'. It lives on the existing single
+  // reportPickMarker, so replacing or clearing that marker removes the popup too. Nothing here is stored or sent.
+  var chosen = null, lookup = 0, lookupTimer = 0, LOOKUP_DELAY = 300;
+  var NO_ADDRESS = '주소를 확인할 수 없습니다. 좌표로 제보합니다.';
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
+  // One Kakao coord2Address call; any failure or no answer within TIMEOUT ends as ''.
+  // still() is checked again once the SDK has loaded: a point cancelled or replaced meanwhile sends nothing.
+  function addressAt(lat, lon, still) {
+    var timer, late = new Promise(function (resolve) { timer = global.setTimeout(function () { resolve(''); }, TIMEOUT); });
+    var asked = services().then(function (s) {
+      if (!still()) return '';
+      return new Promise(function (resolve) {
+        new s.Geocoder().coord2Address(lon, lat, function (rows, status) {
+          var a = status === s.Status.OK && rows && rows[0];
+          resolve(a ? clean((a.road_address && a.road_address.address_name) || (a.address && a.address.address_name)) : '');
+        });
+      });
+    }, function () { return ''; });
+    return Promise.race([asked, late]).then(function (text) { global.clearTimeout(timer); return text; });
+  }
+  function pin(place) {
+    var marker = global.reportPickMarker, picked = global.reportPicked, mine = lookup;
+    if (!marker || !picked) return;
+    var box = el('div', 'rpsPop'), addr = el('div', 'rpsPopAddr'), button = el('button', 'rpsPopGo', '이 위치로 제보하기');
+    box.appendChild(el('b', '', place ? place.name : '선택한 위치'));
+    addr.textContent = place ? place.address : (KAKAO_JS_KEY ? '주소 확인 중…' : NO_ADDRESS);
+    if (addr.textContent) box.appendChild(addr);
+    box.appendChild(el('div', 'rpsPopCoord', '위도 ' + picked.lat + ' · 경도 ' + picked.lon));
+    button.type = 'button';
+    function current() { return mine === lookup && global.reportPickMarker === marker; }
+    // Confirms only the point this popup shows: a replaced point's fading popup, or a second click, does nothing.
+    button.addEventListener('click', function () {
+      var now = global.reportPicked;
+      if (button.disabled || !current() || !now || now.lat !== picked.lat || now.lon !== picked.lon) return;
+      button.disabled = true;
+      marker.closePopup(); global.confirmReportLocation();
+    });
+    marker.once('remove', function () { button.disabled = true; });  // replaced or cleared: off at once, not after the fade
+    box.appendChild(button);
+    // No auto-pan: the map never moves on its own (PR #103), and a pan would slide this popup's button under a quick
+    // next tap. Near an edge placePopup moves the popup itself instead.
+    marker.bindPopup(box, { className: 'rpsPopup', autoPan: false, closeOnClick: false, minWidth: 180, maxWidth: 240 });
+    // Existing opt-out (species-search report popups): stays a small popup at the point on phones, not the
+    // bottom detail sheet that would cover the report panel.
+    marker.getPopup()._birdmapReportLocation = true;
+    marker.openPopup();
+    // Measure after the caller has re-entered picking mode (setReportLocation leaves it for a moment, which
+    // briefly changes the phone top-bar layout); still before the next paint.
+    Promise.resolve().then(function () { if (current()) placePopup(marker); });
+    if (place || !KAKAO_JS_KEY) return;
+    // Map taps only: one lookup after the taps settle; a newer point or a cleared marker drops it (no call, no update).
+    lookupTimer = global.setTimeout(function () {
+      if (!current()) return;
+      addressAt(picked.lat, picked.lon, current).then(function (text) {
+        if (!current()) return;
+        addr.textContent = text || NO_ADDRESS;
+        placePopup(marker);
+      });
+    }, LOOKUP_DELAY);
+  }
+
+  // Keeps the popup and its button clear of the map edges, the title box, map controls and the report panel by
+  // moving the popup (its offset) only, never the map: above the point if it fits, else below, else as high as the
+  // button stays clear of what is underneath. A moved popup hides its tip.
+  var OBSTACLES = '#mapTitleBox,#togglePanelBtn,.leaflet-control-zoom,.birdmap-basemap,#reportPickPanel';
+  function placePopup(marker) {
+    var popup = marker.getPopup(), node = popup && popup.getElement(), m = map();
+    if (!node || !marker.isPopupOpen()) return;
+    popup.options.offset = [0, 7]; node.classList.remove('rpsShifted'); popup.update();  // Leaflet default position
+    var r = node.getBoundingClientRect(), box = m.getContainer().getBoundingClientRect();
+    var y = box.top + m.latLngToContainerPoint(marker.getLatLng()).y;
+    var dx = Math.max(0, box.left + 6 - r.left) || Math.min(0, box.right - 6 - r.right);
+    var left = r.left + dx, right = r.right + dx, top = box.top + 6, bottom = box.bottom - 6;
+    Array.prototype.forEach.call(document.querySelectorAll(OBSTACLES), function (n) {
+      var o = n.getBoundingClientRect();
+      if (!o.width || !o.height || o.right <= left || o.left >= right) return;
+      if ((o.top + o.bottom) / 2 < y) top = Math.max(top, o.bottom + 6); else bottom = Math.min(bottom, o.top - 6);
+    });
+    var h = r.height, want = r.top;
+    if (want < top) want = y + 12 + h <= bottom ? y + 12 : bottom - h;
+    want = Math.min(want, bottom - h);  // the button (bottom of the popup) wins when there is not room for all of it
+    var dy = Math.round(want - r.top);
+    dx = Math.round(dx);
+    if (!dx && !dy) return;
+    popup.options.offset = [dx, 7 + dy]; node.classList.add('rpsShifted'); popup.update();
   }
 
   // Every Enter asks Kakao again: results are shown and dropped, never stored or cached (Kakao policy).
@@ -172,6 +264,15 @@
     };
     // A map tap / GPS fix (or closing) ends the search step; the typed text stays for a retry.
     global.stopReportPicking = function () { reset(false); return stop.apply(this, arguments); };
+    // Every new point (tap, search result, GPS) cancels the previous point's address lookup; GPS keeps its old look (no popup).
+    var setLocation = global.setReportLocation;
+    global.setReportLocation = function () {
+      var place = chosen, result;
+      chosen = null; lookup++; global.clearTimeout(lookupTimer);
+      result = setLocation.apply(this, arguments);
+      if (global.reportLocationSource === 'map') pin(place);
+      return result;
+    };
     var gps = document.getElementById('reportGpsPickBtn');
     gps.textContent = global.reportGpsIdleLabel(gps);
   }
