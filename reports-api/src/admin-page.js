@@ -89,7 +89,10 @@ select.f-site optgroup{font-size:12px;color:#5a666e}
 .stable{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
 .stable th,.stable td{padding:6px 10px;border-bottom:1px solid #eef1f3;text-align:left}
 .stable th{background:#f6f7f8;font-weight:600}
-.stable td.n{text-align:right}
+.stable td.n,.usage-table th.n{text-align:right}
+.usage-table th,.usage-table td{padding-inline:clamp(8px,1.2vw,14px)}
+.usage-table th.n{width:9%;min-width:5ch}
+.usage-table-features th.n{width:22%}
 .linkbtn{background:none;border:0;color:#37618a;text-decoration:underline;cursor:pointer;font:inherit;padding:0;text-align:left}
 @media(max-width:560px){
   #stats{padding:10px 12px}
@@ -676,15 +679,15 @@ function renderUsage(body){
     return '<tr><td>'+esc(USAGE_LABEL[e.event]||e.event)+'</td><td class="n">'+esc(e.d7)+'</td><td class="n">'+esc(e.d30)+'</td></tr>';
   }).join('');
   var sites=body.sites.map(function(r){
-    return '<tr><td>'+esc(r.site_name||('ID '+r.site_id))+'</td><td>'+esc(r.site_id)+'</td><td class="n">'+esc(r.d7)+'</td><td class="n">'+esc(r.d30)+'</td>'
+    return '<tr><td>'+esc(r.site_name||('ID '+r.site_id))+'</td><td class="n">'+esc(r.site_id)+'</td><td class="n">'+esc(r.d7)+'</td><td class="n">'+esc(r.d30)+'</td>'
       +'<td class="n">'+esc(r.mobile)+'</td><td class="n">'+esc(r.desktop)+'</td><td class="n">'+esc(r.tablet)+'</td><td class="n">'+esc(r.other)+'</td></tr>';
   }).join('');
   out.innerHTML='<div class="snote">수집 시작 '+esc(body.trackingSince||'—')+' · 7일은 '+esc(body.window.day7)+'부터, 30일은 '+esc(body.window.day30)+'부터(KST). '
       +'제출 수는 제보 DB의 실제 접수 건수(수집 시작 이후만). 방문 수는 Cloudflare Web Analytics 대시보드에서 봅니다.</div>'
-    +'<h3 class="snote"><b>기능별</b></h3><div class="swrap"><table class="stable"><thead><tr><th>기능</th><th>7일</th><th>30일</th></tr></thead><tbody>'
+    +'<h3 class="snote"><b>기능별</b></h3><div class="swrap"><table class="stable usage-table usage-table-features"><thead><tr><th>기능</th><th class="n">7일</th><th class="n">30일</th></tr></thead><tbody>'
     +(events||'<tr><td colspan="3">아직 기록이 없습니다.</td></tr>')+'</tbody></table></div>'
     +'<h3 class="snote"><b>탐조지별</b> — 탐조지 팝업(상세) 열기 기준, 기기 구분은 30일 합계</h3>'
-    +'<div class="swrap"><table class="stable"><thead><tr><th>탐조지</th><th>ID</th><th>7일</th><th>30일</th><th>모바일</th><th>PC</th><th>태블릿</th><th>기타</th></tr></thead><tbody>'
+    +'<div class="swrap"><table class="stable usage-table"><thead><tr><th>탐조지</th><th class="n">ID</th><th class="n">7일</th><th class="n">30일</th><th class="n">모바일</th><th class="n">PC</th><th class="n">태블릿</th><th class="n">기타</th></tr></thead><tbody>'
     +(sites||'<tr><td colspan="8">아직 기록이 없습니다.</td></tr>')+'</tbody></table></div>';
 }
 
