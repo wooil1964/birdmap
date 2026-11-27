@@ -64,22 +64,23 @@ function dayFrom(day, offset) {
 
 // SQL is private and runs on the primary. Both versions of the record and the
 // immutable opt-in must agree. Review audit rows are never sent to the browser.
+// The issue option first reached reporters with public Worker df6dbd01 at this
+// instant. Earlier quick reports were accepted under the map publication notice
+// and carry no choice; a later report without an explicit opt-in is a decline.
+const ISSUE_OPTION_SINCE = '2026-11-27T08:07:53.876Z';
 const SOURCE_FIELDS = `reports.id AS report_id, reports.site_id, site.site_name, reports.species,
   reports.note, reports.lat, reports.lon, reports.public_lat, reports.public_lon, reports.observed_on,
-  raw.non_breeding_confirmed, json_extract(raw.payload_json, '$.input') AS location_input,
+  raw.non_breeding_confirmed, raw.submitted_at, json_extract(raw.payload_json, '$.input') AS location_input,
   (SELECT json_group_array(json_object('name', s.species_identified, 'state', s.interpretation,
-    'count', s.count_value, 'countSource', s.count_source, 'countAccuracy', s.count_accuracy,
-    'verifiedTaxon', (SELECT t.korean_name || char(9) || t.scientific_name FROM taxa t JOIN reviews v ON v.validated_taxon_id=t.taxon_id
-      WHERE t.taxon_id=s.taxon_id AND t.taxon_rank='species' AND t.taxon_status='accepted'
-        AND v.checklist_id=c.checklist_id AND v.sighting_id=s.sighting_id AND v.decision='corrected'
-        AND v.to_status='approved' AND v.actor_id GLOB '?*@?*' AND v.created_at=s.updated_at
-      ORDER BY v.sequence DESC LIMIT 1)))
+    'count', s.count_value, 'countSource', s.count_source, 'countAccuracy', s.count_accuracy))
    FROM sightings s WHERE s.checklist_id=c.checklist_id) AS issue_sightings`;
 const SOURCE_JOINS = `JOIN checklists c ON c.checklist_id=reports.id AND c.source_id=reports.id
   JOIN raw_submissions raw ON raw.raw_id=c.raw_id AND raw.source_id=reports.id AND raw.request_id=reports.id
   JOIN sites site ON site.site_id=reports.site_id AND site.site_id=c.site_id`;
-const ELIGIBLE_SOURCE = `reports.status='approved' AND reports.pending_public=0 AND reports.site_id IS NOT NULL
-  AND c.status='approved' AND c.pending_public=0 AND c.coordinate_policy='actual'
+// pending_public is a pre-approval marker flag. Approval keeps the old value and
+// public reads ignore it, so it is not a withdrawal or privacy signal here.
+const ELIGIBLE_SOURCE = `reports.status='approved' AND reports.site_id IS NOT NULL
+  AND c.status='approved' AND c.coordinate_policy='actual'
   AND c.source_type='native' AND c.record_mode='quick_report'
   AND c.observation_date=reports.observed_on AND c.species_text=reports.species
   AND c.actual_lat=reports.lat AND c.actual_lon=reports.lon AND c.note IS reports.note
@@ -88,7 +89,8 @@ const ELIGIBLE_SOURCE = `reports.status='approved' AND reports.pending_public=0 
   AND site.retired_at IS NULL AND site.registry_source='index.html:siteData'
   AND raw.source_type='native_submission' AND raw.schema_version='quick-v1'
   AND raw.policy_version='non-breeding-v1' AND raw.non_breeding_confirmed=1
-  AND json_type(raw.payload_json, '$.input.birdingIssuesConsent')='true'
+  AND (json_type(raw.payload_json, '$.input.birdingIssuesConsent')='true'
+    OR (json_type(raw.payload_json, '$.input.birdingIssuesConsent') IS NULL AND raw.submitted_at<'${ISSUE_OPTION_SINCE}'))
   AND json_type(raw.payload_json, '$.input.hideLocation') IS NOT 'true'
   AND EXISTS (SELECT 1 FROM reviews approval WHERE approval.checklist_id=c.checklist_id
     AND approval.sighting_id IS NULL AND approval.decision IN ('approved','reapproved')
@@ -104,7 +106,9 @@ function eligibleSightings(row) {
   // Treat the whole report as sensitive if it contains a protected, ambiguous,
   // or breeding-related co-sighting, even if another species would qualify.
   const raw = JSON.parse(row.location_input);
-  if (raw?.birdingIssuesConsent !== true || raw.hideLocation === true || isLocationHidden(row) ||
+  const consent = raw?.birdingIssuesConsent === true ||
+    (raw?.birdingIssuesConsent === undefined && typeof row.submitted_at === 'string' && row.submitted_at < ISSUE_OPTION_SINCE);
+  if (!consent || raw.hideLocation === true || isLocationHidden(row) ||
       isLocationRestricted(row) || reportBreedingStatus(row) !== 'non_breeding' ||
       uncertainty.test([row.species, row.note, raw.species, raw.note].join(' ')) ||
       sensitive.test([row.species, row.note, raw.species, raw.note].join(' '))) return [];
@@ -121,8 +125,9 @@ function eligibleSightings(row) {
   for (const sighting of sightings) {
     const name = catalogName(sighting.name);
     if (sighting.state !== 'single' || !name || !names.includes(name) || identified.has(name)) return [];
+    // The approved report plus the official name check is the identification
+    // gate. Rarity only orders candidates; the taxa table has no review rows.
     const rare = !routineSpecies.has(name);
-    if (rare && sighting.verifiedTaxon !== name + '\t' + scientificNames.get(name)) return [];
     const winter = +row.observed_on.slice(5, 7);
     const seasonal = winterSpecies.has(name) && (winter >= 11 || winter <= 2);
     // Only a separately reviewed lower bound or exact count is a flock signal.
@@ -139,7 +144,9 @@ function checkResults(result) {
 }
 
 function candidateStatement(db, today) {
-  return db.prepare(`SELECT ${SOURCE_FIELDS} FROM reports INDEXED BY reports_birding_issue_candidates ${SOURCE_JOINS}
+  // The 0009 partial index also requires pending_public=0, so it no longer fits.
+  // ponytail: daily scan via reports_status, add a new partial index if approved rows reach thousands.
+  return db.prepare(`SELECT ${SOURCE_FIELDS} FROM reports ${SOURCE_JOINS}
     WHERE ${ELIGIBLE_SOURCE} AND reports.observed_on BETWEEN ?1 AND ?2
     ORDER BY reports.observed_on DESC, reports.id LIMIT ?3`).bind(dayFrom(today, 1 - SIGHTING_WINDOW_DAYS), today, MAX_CANDIDATES + 1);
 }

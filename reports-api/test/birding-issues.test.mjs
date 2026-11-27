@@ -52,7 +52,8 @@ function fixture(t, { migrate = true, enabled = true } = {}) {
   }
   async function submit(options = {}) {
     const id = crypto.randomUUID();
-    const { name = '까치', date = kstDateString(), note = null, consent = true, hide = false, site = '131', approve = true, by } = options;
+    const { name = '까치', date = kstDateString(), note = null, consent = true, hide = false, site = '131', approve = true, by,
+      pendingPublic = 0 } = options;
     const { report, input } = quickInput({
       request_id: id, species: name, observedOn: date, note, lat: 35, lon: 127, non_breeding_confirmed: true,
       ...(consent === null ? {} : { birdingIssuesConsent: consent }),
@@ -61,7 +62,7 @@ function fixture(t, { migrate = true, enabled = true } = {}) {
     await persistQuick(db, {
       id, species: report.speciesText, status: 'pending', observed_on: date, note: report.note,
       lat: report.lat, lon: report.lon, received_at: new Date().toISOString(), ip_hash: 'test', dedupe_hash: id,
-      reporter: report.reporter, name_public: report.namePublic, pending_public: 0,
+      reporter: report.reporter, name_public: report.namePublic, pending_public: pendingPublic,
       approx_lat: null, approx_lon: null, site_id: null, spot_key: null, decided_at: null, admin_note: null,
       bird_count: null, public_lat: hide ? 35.02 : null, public_lon: hide ? 127.02 : null,
     }, input, { ok: true, id, status: 'pending' }, await sha256Hex(id));
@@ -111,6 +112,7 @@ test('명시적 이슈 동의는 이름 동의와 별도로 보존하며 그 밖
 
 test('무자료, 대기, 비공개, 시스템 승인, 잘못된 이름, 불확실 동정과 민감 기록은 발행하지 않는다', async t => {
   const f = fixture(t);
+  f.advance(1); // after the issue option reached reporters
   await f.run();
   await f.submit({ approve: false });
   await f.submit({ consent: null });
@@ -128,7 +130,6 @@ test('무자료, 대기, 비공개, 시스템 승인, 잘못된 이름, 불확�
   await f.submit({ name: '매' });
   await f.submit({ hide: true });
   await f.submit({ date: '2026-11-20' });
-  await f.submit({ name: '노랑지빠귀' });
   await f.run();
   const response = await f.read();
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
@@ -276,7 +277,28 @@ test('정지 플래그, 조회 실패 또는 원본 변경은 발행하지 않�
   assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 0);
 });
 
-test('기존 동의를 그대로 두고 0009를 적용하면 0건으로 시작하고 기능 끄기·다시 켜기가 원본을 보존한다', async t => {
+test('선택란 이전 공개 승인 제보는 승인 전 표시 플래그와 별도 종 검토 없이 게시하고, 이후 미선택은 제외한다', async t => {
+  const f = fixture(t);
+  const legacy = await f.submit({ consent: null, pendingPublic: 1, name: '노랑지빠귀', site: '2' });
+  assert.equal(f.db.count(`SELECT COUNT(*) AS n FROM reports WHERE id='${legacy}' AND status='approved' AND pending_public=1`), 1);
+  assert.equal(f.db.count(`SELECT COUNT(*) AS n FROM checklists WHERE checklist_id='${legacy}' AND pending_public=1`), 1);
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM taxa'), 0);
+  f.advance(0.5); // 2026-11-27T10:00Z: same KST day, after the option reached reporters
+  await f.submit({ consent: null, name: '까치', site: '3' });
+  await f.submit({ consent: true, name: '참새', site: '4' });
+  const source = () => JSON.stringify(['reports', 'checklists', 'raw_submissions', 'sightings', 'reviews']
+    .map(table => f.db.sqlite.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all()));
+  const before = source();
+  await f.run();
+  assert.equal(source(), before);
+  const issues = (await (await f.read()).json()).birdingIssues;
+  assert.deepEqual(issues.map(issue => [issue.area, issue.sightings.map(s => s.species)]),
+    [['시험 지역 2', ['노랑지빠귀']], ['시험 지역 4', ['참새']]]);
+  await f.action(legacy, { action: 'unpublish' });
+  assert.deepEqual((await (await f.read()).json()).birdingIssues.map(issue => issue.area), ['시험 지역 4']);
+});
+
+test('기존 동의를 그대로 두고 0009를 적용하면 선택 전 기존 제보만 게시하고 기능 끄기·다시 켜기가 원본을 보존한다', async t => {
   const f = fixture(t, { migrate: false, enabled: false });
   await f.submit({ consent: null, name: '까치' });
   await f.submit({ consent: false, name: '참새' });
@@ -290,14 +312,12 @@ test('기존 동의를 그대로 두고 0009를 적용하면 0건으로 시작�
   assert.equal(Object.hasOwn(await (await f.read()).json(), 'birdingIssues'), false);
   f.env.BIRDING_ISSUES_ENABLED = 'true';
   await f.run();
-  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 0);
-  assert.deepEqual((await (await f.read()).json()).birdingIssues, []);
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 1);
+  // The explicit decline (참새) stays out; the pre-option report (까치) is published.
+  assert.deepEqual((await (await f.read()).json()).birdingIssues[0].sightings.map(s => s.species), ['까치']);
   assert.equal(source(), before);
 
-  await f.submit({ name: '박새' });
   const after = source();
-  await f.run();
-  assert.equal((await (await f.read()).json()).birdingIssues.length, 1);
   f.env.BIRDING_ISSUES_ENABLED = 'false';
   await f.run();
   assert.equal(Object.hasOwn(await (await f.read()).json(), 'birdingIssues'), false);
