@@ -42,6 +42,12 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;padding:14p
 .histBox li:last-child{border-bottom:0}
 .consentRow{display:flex;align-items:center;gap:8px;margin-top:9px;font-size:13px;min-height:44px}
 .consentRow input{width:20px;height:20px}
+.identification{margin-top:9px;padding:7px 9px;border:1px solid #dde2e6;border-radius:6px;background:#fafcfb}
+.identification>label{margin-top:0}
+.idItem{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;min-height:44px;border-top:1px dotted #e3e8eb}
+.idItem:first-of-type{border-top:0}
+.idRow{display:flex;align-items:center;gap:6px;margin:0 0 0 auto;font-size:13px;color:#22313a}
+.idRow input{width:20px;height:20px}
 .dupWarn{margin-top:7px;padding:6px 9px;border-radius:6px;background:#fff7e6;border:1px solid #d99b16;color:#8a5f00;font-size:12px}
 #map{height:420px;border:1px solid #dde2e6;border-radius:8px;position:sticky;top:14px}
 .card{background:#fff;border:1px solid #dde2e6;border-radius:8px;padding:12px;margin-bottom:10px}
@@ -285,6 +291,29 @@ function sightingsHtml(r){
     return esc(x.name)+' '+(x.state!=='single'?'(개체수 확인 필요)':x.count==null?'(개체수 미입력)':esc(x.count)+'개체');});
   return '<br>종별: '+parts.join(' · ')+' — '+Object.keys(names).length+'종'+(counted?', 개체수 '+total+'(입력분)':'');
 }
+// 종별 동정 확인: 공식 종명 검증(자동)과 실제 개체 동정 확인(관리자)을 나눠 보여 준다.
+// 체크는 관리자가 종마다 직접 한다. 승인할 때 함께 저장되고, 승인된 제보는 '동정 확인 저장'으로 저장한다.
+function identificationHtml(r){
+  var list=r.identification||[];
+  if(!list.length)return '';
+  return '<div class="identification"><label>종별 동정 확인 (탐조 이슈 게시 기준)</label>'+list.map(function(x){
+    var state=x.protected?'<span class="badge pending">보호종 · 이슈 비공개</span>'
+      :!x.official?''
+      :!x.required?'<span class="badge approved">동정 확인 불필요(일반종)</span>'
+      :x.verified?'<span class="badge approved">동정 확인됨</span>'
+      :'<span class="badge pending">동정 확인 필요</span>';
+    var box=x.required&&x.single&&x.sightingId&&x.taxonId
+      ?'<label class="idRow"><input type="checkbox" class="f-ident" data-sighting="'+esc(x.sightingId)+'" data-taxon="'+esc(x.taxonId)+'" data-was="'+(x.verified?'1':'0')+'"'+(x.verified?' checked':'')+'> 실제 개체 동정 확인</label>':'';
+    return '<div class="idItem"><b>'+esc(x.name)+'</b>'
+      +(x.official?'<span class="badge approved">공식 종명</span>':'<span class="badge rejected">공식 종명 아님</span>')
+      +state+box+'</div>';
+  }).join('')+'</div>';
+}
+// 바뀐 체크만 보낸다: 새로 체크하면 그 종의 공식 분류, 해제하면 확인 취소(null). 개체수 필드는 보내지 않는다.
+function identificationChanges(card){
+  return Array.prototype.filter.call(card.querySelectorAll('.f-ident'),function(box){return box.checked!==(box.dataset.was==='1');})
+    .map(function(box){return {sighting_id:box.dataset.sighting,taxon_id:box.checked?box.dataset.taxon:null};});
+}
 function cardHtml(r){
   var linkOptions=approved.filter(function(a){return a.id!==r.id&&!a.spot_key;})
     .map(function(a){return '<option value="'+esc(a.id)+'">'+esc(a.species)+' ('+Number(a.lat).toFixed(4)+', '+Number(a.lon).toFixed(4)+')</option>';}).join('');
@@ -302,6 +331,7 @@ function cardHtml(r){
     +(r.bird_count?'<br>개체수 '+esc(r.bird_count):'')
     +(r.reporter?'<br>제보자 '+esc(r.reporter):'')
     +(r.note?'<br>설명 '+esc(r.note):'')+'</div>'
+    +identificationHtml(r)
     +'<label>출현종 (쉼표 또는 · 로 구분)</label><input class="f-species" value="'+esc(r.species)+'">'
     +'<label>관찰일 (YYYY-MM-DD)</label><input class="f-observed" value="'+esc(r.observed_on)+'">'
     +'<div class="row"><div><label>위도</label><input class="f-lat" value="'+esc(r.lat)+'"></div>'
@@ -324,6 +354,8 @@ function cardHtml(r){
     +REJECT_LABEL.map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>';}).join('')+'</select>'
     +'<button type="button" class="reject" data-act="reject">반려</button>'
     +(r.status==='approved'?'<button type="button" class="unpublish" data-act="unpublish">공개 취소</button>':'')
+    +(r.status==='approved'&&(r.identification||[]).some(function(x){return x.required&&x.single&&x.sightingId&&x.taxonId;})
+      ?'<button type="button" class="approve" data-act="identify">동정 확인 저장</button>':'')
     +'<button type="button" class="merge" data-act="link">선택 지점에 연결</button>'
     +(r.spot_key?'<button type="button" class="merge" data-act="unlink">연결 해제</button>':'')
     +(locationHidden(r)
@@ -385,7 +417,7 @@ function doneMessage(act,payload){
   }
   var labels={reject:'반려했습니다.',unpublish:'공개를 취소했습니다.',
     link:'선택한 지점에 연결했습니다.',unlink:'연결을 해제했습니다.',
-    consent:'이름 공개 설정을 반영했습니다.',visibility:'공개를 중지했습니다. 지도에서 내려갑니다.',
+    consent:'이름 공개 설정을 반영했습니다.',identify:'동정 확인을 저장했습니다. 개체수와 승인 시각은 바뀌지 않습니다.',visibility:'공개를 중지했습니다. 지도에서 내려갑니다.',
     hide:payload.hide?'위치를 가렸습니다. 지도에는 대략 좌표만 표시됩니다.':'위치 가리기를 해제했습니다. 실제 좌표가 공개됩니다.'};
   return labels[act]||('처리했습니다: '+act);
 }
@@ -410,6 +442,15 @@ document.getElementById('list').addEventListener('click',async function(event){
     payload.publicLat=numberOrNull(card.querySelector('.f-plat').value);
     payload.publicLon=numberOrNull(card.querySelector('.f-plon').value);
     payload.namePublic=card.querySelector('.f-consent').checked;
+  }
+  if(act==='approve'||act==='identify'){
+    var reviews=identificationChanges(card);
+    var shown=reports.find(function(r){return r.id===card.dataset.id;});
+    // 종명을 정정하면 종별 기록이 다시 만들어져 기존 동정 확인이 무효가 된다. 정정 저장 뒤 다시 확인한다.
+    if(reviews.length&&act==='approve'&&shown&&card.querySelector('.f-species').value!==String(shown.species)){
+      toast('종명을 정정할 때는 동정 확인을 함께 저장할 수 없습니다. 승인 후 다시 확인해 주세요.',false);return;}
+    if(act==='identify'&&!reviews.length){toast('바뀐 동정 확인이 없습니다.',false);return;}
+    if(reviews.length)payload.sightingReviews=reviews;
   }
   if(act==='consent'){
     payload.namePublic=card.querySelector('.f-consent').checked;

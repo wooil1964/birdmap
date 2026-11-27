@@ -23,6 +23,7 @@ import { adminIdentity, replayAdmin, persistAdmin } from "./canonical/persistenc
 import { applicationDb, first } from "./canonical/data.js";
 import { locationEvidenceColumns } from "./location-evidence.js";
 import { AUTO_DECISION_SQL, holdReasonsOf, unverifiedState } from "./autopublic.js";
+import { identificationStatus, verifiedTaxonSql } from "./birding-issues.js";
 
 // link  : 이 제보의 이력을 다른 지점에 붙인다(종 목록은 읽을 때 합치므로 원본을 고쳐 쓰지 않는다).
 // unlink: 연결을 끊어 다시 자기 점을 갖게 한다.
@@ -70,8 +71,8 @@ async function listReports(request, env, url) {
     // hide_requested: 제보자가 접수 때 위치 가리기를 체크했는지(변경되지 않는 원자료 기준). 관리자 지정과 구분해 보여 준다.
     selection=exists?"reports.*,(SELECT revision FROM checklists WHERE checklist_id=reports.id) AS revision,(SELECT json_extract(payload_json,'$.input.hideLocation') FROM raw_submissions WHERE raw_id='raw:'||reports.id) AS hide_requested,"
       +locationEvidenceColumns(env)+','+AUTO_DECISION_SQL+",(SELECT reason_code FROM reviews WHERE checklist_id=reports.id ORDER BY sequence DESC LIMIT 1) AS last_reason"
-      // 종별 관찰(신규 구조화 자료만): 식별 국명·개체수·해석 상태.
-      +",(SELECT json_group_array(json_object('name',species_identified,'count',count_value,'state',interpretation)) FROM (SELECT species_identified,count_value,interpretation FROM sightings WHERE checklist_id=reports.id AND species_identified IS NOT NULL ORDER BY source_ordinal)) AS sightings_json":'reports.*,NULL AS revision';
+      // 종별 관찰(신규 구조화 자료만): 식별 국명·개체수·해석 상태와, 탐조 이슈와 같은 기준의 동정 확인 결과.
+      +",(SELECT json_group_array(json_object('name',species_identified,'count',count_value,'state',interpretation,'id',sighting_id,'verified',verified)) FROM (SELECT s.species_identified,s.count_value,s.interpretation,s.sighting_id,"+verifiedTaxonSql('reports.id')+" AS verified FROM sightings s WHERE s.checklist_id=reports.id AND s.species_identified IS NOT NULL ORDER BY s.source_ordinal)) AS sightings_json":'reports.*,NULL AS revision';
   }
   const status = url.searchParams.get("status") || "pending";
   const species = (url.searchParams.get("species") || "").trim();
@@ -133,7 +134,13 @@ function withDisplay(rows) {
     let list=[];try{list=JSON.parse(row.sightings_json||'[]');}catch{}
     const names=Array.isArray(list)?list.map(s=>s.name).filter(n=>typeof n==='string'&&n):[];
     const unconfirmed=unconfirmedSpeciesOf({...row,identified_species:JSON.stringify(names)});
-    return {...row,display_state:displayState(row,now),hold_reasons:holdReasonsOf(row.auto_decision),
+    // 공식 종명 검증(자동)과 실제 개체 동정 확인(관리자 저장)을 따로 보여 준다.
+    const identification=(Array.isArray(list)?list:[]).filter(s=>s&&typeof s.name==='string').map(s=>{
+      const status=identificationStatus(s.name),scientific=status.taxonId&&status.taxonId.slice('kos2025:'.length);
+      return {sightingId:s.id,name:s.name,official:status.official,taxonId:status.taxonId,required:status.required,
+        protected:status.protected,single:s.state==='single',verified:!!status.official&&s.verified===status.official+'\t'+scientific};
+    });
+    return {...row,identification,display_state:displayState(row,now),hold_reasons:holdReasonsOf(row.auto_decision),
       ...(unconfirmed.length?{species_review_required:true,unconfirmed_species:unconfirmed}:{})};
   });
 }
@@ -141,6 +148,7 @@ async function applyAction(request,env,id,admin,dual) {
   const binding=database(env),db=dual?applicationDb(binding):binding;
   const body=await readJson(request);
   if(!ACTIONS.includes(String(body?.action||'')))throw new WorkerError('ACTION_INVALID','알 수 없는 처리입니다.',400);
+  if(!dual&&body.action==='identify')throw new WorkerError('IDENTIFY_UNAVAILABLE','동정 확인은 정본 쓰기 모드에서만 저장합니다.',503);
   const identity=dual?await adminIdentity(body,id,admin.email):null;
   if(dual) {
     const saved=await replayAdmin(db,identity,id,admin.email);

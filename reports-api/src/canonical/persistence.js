@@ -2,6 +2,7 @@ import { WorkerError, validateReport, MAX_BIRD_COUNT, splitSpecies, rethrowIfFro
 import { applicationDb, assertion, clearAssertion, checklistFromReport, initialSighting, nativeSightings, insert, first, rows, stable, fingerprint, requestId, revision, assertNotPurged, fail, projectChecklist, FIELD_MAP } from './data.js';
 import { locationEvidenceColumns } from '../location-evidence.js';
 import { AUTO_DECISION_SQL, unverifiedPayload, unverifiedReadsEnabled } from '../autopublic.js';
+import { identificationStatus } from '../birding-issues.js';
 
 const INPUT_KEYS=['species','lat','lon','observedOn','birdCount','reporter','namePublic','note','non_breeding_confirmed','hideLocation','birdingIssuesConsent'];
 export function quickInput(body) {
@@ -136,12 +137,22 @@ export async function persistAdmin(binding,{id,body,actor,identity,plan,before,n
   const seen=new Set();
   for(const r of body.sightingReviews||[]) {
     if(!r||typeof r!=='object'||seen.has(r.sighting_id)||!sightings.some(s=>s.sighting_id===r.sighting_id))fail('REVIEW_INVALID','검토 대상이 올바르지 않습니다.',400);
-    seen.add(r.sighting_id);countReview(r.count_value);
-    if(!['exact','estimated','minimum','unknown'].includes(r.count_accuracy)||(r.count_value===null&&r.count_accuracy!=='unknown'))fail('REVIEW_INVALID','수량 정확도가 올바르지 않습니다.',400);
+    seen.add(r.sighting_id);
+    // Identification only (no count fields): set or clear the taxon and keep the reported count as it is.
+    const taxonOnly=r.count_value===undefined&&r.count_accuracy===undefined;
+    if(taxonOnly&&r.taxon_id===undefined)fail('REVIEW_INVALID','동정 확인 대상 분류가 없습니다.',400);
+    if(!taxonOnly){countReview(r.count_value);
+      if(!['exact','estimated','minimum','unknown'].includes(r.count_accuracy)||(r.count_value===null&&r.count_accuracy!=='unknown'))fail('REVIEW_INVALID','수량 정확도가 올바르지 않습니다.',400);}
     const s=sightings.find(s=>s.sighting_id===r.sighting_id), prior=changed.get(s.sighting_id)||s;
-    if(prior.interpretation!=='single'&&(r.count_value!==null||r.taxon_id))fail('REVIEW_UNRESOLVED','여러 종 또는 미해석 자료에는 수량/분류를 자동 배정할 수 없습니다.',400);
-    if(r.taxon_id!=null&&!await first(db,'SELECT taxon_id FROM taxa WHERE taxon_id=?',r.taxon_id))fail('TAXON_UNKNOWN','검증된 분류 ID가 아닙니다.',400);
-    changed.set(s.sighting_id,{...changed.get(s.sighting_id),count_value:r.count_value,count_accuracy:r.count_accuracy,count_source:'reviewed',taxon_id:r.taxon_id??null});
+    if(prior.interpretation!=='single'&&((!taxonOnly&&r.count_value!==null)||r.taxon_id))fail('REVIEW_UNRESOLVED','여러 종 또는 미해석 자료에는 수량/분류를 자동 배정할 수 없습니다.',400);
+    if(r.taxon_id!=null) {
+      const taxon=await first(db,'SELECT taxon_id,korean_name FROM taxa WHERE taxon_id=?',r.taxon_id);
+      if(!taxon)fail('TAXON_UNKNOWN','검증된 분류 ID가 아닙니다.',400);
+      // The taxon must be the official species the sighting already names; a different species is a name correction.
+      if(taxon.korean_name!==identificationStatus(prior.species_identified).official)fail('TAXON_MISMATCH','종명과 다른 분류는 동정 확인할 수 없습니다. 종명을 먼저 정정해 주세요.',400);
+    }
+    changed.set(s.sighting_id,{...changed.get(s.sighting_id),
+      ...(taxonOnly?{}:{count_value:r.count_value,count_accuracy:r.count_accuracy,count_source:'reviewed'}),taxon_id:r.taxon_id??null});
   }
   // Stable source order defines event indices, independent of request array ordering.
   for(const s of sightings)if(changed.has(s.sighting_id)) {

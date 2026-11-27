@@ -115,6 +115,15 @@ var REPORTS_TURNSTILE_SITE_KEY='<Turnstile 사이트키>';
 - 관리자 승인 이력과 정본/D1 호환 제보가 일치해야 한다. 보호종과 함께 제보한 기록, 가림 위치, 번식·새끼·동정 불확실 표시, 등록하지 않았거나 폐지한 탐조지는 제외한다. 기존 관리자의 공개 취소를 통해 원본 제보와 이슈를 함께 내릴 수 있다.
 - 저장된 조류 종명 DB와 [한국조류학회 2025 한국조류목록 v2.1](https://sites.google.com/khu.ac.kr/korornsoc/%EC%95%8C%EB%A6%BC%EB%A7%88%EB%8B%B9/%EC%9E%90%EB%A3%8C%EC%8B%A4)의 국명·학명·영명을 대조한다. 명시한 일반종 외에는 기존 정본의 관리자 종 단위 분류 검토 이력과 공식 국명·학명 일치도 필요하다. 공식 국명이 없는 국내 미기록 후보는 목록에 반영되기 전까지 보류한다.
 - 매일 07:00 KST에 기존 공개 Worker에서 실행한다. 해당 KST 날짜를 포함한 7일의 관찰을 대상으로, 별도 검증한 희귀 후보, 11~2월 계절 관심종, 관리자 확인 개체수 30마리 이상인 무리 순으로 우선한다. 하루 최대 3개 탐조지, 탐조지별 최대 5종을 선정한다. 같은 탐조지·공식 종·관찰일은 한 번만 쓴다. 같은 제보 ID는 첫 카드에만 쓴다. 이전에 게시한 관찰일에서 **7일 이상** 지난 새 관찰일의 유효한 제보는 다시 게시할 수 있다. 이전 관찰을 늦게 승인한 경우에도 실제 관찰일에 같은 기준을 적용한다. 발행 시 기존 원장과 공개 권한을 원자적으로 다시 검사한다. [국립생물자원관 겨울철 조류 동시 센서스](https://www.nibr.go.kr/aiibook/access/ecatalogt.jsp?Dir=1403&callmode=normal&catimage=&eclang=ko&start=114&um=s)
+- **공식 종명 검증과 실제 동정 확인은 다르다.**
+  - 공식 종명 검증은 자동이다.
+  - 실제 동정 확인은 관리자가 기존 승인 카드의 ‘종별 동정 확인’에서 종마다 체크해 저장한다. 대기 제보는 승인과 함께, 승인된 제보는 ‘동정 확인 저장’으로 저장한다.
+  - 저장 위치는 기존 `reviews`(종별 `corrected`, `validated_taxon_id`)와 `sightings.taxon_id`다.
+  - 개체수·개체수 출처·제보 상태·승인 시각은 바꾸지 않는다.
+  - 체크 해제는 확인 취소로 기록하고, 종명을 정정하면 그 제보의 기존 확인은 모두 무효가 된다.
+  - 분류 ID는 `migrations/0010_official_taxa.sql`이 `taxa`에 넣는 공식 598종(`kos2025:<학명>`)만 쓰며, 그 종의 공식 국명과 같아야 한다.
+  - 한 제보에 확인되지 않은 희귀종이 하나라도 있으면 그 제보는 이슈에 쓰지 않는다.
+  - 일반종 목록 확장은 근거 자료를 확보한 뒤 별도로 검토한다.
 - 종별 관찰일부터 7번째 KST 날짜가 끝나면 해당 종의 노출을 종료한다. 모든 종이 만료되면 카드를 내리고, 배지를 렌더링된 카드 수와 맞춘다. 유효한 새 기록이 없으면 카드나 원장 행을 추가하지 않는다.
 
 ### 탐조지 안내 자료
@@ -137,6 +146,13 @@ var REPORTS_TURNSTILE_SITE_KEY='<Turnstile 사이트키>';
 2. 같은 D1에 `migrations/0009_birding_issues.sql`을 한 번 적용한다. 기존 원장 또는 예상과 다른 스키마가 이미 있으면 중단한다. 신규 원장 1개와 명시 인덱스 3개, 복합 PK `site_id, species, observed_on`, 초기 원장 0행을 확인한다. 원본 제보·정본·승인·동의 데이터는 그대로 보존한다.
 3. Public Worker를 `BIRDING_ISSUES_ENABLED=false`로 반영한다. 운영 설정·peer 계약을 보존하고 Admin Worker, 지도 및 공개 권한 계약의 기존 확인을 수행한다. 운영에만 있는 `REPORTS_CONFIRMED_IDENTITIES`와 `REPORTS_IDENTITY_AUTO_ALIASES`도 보존 대상이다. `/reports/capabilities`에 `quickReport.birdingIssuesConsent:true`가 있어야 새 화면이 동의 선택을 받는다. Cron 변경은 Workers 버전과 별도로 확인한다. [Workers 버전 롤백](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/) · [Cron 설정](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
 4. 관리자 승인된 커밋을 Pages에 반영한다. 수동 게시글 3건이 종료된 화면에서 기존 메뉴, 0 배지, 빈 목록 안내와 제보 접수 UI를 확인한다. 승인 후 이슈 플래그를 켜고 07:00 KST Cron을 확인한다. 첫 실행에서는 게시 건수, 이슈 권한 및 기존 추천을 확인한다. [Pages 게시 소스](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+### 종별 동정 확인 반영 순서 (0009 운영 적용 뒤, 관리자 승인 후)
+
+1. `SELECT COUNT(*) FROM taxa`가 0인지 읽기 전용으로 확인하고 D1 복원 북마크를 기록한다.
+2. `migrations/0010_official_taxa.sql`을 한 번 적용한다. 이 파일은 `taxa`에 INSERT만 한다. 다시 적용하면 UNIQUE 오류로 멈춘다. 598행이 공식 목록과 일치하는지 확인한다(`node --test test/birding-issues.test.mjs`의 0010 시험과 같은 기준).
+3. 기존 Worker 반영 절차대로 Admin·Public Worker를 같은 커밋으로 반영하고, 운영 변수·바인딩·peer 계약을 보존한다. 공개 쪽 이슈 판정은 같은 SQL을 함수로 옮긴 것뿐이라 동작이 같다. 0010 없이 반영되면 동정 확인 저장만 `TAXON_UNKNOWN`으로 거부되고, 기존 승인 처리는 그대로 동작한다.
+4. 확인한 종이 생겨도 즉시 게시하지 않는다. 다음 정규 Cron(07:00 KST)이 최근 7일 기준으로 판단한다.
 
 ### 장애 대응
 
