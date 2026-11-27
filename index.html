@@ -4452,13 +4452,18 @@ function summerAxisLabel(axes){
   return [axes.forest?'여름 숲·산림 탐조':'',axes.water?'여름 습지·하천 탐조':'',
     axes.coast?'여름 해안·갯벌 탐조':'',axes.tomb?'여름 릉·수림 탐조':(axes.other?'여름 기타 탐조':'')].filter(Boolean).join(' · ');
 }
+/* KST 날짜 helper 4개는 주간 추천 1회에 약 1,900번 불린다. 매번 Intl.DateTimeFormat을 새로 만들면
+   모바일에서 패널 열기가 1~2초 걸려 포맷터만 함수 속성에 한 번 만들어 재사용한다(시각은 매번 new Date()).
+   시험이 함수를 하나씩 떼어 실행하므로 공용 helper를 두지 않는다. */
 function todayKstMonth(){
-  var parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',month:'numeric'}).formatToParts(new Date());
+  var fmt=todayKstMonth._fmt||(todayKstMonth._fmt=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',month:'numeric'}));
+  var parts=fmt.formatToParts(new Date());
   for(var i=0;i<parts.length;i++)if(parts[i].type==='month')return Number(parts[i].value);
   return new Date().getMonth()+1;
 }
 function weeklyKstDateParts(date){
-  var parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'}).formatToParts(date||new Date()), values={};
+  var fmt=weeklyKstDateParts._fmt||(weeklyKstDateParts._fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short'}));
+  var parts=fmt.formatToParts(date||new Date()), values={};
   parts.forEach(function(part){values[part.type]=part.value;});
   return {year:Number(values.year),month:Number(values.month),day:Number(values.day),weekday:values.weekday};
 }
@@ -4497,7 +4502,8 @@ function weeklyDateLabel(dateText){
 /* weather_week.json(오늘~오늘+6일, 3시간 sample) 사용 헬퍼.
    점수는 weather_week의 기존 score를 그대로 쓰며 새 가산/감점 규칙을 만들지 않는다. */
 function weeklyNowKstMinutes(){
-  var parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()), values={};
+  var fmt=weeklyNowKstMinutes._fmt||(weeklyNowKstMinutes._fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false}));
+  var parts=fmt.formatToParts(new Date()), values={};
   parts.forEach(function(part){values[part.type]=part.value;});
   return Number(values.hour)*60+Number(values.minute);
 }
@@ -5334,7 +5340,8 @@ function refreshOpenBirdPopup(){
   requestLiveWeatherForPopup(site,popup);
 }
 function kstDateText(){
-  var parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  var fmt=kstDateText._fmt||(kstDateText._fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}));
+  var parts=fmt.formatToParts(new Date());
   var values={};parts.forEach(function(part){values[part.type]=part.value;});
   return values.year+'-'+values.month+'-'+values.day;
 }
