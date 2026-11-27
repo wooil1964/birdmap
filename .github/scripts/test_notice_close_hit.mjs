@@ -125,7 +125,7 @@ const MOBILE = [{ width: 360, height: 800, mobile: true }, { width: 390, height:
   { width: 412, height: 915, mobile: true }];
 /* L01에 실제로 영향을 주는 상태만 조합한다: 공지 본문 길이(패널 높이)와 패널 open/closed. */
 const CONTENT_STATES = {
-  '실제 notices.json': '',
+  '초기 이슈 패널': '',
   '긴 공지 본문': "document.getElementById('noticeList').innerHTML='<div class=\"noticeCard\">'+'<div class=\"noticeContent\">긴 본문 </div>'.repeat(40)+'</div>';",
   '공지 없음': "document.getElementById('noticeList').textContent='현재 게시 중인 기획글이 없습니다.';",
 };
@@ -136,6 +136,52 @@ test.before(async () => {
   browser = await Browser.launch();
 });
 test.after(() => browser && browser.dispose());
+
+test('자동 이슈는 기존 패널에 날짜와 이용 정보를 표시하고 배지는 카드 수를 센다', async () => {
+  for (const viewport of [DESKTOP[0], MOBILE[0]]) {
+    const page = await browser.open(viewport);
+    try {
+      const result = await page.evaluate(`(async function(){
+        var request, today='2026-11-27';
+        todayString=function(){return today;};
+        reportsConfigured=function(){return true;};
+        publicationDataAllowed=function(){return true;};
+        var issues=Array.from({length:7},function(_,i){
+          return {area:'시험 지역 '+i,publishedOn:today,sightings:[
+            {species:'청둥오리',observedOn:'2026-11-21',expiresOn:today},
+            {species:'까치',observedOn:'2026-11-22',expiresOn:'2026-11-28'}
+          ]};
+        });
+        publicationFetch=function(path){request=path;return Promise.resolve({ok:true,sites:[],birdingIssues:issues});};
+        await loadRecentSiteSightings();
+        toggleNoticePanel(true);
+        var snapshot=function(){
+          return {count:Number(document.getElementById('noticeBadge').textContent),
+            cards:document.querySelectorAll('#noticeList .noticeCard').length,
+            text:document.getElementById('noticeList').textContent};
+        };
+        var before=snapshot();
+        today='2026-11-28';
+        setBirdingIssues(issues);
+        var expired=snapshot();
+        publicationFetch=function(){return Promise.reject(new Error('synthetic unavailable'));};
+        await loadRecentSiteSightings();
+        return {request:request,before:before,expired:expired,cleared:snapshot()};
+      })()`);
+      assert.equal(result.request, '/reports/recent-sites?days=14&birdingIssues=1');
+      assert.equal(result.before.count, 7);
+      assert.equal(result.before.cards, 7);
+      assert.match(result.before.text, /출현종: 청둥오리, 까치/);
+      assert.match(result.before.text, /탐조 지역: 시험 지역 0/);
+      assert.match(result.before.text, /실제 관찰일: 청둥오리 2026-11-21/);
+      assert.match(result.before.text, /대중교통: 미확인\s+주차정보: 미확인\s+주의정보:/);
+      assert.doesNotMatch(result.expired.text, /청둥오리/);
+      assert.match(result.expired.text, /까치 2026-11-22/);
+      assert.equal(result.cleared.count, 0);
+      assert.equal(result.cleared.cards, 0);
+    } finally { await page.close(); }
+  }
+});
 
 test('A/B. PC에서 공지 닫기 버튼 중심의 hit target이 닫기 버튼이다 (1366·1920 필수)', async () => {
   for (const viewport of DESKTOP) {

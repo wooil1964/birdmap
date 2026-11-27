@@ -107,6 +107,20 @@ var REPORTS_API_URL='https://birdmap-reports.<계정>.workers.dev';
 var REPORTS_TURNSTILE_SITE_KEY='<Turnstile 사이트키>';
 ```
 
+## 자동 탐조 이슈
+
+지도는 기존 `/reports/recent-sites` 조회에 `birdingIssues=1`을 함께 보낸다. 같은 D1 기본 인스턴스 스냅샷에서 공개 권한과 제보의 현재 상태를 다시 확인하고, 이슈에는 등록된 탐조지 이름, 공식 국명, 관찰일, 노출 종료일과 확인된 시설 안내만 반환한다. 제보 원문·좌표·제보자·식별자는 이슈에 포함하지 않는다. 승인 철회나 위치 가리기가 확인되면 해당 제보를 이슈에서 제외한다. 이슈 조회가 실패하면 기존 추천 응답을 유지한다.
+
+- 새 제보의 **이슈 공개 선택 동의**를 첫 접수의 불변 자료에 저장한다. 이름 공개 동의는 기존 용도로 쓴다. 기존 제보에서 새 동의를 추정하거나 소급 생성하지 않는다.
+- 관리자 승인 이력과 정본/D1 호환 제보가 일치해야 한다. 보호종과 함께 제보한 기록, 가림 위치, 번식·새끼·동정 불확실 표시, 등록하지 않았거나 폐지한 탐조지는 제외한다. 기존 관리자의 공개 취소를 통해 원본 제보와 이슈를 함께 내릴 수 있다.
+- 저장된 조류 종명 DB와 [한국조류학회 2025 한국조류목록 v2.1](https://sites.google.com/khu.ac.kr/korornsoc/%EC%95%8C%EB%A6%BC%EB%A7%88%EB%8B%B9/%EC%9E%90%EB%A3%8C%EC%8B%A4)의 국명·학명·영명을 대조한다. 명시한 일반종 외에는 기존 정본의 관리자 종 단위 분류 검토 이력과 공식 국명·학명 일치도 필요하다. 공식 국명이 없는 국내 미기록 후보는 목록에 반영되기 전까지 보류한다.
+- 매일 07:00 KST에 기존 공개 Worker에서 실행한다. 해당 KST 날짜를 포함한 7일의 관찰을 대상으로, 별도 검증한 희귀 후보, 11~2월 계절 관심종, 관리자 확인 개체수 30마리 이상인 무리 순으로 우선한다. 하루 최대 3개 탐조지, 탐조지별 최대 5개 종을 선정한다. 동일 탐조지 ID·공식 종명 조합은 관찰 기간이 달라져도 한 번만 게시한다. 날짜 변경, 동시 실행, 조회 실패, 기존 공개 권한 변경 시 중복이나 불완전한 게시를 막는다.
+- 종별 관찰일부터 7번째 KST 날짜가 끝나면 해당 종의 노출을 종료한다. 모든 종이 만료된 카드를 내리고 배지를 렌더링된 카드 수와 맞춘다. 출현종과 별개로 을숙도철새공원의 공공 접근 안내만 우선 등록했다. 시설 안내는 확인일부터 180일이 지나면 미확인으로 표시한다. [국립생물자원관 겨울철 조류 동시 센서스](https://www.nibr.go.kr/aiibook/access/ecatalogt.jsp?Dir=1403&callmode=normal&catimage=&eclang=ko&start=114&um=s), [부산시 교통 안내](https://www.busan.go.kr/nakdong/eulsukdo02), [부산시 주차 안내](https://www.busan.go.kr/wetland/ndefieldintro04)
+
+07:00 KST는 현재 기상·조석 GitHub Actions의 예약 시각과 겹치지 않는다. 이슈 생성은 GitHub 파일에 쓰지 않으며 기존 Worker·D1을 사용한다. 탐조지도 방문당 추가 Worker HTTP 요청은 없고, 활성화 시 기존 추천 조회에 D1 문장 1개를 추가한다. 예약 실행은 월 28~31회이며 후보가 있으면 중복 검사 후 이슈 원장에 하루 최대 15행을 기록한다. D1 행 계량에는 인덱스 쓰기와 실제 스캔이 포함되므로 운영 비용은 계정의 포함량과 사용량으로 확인한다. [Workers 요금](https://developers.cloudflare.com/workers/platform/pricing/), [D1 요금](https://developers.cloudflare.com/d1/platform/pricing/)
+
+기본 플래그는 `BIRDING_ISSUES_ENABLED=false`다. 관리자 승인 뒤 D1 백업 및 `migrations/0009_birding_issues.sql` 적용, 공개 Worker 설정 확인과 단계적 배포, Pages 반영 및 실제 표시 확인을 진행한다. 개별 기능 중지에는 이슈 플래그를 끄고, 전체 공개 차단에는 기존 `REPORTS_PUBLIC_READS_CLOSED`를 사용한다. `notices.json`의 수동 게시글 3건은 승인된 Pages 반영 시 종료된다.
+
 ## 적용한 보안 조치
 
 - 승인 전 비공개: 공개 API 는 `status='approved'` 인 행만 읽는다. 대기·반려 건은 어떤 공개 경로로도 나가지 않는다.

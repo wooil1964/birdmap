@@ -41,7 +41,7 @@ function reportEnv() {
     'function publicationFetch(path){return fetch(REPORTS_API_URL+path,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("transport");return r.json();});}'+
     'function reportsConfigured(){return true;} function buildReportSearchIndex(){searchIndexBuilds++;} function renderRecentReports(){} function refreshFixedSpotPopups(){}' +
     'function renderApprovedReports(s){rendered.push("approved:"+s.map(function(x){return x.id;}).join(","));} function renderPendingReports(s){rendered.push("pending:"+s.map(function(x){return x.id;}).join(","));}' +
-    'function refreshTodayPanelIfOpen(){} var REPORTS_API_URL="https://x.invalid";' +
+    'function setBirdingIssues(issues){rendered.push("issues:"+issues.length);} function refreshTodayPanelIfOpen(){} var REPORTS_API_URL="https://x.invalid";' +
     names.map(functionSource).join('\n') + '\nreturn {loadApprovedReports,loadPendingReports,loadRecentSiteSightings,clearSiteHistoryCache,fetchSiteHistory,get gen(){return siteHistoryGen;}};';
   const fetch = (url) => new Promise((resolve) => { calls.push({ url, resolve }); });
   const api = new Function('fetch', 'rendered', 'searchIndexBuilds', 'AbortController','AUTHORITY', body)(fetch, rendered, 0, undefined,AUTHORITY);
@@ -80,7 +80,8 @@ test('승인 제보: 위치 가림 뒤 도착한 옛 응답이 정확 좌표를 
   assert.deepEqual(r.rendered, ['approved:x', 'pending:']);
   const s0 = r.api.loadRecentSiteSightings(), s1 = r.api.loadRecentSiteSightings();
   r.calls[5].resolve(r.ok({ ok: true, sites: [] })); assert.equal(await s1, true);
-  r.calls[4].resolve(r.ok({ ok: true, sites: [{ siteId: '1', latestDate: '2026-10-01', species: ['a'] }] })); assert.equal(await s0, false);
+  r.calls[4].resolve(r.ok({ ok: true, sites: [{ siteId: '1', latestDate: '2026-10-01', species: ['a'] }], birdingIssues: [{ area: '철회 기록' }] })); assert.equal(await s0, false);
+  assert.deepEqual(r.rendered, ['approved:x', 'pending:', 'issues:0']);
 });
 
 test('정상 순서의 응답은 모두 반영된다(회귀)', async () => {
