@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { planAction } from '../src/admin-actions.js';
-import { BIRDING_ISSUE_CRON, birdingIssuePayload, birdingIssueStatement, publishBirdingIssues } from '../src/birding-issues.js';
+import { BIRDING_ISSUE_CRON, birdingIssuePayload, birdingIssueStatement, identificationStatus, officialTaxonId, publishBirdingIssues } from '../src/birding-issues.js';
+import { handleRequest as adminHandler } from '../src/admin.js';
+import { ADMIN_PAGE } from '../src/admin-page.js';
+import { environments, installAuthStubs } from '../local-test/helpers.mjs';
 import { adminIdentity, persistAdmin, persistQuick, quickInput } from '../src/canonical/persistence.js';
 import { publicationAnchor } from '../src/publication.js';
 import { handleRequest, handleScheduled } from '../src/public.js';
@@ -18,13 +21,15 @@ const today = kstDateString(now);
 const actor = 'curator@example.test';
 const nonce = '1'.repeat(32);
 const migration = readFileSync(new URL('../migrations/0009_birding_issues.sql', import.meta.url), 'utf8');
+const taxaMigration = readFileSync(new URL('../migrations/0010_official_taxa.sql', import.meta.url), 'utf8');
 
-function fixture(t, { migrate = true, enabled = true } = {}) {
+function fixture(t, { migrate = true, enabled = true, taxa = false } = {}) {
   t.mock.timers.enable({ apis: ['Date'], now });
   const primary = canonicalDb({ strict: false });
   const db = strictWriterDb(primary, true);
   t.after(() => db.sqlite.close());
   if (migrate) db.sqlite.exec(migration);
+  if (taxa) db.sqlite.exec(taxaMigration);
   const binding = { withSession(mode) { assert.equal(mode, 'first-primary'); return primary; } };
   const env = {
     REPORTS_DB: binding,
@@ -327,4 +332,118 @@ test('기존 동의를 그대로 두고 0009를 적용하면 선택 전 기존 �
   await f.run();
   assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 1);
   assert.equal(source(), after);
+});
+
+test('0010은 공식 598종 국명·학명을 taxa에만 그대로 넣고 다시 적용하면 거부된다', async t => {
+  const f = fixture(t);
+  assert.match(taxaMigration.replaceAll('\r\n', '\n'), /^(?:--.*\n|INSERT INTO taxa \(taxon_id,source_taxon_key,korean_name,scientific_name,taxon_rank,taxonomy_source,taxonomy_version,taxon_status,created_at\) VALUES\n(?:\('[^\n]*'\)[,;]\n)+)+$/);
+  const statements = taxaMigration.split(/\r?\n/).filter(line => !line.startsWith('--')).join('\n');
+  assert.doesNotMatch(statements, /\b(?:UPDATE|DELETE|DROP|ALTER|REPLACE|CREATE)\b|INTO (?!taxa )/);
+  const source = () => JSON.stringify(['reports', 'checklists', 'raw_submissions', 'sightings', 'reviews', 'sites']
+    .map(table => f.db.sqlite.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all()));
+  await f.submit({ name: '노랑지빠귀' });
+  const before = source();
+  f.db.sqlite.exec(taxaMigration);
+  assert.equal(source(), before);
+  const rows = f.db.sqlite.prepare('SELECT * FROM taxa ORDER BY rowid').all();
+  assert.equal(rows.length, 598);
+  assert.deepEqual(rows.map(r => [r.korean_name, r.scientific_name]), BIRD_NAME_TABLE.map(([ko, sci]) => [ko, sci]));
+  for (const r of rows) {
+    assert.equal(r.taxon_id, officialTaxonId(r.korean_name));
+    assert.equal(r.source_taxon_key, r.scientific_name);
+    assert.deepEqual([r.taxon_rank, r.taxon_status, r.taxonomy_source, r.taxonomy_version], ['species', 'accepted', 'KOS', '2025-v2.1']);
+    assert.equal(identifyBird(r.korean_name)?.key, r.korean_name);
+    assert.equal(identifyBird(r.scientific_name)?.key, r.korean_name);
+  }
+  assert.equal(new Set(rows.map(r => r.taxon_id)).size, 598);
+  assert.deepEqual(rows.map(r => r.korean_name).sort(), [...OFFICIAL_BIRD_NAMES].sort());
+  assert.throws(() => f.db.sqlite.exec(taxaMigration), /UNIQUE/);
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM taxa'), 598);
+});
+
+test('공식 종명 검증과 실제 동정 확인 대상을 구분한다', () => {
+  assert.deepEqual(identificationStatus('까치'), { official: '까치', taxonId: officialTaxonId('까치'), required: false, protected: false });
+  assert.equal(identificationStatus(BIRD_NAME_TABLE.find(([ko]) => ko === '까치')[1]).official, '까치');
+  assert.equal(identificationStatus('노랑지빠귀').required, true);
+  assert.deepEqual(identificationStatus('매'), { official: '매', taxonId: officialTaxonId('매'), required: false, protected: true });
+  assert.deepEqual(identificationStatus('까지'), { official: null, taxonId: null, required: false, protected: false });
+});
+
+test('승인된 제보는 확인한 종만 동정 확인되고, 개체수와 승인 시각은 그대로이며, 취소·종명 정정이 확인을 무효로 한다', async t => {
+  const f = fixture(t, { taxa: true });
+  const id = await f.submit({ consent: null, name: '노랑지빠귀 3, 흰배지빠귀', site: '2' });
+  const first = `sighting:${id}:1`, second = `sighting:${id}:2`;
+  const report = () => f.db.sqlite.prepare('SELECT status, decided_at, species, bird_count, observed_on, site_id FROM reports WHERE id=?').get(id);
+  const counts = () => f.db.sqlite.prepare('SELECT sighting_id, species_identified, count_value, count_accuracy, count_source FROM sightings WHERE checklist_id=? ORDER BY source_ordinal').all(id);
+  const verified = () => f.db.count(`SELECT COUNT(*) AS n FROM reviews WHERE checklist_id='${id}' AND decision='corrected' AND validated_taxon_id IS NOT NULL`);
+  const issues = async () => (await (await f.read()).json()).birdingIssues.flatMap(issue => issue.sightings.map(s => s.species));
+  const reportBefore = report(), countsBefore = counts();
+  assert.equal(countsBefore[0].count_value, 3);
+  await f.run();
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 0);
+
+  // Only the species the admin checked is confirmed; the other rare species keeps the whole report out of issues.
+  await f.action(id, { action: 'identify', sightingReviews: [{ sighting_id: first, taxon_id: officialTaxonId('노랑지빠귀') }] });
+  assert.deepEqual(report(), reportBefore);
+  assert.deepEqual(counts(), countsBefore);
+  assert.equal(verified(), 1);
+  await f.run();
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 0);
+
+  await f.action(id, { action: 'identify', sightingReviews: [{ sighting_id: second, taxon_id: officialTaxonId('흰배지빠귀') }] });
+  assert.deepEqual(report(), reportBefore);
+  await f.run();
+  assert.deepEqual(await issues(), ['노랑지빠귀', '흰배지빠귀']);
+
+  // Cancelling one confirmation withdraws the published report at the next read.
+  await f.action(id, { action: 'identify', sightingReviews: [{ sighting_id: second, taxon_id: null }] });
+  assert.deepEqual(await issues(), []);
+  assert.deepEqual(counts(), countsBefore);
+  await f.action(id, { action: 'identify', sightingReviews: [{ sighting_id: second, taxon_id: officialTaxonId('흰배지빠귀') }] });
+  assert.deepEqual(await issues(), ['노랑지빠귀', '흰배지빠귀']);
+
+  // A species correction rebuilds the sightings, so every earlier confirmation stops counting.
+  await f.action(id, { action: 'approve', species: '노랑지빠귀 3, 개똥지빠귀' });
+  assert.deepEqual(await issues(), []);
+  assert.equal(f.db.count(`SELECT COUNT(*) AS n FROM sightings WHERE checklist_id='${id}' AND taxon_id IS NOT NULL`), 0);
+});
+
+test('대기 제보는 승인과 함께 체크한 종만 확인되고, 잘못된 동정 확인 요청은 저장하지 않는다', async t => {
+  const f = fixture(t, { taxa: true });
+  const id = await f.submit({ consent: null, name: '노랑지빠귀, 흰배지빠귀', site: '2', approve: false });
+  const reviews = () => f.db.count(`SELECT COUNT(*) AS n FROM reviews WHERE checklist_id='${id}'`);
+  const before = reviews();
+  await assert.rejects(f.action(id, { action: 'identify', sightingReviews: [{ sighting_id: `sighting:${id}:1`, taxon_id: officialTaxonId('노랑지빠귀') }] }),
+    { code: 'IDENTIFY_REQUIRES_APPROVED' });
+  await assert.rejects(f.action(id, { action: 'approve', siteId: '2', sightingReviews: [{ sighting_id: `sighting:${id}:1`, taxon_id: officialTaxonId('흰배지빠귀') }] }),
+    { code: 'TAXON_MISMATCH' });
+  assert.equal(reviews(), before);
+  await f.action(id, { action: 'approve', siteId: '2', sightingReviews: [{ sighting_id: `sighting:${id}:1`, taxon_id: officialTaxonId('노랑지빠귀') }] });
+  assert.equal(f.db.count(`SELECT COUNT(*) AS n FROM sightings WHERE checklist_id='${id}' AND taxon_id IS NOT NULL`), 1);
+  await assert.rejects(f.action(id, { action: 'identify', sightingReviews: [{ sighting_id: `sighting:${id}:2`, taxon_id: officialTaxonId('흰배지빠귀'), count_value: 5, count_accuracy: 'exact' }] }),
+    { code: 'REVIEW_INVALID' });
+  await assert.rejects(f.action(id, { action: 'identify', sightingReviews: [] }), { code: 'REVIEW_INVALID' });
+  await assert.rejects(f.action(id, { action: 'identify', sightingReviews: [{ sighting_id: `sighting:${id}:2` }] }), { code: 'REVIEW_INVALID' });
+  await f.run();
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 0);
+});
+
+test('관리자 목록은 종별 공식 종명·동정 확인 상태를 기존 승인 카드에 내려준다', async t => {
+  const f = fixture(t, { taxa: true });
+  const auth = await installAuthStubs();
+  t.after(() => auth.restore());
+  const { admin } = environments(f.primary);
+  const id = await f.submit({ consent: null, name: '노랑지빠귀, 까치', site: '2' });
+  const protectedId = await f.submit({ consent: null, name: '매', site: '3' });
+  const list = async () => (await (await adminHandler(new Request('https://admin.example/admin/api/reports?status=approved',
+    { headers: { 'Cf-Access-Jwt-Assertion': auth.token } }), admin)).json()).reports;
+  const pick = (rows, rid) => rows.find(r => r.id === rid).identification.map(x => [x.name, x.official, x.required, x.protected, x.verified]);
+  assert.deepEqual(pick(await list(), id), [['노랑지빠귀', '노랑지빠귀', true, false, false], ['까치', '까치', false, false, false]]);
+  assert.deepEqual(pick(await list(), protectedId), [['매', '매', false, true, false]]);
+  await f.action(id, { action: 'identify', sightingReviews: [{ sighting_id: `sighting:${id}:1`, taxon_id: officialTaxonId('노랑지빠귀') }] });
+  assert.deepEqual(pick(await list(), id)[0], ['노랑지빠귀', '노랑지빠귀', true, false, true]);
+  // The page offers the check only inside the existing card and sends changed boxes without count fields.
+  for (const text of ['data-act="identify"', '실제 개체 동정 확인', '동정 확인 필요', '공식 종명', 'taxon_id:box.checked?box.dataset.taxon:null'])
+    assert.ok(ADMIN_PAGE.includes(text), text);
+  assert.doesNotMatch(ADMIN_PAGE, /전체 동정|일괄 동정|모두 동정/);
 });

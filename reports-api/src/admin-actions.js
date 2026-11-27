@@ -1,6 +1,6 @@
 // Pure action plan extracted from the existing admin handler. Both writers share it.
 import { WorkerError, approximateCoordinate, hiddenCoordinate, normalizeCoordinate, normalizeObservedOn, normalizeSpecies } from './shared.js';
-export const ACTIONS=['approve','reject','unpublish','link','unlink','consent','visibility','site','hide'];
+export const ACTIONS=['approve','reject','unpublish','link','unlink','consent','visibility','site','hide','identify'];
 // 반려 사유. 감사 이력(reviews.reason_code)에 'reject:<코드>'로 남는다. 지정하지 않으면 예전과 같이 'reject'.
 export const REJECT_REASONS=['misidentification','location_error','duplicate','inappropriate','sensitive_location','other'];
 export async function loadReport(db,id) {
@@ -20,6 +20,14 @@ export async function planAction(db,body,row,admin,now) {
   if(action==='reject'||action==='unpublish') {
     const status=action==='reject'?'rejected':'pending';
     return {patch:{status,pending_public:0,decided_at:now,admin_note},result:{...base,status}};
+  }
+  // 승인된 제보의 종별 동정 확인·취소. 상태·승인 시각·개체수는 그대로 두고 종별 검토 이력만 남긴다.
+  // 대기 제보는 승인 요청에 sightingReviews 를 함께 보낸다(동정 확인은 승인된 기록에만 유효하다).
+  if(action==='identify') {
+    if(row.status!=='approved')throw new WorkerError('IDENTIFY_REQUIRES_APPROVED','동정 확인은 승인된 제보에서만 저장합니다. 대기 제보는 승인할 때 함께 저장됩니다.',400);
+    if(!Array.isArray(body.sightingReviews)||!body.sightingReviews.length||body.sightingReviews.some(r=>!r||r.count_value!==undefined||r.count_accuracy!==undefined))
+      throw new WorkerError('REVIEW_INVALID','동정 확인할 종을 고르세요. 동정 확인은 개체수를 바꾸지 않습니다.',400);
+    return {patch:{admin_note},result:{...base,identified:body.sightingReviews.length}};
   }
   if(action==='consent') {
     const name_public=body.namePublic===true||body.namePublic===1?1:0;

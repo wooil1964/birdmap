@@ -68,16 +68,27 @@ function dayFrom(day, offset) {
 // instant. Earlier quick reports were accepted under the map publication notice
 // and carry no choice; a later report without an explicit opt-in is a decline.
 const ISSUE_OPTION_SINCE = '2026-11-27T08:07:53.876Z';
+// Official taxa rows (migrations/0010_official_taxa.sql) for per-species identification review.
+export const OFFICIAL_TAXONOMY = Object.freeze({ source: 'KOS', version: '2025-v2.1', createdAt: '2026-11-27T00:00:00.000Z' });
+export function officialTaxonId(name) {
+  return scientificNames.has(name) ? 'kos2025:' + scientificNames.get(name) : null;
+}
+// "<국명>\t<학명>" of a sighting `s` whose current taxon was set by a human admin
+// on an approved checklist, in the latest change to that sighting. A later
+// species correction or a cancelled review (taxon_id NULL) makes it NULL.
+export function verifiedTaxonSql(checklist) {
+  return `(SELECT t.korean_name || char(9) || t.scientific_name FROM taxa t JOIN reviews v ON v.validated_taxon_id=t.taxon_id
+      WHERE t.taxon_id=s.taxon_id AND t.taxon_rank='species' AND t.taxon_status='accepted'
+        AND v.checklist_id=${checklist} AND v.sighting_id=s.sighting_id AND v.decision='corrected'
+        AND v.to_status='approved' AND v.actor_id GLOB '?*@?*' AND v.created_at=s.updated_at
+      ORDER BY v.sequence DESC LIMIT 1)`;
+}
 const SOURCE_FIELDS = `reports.id AS report_id, reports.site_id, site.site_name, reports.species,
   reports.note, reports.lat, reports.lon, reports.public_lat, reports.public_lon, reports.observed_on,
   raw.non_breeding_confirmed, raw.submitted_at, json_extract(raw.payload_json, '$.input') AS location_input,
   (SELECT json_group_array(json_object('name', s.species_identified, 'state', s.interpretation,
     'count', s.count_value, 'countSource', s.count_source, 'countAccuracy', s.count_accuracy,
-    'verifiedTaxon', (SELECT t.korean_name || char(9) || t.scientific_name FROM taxa t JOIN reviews v ON v.validated_taxon_id=t.taxon_id
-      WHERE t.taxon_id=s.taxon_id AND t.taxon_rank='species' AND t.taxon_status='accepted'
-        AND v.checklist_id=c.checklist_id AND v.sighting_id=s.sighting_id AND v.decision='corrected'
-        AND v.to_status='approved' AND v.actor_id GLOB '?*@?*' AND v.created_at=s.updated_at
-      ORDER BY v.sequence DESC LIMIT 1)))
+    'verifiedTaxon', ${verifiedTaxonSql('c.checklist_id')}))
    FROM sightings s WHERE s.checklist_id=c.checklist_id) AS issue_sightings`;
 const SOURCE_JOINS = `JOIN checklists c ON c.checklist_id=reports.id AND c.source_id=reports.id
   JOIN raw_submissions raw ON raw.raw_id=c.raw_id AND raw.source_id=reports.id AND raw.request_id=reports.id
@@ -105,6 +116,16 @@ function catalogName(name) {
   const match = identifyBird(name);
   return match && ['official', 'scientific', 'english'].includes(match.kind) &&
     officialNames.has(match.key) && scientificNames.has(match.key) ? match.key : null;
+}
+
+// Admin view of one sighting: the official-name check and whether an issue
+// would need a human identification review. Protected species never appear
+// in issues, so they are not offered for review.
+export function identificationStatus(name) {
+  const official = catalogName(name);
+  if (!official) return { official: null, taxonId: null, required: false, protected: false };
+  const restricted = isProtectedSpeciesReport({ species: [official] });
+  return { official, taxonId: officialTaxonId(official), required: !restricted && !routineSpecies.has(official), protected: restricted };
 }
 
 function eligibleSightings(row) {
