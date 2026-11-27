@@ -333,5 +333,6 @@ writeFileSync(resultPath, JSON.stringify({ schema: 'basemap-faults/v1', label: r
 console.log(JSON.stringify({ label: runLabel, passed: results.length - failed, failed }));
 if (failed) process.exitCode = 1;
 
-// The CI entry point also exercises bounded repairs against the actual controller.
-await import('./partial-repair.mjs');
+// The CI entry point also exercises bounded repairs against the actual controller. CI runs them in its own
+// `basemap-partial-repair` job and sets BASEMAP_PARTIAL_REPAIR=separate here; otherwise they run in this process.
+if (process.env.BASEMAP_PARTIAL_REPAIR !== 'separate') await import('./partial-repair.mjs');
