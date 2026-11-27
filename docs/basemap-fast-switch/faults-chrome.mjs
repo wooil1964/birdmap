@@ -80,6 +80,7 @@ class Browser {
     const evaluate = async expression => { const { result, exceptionDetails } = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId); if (exceptionDetails) throw Error(exceptionDetails.text); return result.value; };
     await this.send('Page.navigate', { url: PAGE }, sessionId);
     for (let i = 0; i < 100 && !(await evaluate("typeof birdmapBasemap!=='undefined'&&!!birdmapBasemap").catch(() => false)); i++) await sleep(200);
+    if (cors) await evaluate(TRIAL_HOOKS);
     return { sessionId, evaluate, log, exceptions, consoleErrors, close: async () => { this.listeners = this.listeners.filter(l => l !== listener); await this.send('Target.closeTarget', { targetId }); } };
   }
   dispose() { try { this.socket.close(); } catch {} this.proc.kill(); try { rmSync(this.profile, { recursive: true, force: true }); } catch {} }
@@ -89,6 +90,9 @@ const ST = "(function(){var g=birdmapBasemap.getState();return {active:g.active,
 // The recovery cases run in real time (the 60 s waits are real); only the 10-minute stability is reached by jumping the
 // page clock: timers of 20 s and more also fire early when the clock jumps past them (performance.now and Date.now move).
 const JUMP_CLOCK = "(function(){var off=0,seq=0,list=new Map(),st=window.setTimeout,ct=window.clearTimeout,pn=performance.now.bind(performance),dn=Date.now;performance.now=function(){return pn()+off;};Date.now=function(){return dn()+off;};window.setTimeout=function(f,ms){if(!(ms>=20000))return st.apply(window,arguments);var a=[].slice.call(arguments,2),id='j'+(++seq),t={f:f,a:a,due:performance.now()+ms};t.real=st(function(){if(list.delete(id))f.apply(window,a);},ms);list.set(id,t);return id;};window.clearTimeout=function(id){var t=list.get(id);if(t){ct(t.real);list.delete(id);}else ct(id);};window.__jump=function(ms){off+=ms;var now=performance.now();Array.from(list).filter(function(e){return e[1].due<=now;}).sort(function(x,y){return x[1].due-y[1].due;}).forEach(function(e){if(list.delete(e[0])){ct(e[1].real);e[1].f.apply(window,e[1].a);}});return true;};})();";
+// The trial layer's two moments, recorded as they happen (a fast trial can begin and end between two polls): when it is
+// added (hidden, opacity 0) and when it is made visible (adopted), each with the controller state and whether OSM is shown.
+const TRIAL_HOOKS = "(function(){window.__trial=[];var osmOn=function(m){var o=false;m.eachLayer(function(l){if(l._url&&l._url.indexOf('openstreetmap')>=0)o=true;});return o;};var add=L.GridLayer.prototype.onAdd,op=L.GridLayer.prototype.setOpacity;L.GridLayer.prototype.onAdd=function(m){if(this._birdmapKind&&this.options.opacity===0){var g=birdmapBasemap.getState();window.__trial.push({event:'added',t:performance.now(),active:g.active,locked:g.locked,osm:osmOn(m)});}return add.apply(this,arguments);};L.GridLayer.prototype.setOpacity=function(v){if(this._birdmapKind&&this.options.opacity===0&&v===1&&this._map){var g=birdmapBasemap.getState();window.__trial.push({event:'shown',t:performance.now(),active:g.active,osm:osmOn(this._map)});}return op.apply(this,arguments);};return 1;})()";
 // r3 order of an automatic return (condition 4): OSM kept while the probe (one fetch) and the hidden trial screen run,
 // the trial screen's own tiles decide, VWorld confirmed, its stage kept for 10 minutes up, then reset. `from` is the log
 // index where the outage began; samples are the states polled meanwhile.
@@ -96,8 +100,13 @@ async function recoveryOrder(p, from, samples) {
   const after = p.log.slice(from), probeAt = after.findIndex(x => x.probe), firstImage = after.findIndex((x, i) => i > probeAt && x.type === 'Image');
   const trialSeen = samples.find(s => s.phase === 'trial'), confirmed = samples.find(s => s.active === 'vworld');
   const order = { probes: after.filter(x => x.probe).length, probeBeforeImages: probeAt >= 0 && firstImage > probeAt,
-    osmDuringTrial: !!trialSeen && samples.filter(s => s.phase === 'trial').every(s => s.active === 'osm' && s.locked),
-    trialBeforeConfirm: !!trialSeen && !!confirmed && samples.indexOf(trialSeen) < samples.indexOf(confirmed), confirmedBy: confirmed && confirmed.lastTrial };
+    confirmedBy: confirmed && confirmed.lastTrial };
+  // Hooks: one hidden trial layer added while OSM was shown and VWorld locked; the same layer shown later, OSM still there
+  // at that moment (it is removed only after). Polled samples taken during the trial must all be OSM and locked too.
+  const events = await p.evaluate('window.__trial'), added = events.filter(e => e.event === 'added'), shown = events.filter(e => e.event === 'shown');
+  order.trialEvents = events;
+  order.osmDuringTrial = added.length === 1 && added[0].active === 'osm' && added[0].locked && added[0].osm && samples.filter(s => s.phase === 'trial').every(s => s.active === 'osm' && s.locked);
+  order.trialBeforeConfirm = added.length === 1 && shown.length === 1 && shown[0].t >= added[0].t && shown[0].osm === true && !!confirmed && (!trialSeen || samples.indexOf(trialSeen) < samples.indexOf(confirmed));
   const up = await p.evaluate(ST); order.attemptsKept = up.attempts; order.stableInMs = up.stableInMs;
   await p.evaluate('window.__jump(' + (up.stableInMs - 1000) + ')'); order.attemptsBefore10Min = (await p.evaluate(ST)).attempts;
   await p.evaluate('window.__jump(1000)'); const reset = await p.evaluate(ST); order.attemptsAfter10Min = reset.attempts; order.activeAfter10Min = reset.active;
