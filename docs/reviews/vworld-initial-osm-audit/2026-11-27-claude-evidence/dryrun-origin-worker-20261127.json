@@ -1,0 +1,60 @@
+{
+ "startedAt": "2026-11-27T12:54:06.821Z",
+ "steps": {
+  "origin": {
+   "pass": false,
+   "status": 302,
+   "location": "https://www.vworld.kr/notice/serviceNotice.html",
+   "type": "",
+   "body": "",
+   "note": "still redirected to the VWorld notice: maintenance not over, stop and retry later"
+  },
+  "worker": {
+   "pass": false,
+   "rows": [
+    {
+     "path": "/7/109/49.png",
+     "status": 502,
+     "type": "text/plain",
+     "bytes": 17,
+     "ms": 887,
+     "upstream": "http-502",
+     "placement": "remote-ICN",
+     "ok": false
+    },
+    {
+     "path": "/satellite/7/109/49.jpeg",
+     "status": 502,
+     "type": "text/plain",
+     "bytes": 17,
+     "ms": 215,
+     "upstream": "http-502",
+     "placement": "remote-ICN",
+     "ok": false
+    },
+    {
+     "path": "/hybrid/7/109/49.png",
+     "status": 502,
+     "type": "text/plain",
+     "bytes": 17,
+     "ms": 198,
+     "upstream": "http-502",
+     "placement": "remote-ICN",
+     "ok": false
+    },
+    {
+     "path": "/10/873/396.png",
+     "status": 502,
+     "type": "text/plain",
+     "bytes": 17,
+     "ms": 338,
+     "upstream": "http-502",
+     "placement": "remote-ICN",
+     "ok": false
+    }
+   ]
+  }
+ },
+ "finishedAt": "2026-11-27T12:54:10.550Z",
+ "pass": false
+}

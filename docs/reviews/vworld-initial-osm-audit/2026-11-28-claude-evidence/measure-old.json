@@ -1,0 +1,74 @@
+{
+  "schema": "basemap-request-measure/v1",
+  "sha": null,
+  "controllerSha256": "e1a1850b1f0d2d271f4770d1f43da878dfa5cce86e713af28fde3672a4c58ab0",
+  "origin": "page http://127.0.0.1, Worker and OSM via local TLS mock",
+  "passed": 4,
+  "failed": 0,
+  "results": [
+    {
+      "id": "S1_6h_outage_1366",
+      "ok": true,
+      "seconds": 5,
+      "checks": {
+        "probes": 0,
+        "images": 85,
+        "total": 85,
+        "activeDuring": "osm",
+        "returnedWithin1h": false,
+        "returnRequests": 0,
+        "returnProbes": 0,
+        "ok": true
+      },
+      "exceptions": []
+    },
+    {
+      "id": "S2_6h_outage_1920",
+      "ok": true,
+      "seconds": 5,
+      "checks": {
+        "probes": 0,
+        "images": 183,
+        "total": 183,
+        "activeDuring": "osm",
+        "returnedWithin1h": false,
+        "returnRequests": 0,
+        "returnProbes": 0,
+        "ok": true
+      },
+      "exceptions": []
+    },
+    {
+      "id": "S3_1h_partial_outage_1920",
+      "ok": true,
+      "seconds": 5,
+      "checks": {
+        "probes": 0,
+        "images": 180,
+        "total": 180,
+        "activeDuring": "osm",
+        "returnedWithin1h": false,
+        "returnRequests": 0,
+        "returnProbes": 0,
+        "ok": true
+      },
+      "exceptions": []
+    },
+    {
+      "id": "S4_1h_flapping_1min_1920",
+      "ok": true,
+      "seconds": 23,
+      "checks": {
+        "probes": 0,
+        "images": 176,
+        "total": 176,
+        "activeDuring": "osm",
+        "returnedWithin1h": false,
+        "returnRequests": 0,
+        "returnProbes": 0,
+        "ok": true
+      },
+      "exceptions": []
+    }
+  ]
+}

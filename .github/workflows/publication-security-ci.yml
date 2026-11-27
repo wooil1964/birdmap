@@ -301,11 +301,45 @@ jobs:
             .ci-results/basemap-partial-repair/output.log
           retention-days: 14
           if-no-files-found: ignore
+  # Long-outage recovery (r3): this repository's page from a local HTTP origin, the tile Worker and OSM from a local TLS
+  # mock (Chrome host-resolver-rules, a throwaway openssl certificate), long waits on the controller's virtual clock.
+  basemap-outage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.18.0'
+          package-manager-cache: false
+      - name: Require installed Chrome and openssl
+        shell: bash
+        run: |
+          chrome=$(command -v google-chrome || command -v google-chrome-stable || true)
+          test -n "$chrome"
+          echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
+          "$chrome" --version
+          openssl version
+      - name: Base-map long-outage recovery across origins (Chrome, local tiles only)
+        run: node docs/basemap-fast-switch/outage-origin.mjs . .ci-results/basemap-outage/outage.json
+      # Every listed outage case (13) once and passed, from this commit.
+      - name: Require every outage case
+        run: node .github/scripts/basemap_case_verify.mjs outage .ci-results/basemap-outage
+      - name: Upload outage results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: basemap-outage-diagnostics-${{ github.sha }}
+          path: .ci-results/basemap-outage/*.json
+          retention-days: 14
+          if-no-files-found: ignore
   # All base-map results together: every fault case of the fixed list exactly once across the three groups (67), every
-  # partial-repair case and interruption once (19 + 6), all from this run's commit. Fails when any base-map job failed,
-  # was cancelled or did not run.
+  # partial-repair case and interruption once (19 + 6), every outage case once (13), all from this run's commit. Fails
+  # when any base-map job failed, was cancelled or did not run.
   basemap-verify:
-    needs: [basemap-faults, basemap-partial-repair]
+    needs: [basemap-faults, basemap-partial-repair, basemap-outage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -314,10 +348,12 @@ jobs:
         env:
           FAULTS: ${{ needs.basemap-faults.result }}
           PARTIAL: ${{ needs.basemap-partial-repair.result }}
+          OUTAGE: ${{ needs.basemap-outage.result }}
         run: |
-          echo "basemap-faults: $FAULTS, basemap-partial-repair: $PARTIAL"
+          echo "basemap-faults: $FAULTS, basemap-partial-repair: $PARTIAL, basemap-outage: $OUTAGE"
           test "$FAULTS" = success
           test "$PARTIAL" = success
+          test "$OUTAGE" = success
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -329,5 +365,5 @@ jobs:
         with:
           pattern: basemap-*-diagnostics-${{ github.sha }}
           path: .ci-results/basemap-download
-      - name: Every base-map case exactly once (67 + 19 + 6), same commit and run
+      - name: Every base-map case exactly once (67 + 19 + 6 + 13), same commit and run
         run: node .github/scripts/basemap_case_verify.mjs all .ci-results/basemap-download

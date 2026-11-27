@@ -15,10 +15,31 @@
   // Rapid taps between VWorld types: only the choice still selected after this pause requests tiles.
   var SWITCH_SETTLE_MS = 250;
   // A failed type (or the Hybrid overlay) is tried again by itself after the Worker's 60 s rate-limit window, then after
-  // longer pauses while it keeps failing (one screen of tiles per attempt); after the last one OSM stays until the
-  // explicit retry. A batch of that type loading again starts the sequence over.
+  // longer pauses while it keeps failing; after the fourth it keeps watching, once per 15 minutes (11/27: a 6-hour VWorld
+  // maintenance outlasted the four attempts and OSM stayed). Each pause gets up to 15 s (watching: 3 min) of jitter.
+  // An attempt is one diagnostic tile, then (if that decodes as a 256 x 256 tile) one screen on a hidden trial layer,
+  // which replaces OSM only when at least RECOVERED_SHARE of the view loaded. The pauses start over only once the
+  // recovered type has stayed up for STABLE_MS.
   var RECOVERY_DELAYS_MS = [60000, 120000, 240000, 480000];
   var SLOW_REPAIR_DELAY_MS = 900000;
+  var PROBE_TIMEOUT_MS = 10000;
+  // The Worker and relay body limit. Read as a stream and cut off past it; no stream, no diagnosis.
+  var PROBE_MAX_BYTES = 2097152;
+  // z/x/y, inside the Worker's request bound, taken in turn.
+  var PROBE_TILES = [[7, 109, 49], [7, 109, 50], [7, 110, 50], [7, 108, 50]];
+  var TRIAL_CAP_MS = 30000;
+  // Trial screens per page, counted when they start (confirmed, failed or cancelled alike).
+  var TRIAL_WINDOW_MS = 1800000;
+  var TRIAL_MAX = 3;
+  var STABLE_MS = 600000;
+  // A diagnostic 429: wait Retry-After (when the Worker exposes it, 30 s to 15 min) or 60 s, without moving the pauses on;
+  // the third in a row counts as a failure.
+  var BUSY_MS = 60000;
+  var BUSY_MIN_MS = 30000;
+  var BUSY_MAX_MS = 900000;
+  var BUSY_RUNS_MAX = 3;
+  // The explicit retry stays disabled this long after it failed.
+  var RETRY_HOLD_MS = 10000;
   // Failed tiles remembered for repair (each of VWorld and OSM). At the bound the oldest record goes, never one in flight
   // or failed in the current view, so a new view's failures are always repaired and a long session stays bounded.
   var REPAIR_HISTORY_MAX = 2048;
@@ -105,12 +126,11 @@
     var key = mode === 'direct' ? cleanKey(initialConfig.vworldKey) : '';
     var endpoint = cleanEndpoint(initialConfig.vworldTileEndpoint);
     var failedKeys = new Map();
-    var recoveries = new Map();
-    var recoveryAttempts = new Map();
-    // Locks taken while the browser was offline, recoveries that came due while it was offline or hidden, the one hold
-    // running since the page became online and visible again, and whether it was both at the last such event.
-    var lockedOffline = new Set();
-    var recoveryDue = new Set();
+    // Per lock: { stage (failed attempts), due, stable (timer), stableUntil }. One attempt (probe or trial) per page.
+    var recs = new Map();
+    var attempt = null, attemptSeq = 0, lastProbe = null, lastTrial = null, probeSeq = 0, probeTimer = null, probeAt = 0;
+    var busyUntil = 0, busyRuns = 0, trialLog = [], manualRetry = false, retryHeldUntil = 0, holdTimer = null;
+    // The one hold running since the page became online and visible again, and whether it was both at the last such event.
     var networkRetry = null;
     var wasReady = true;
     var preference = savedPreference();
@@ -174,6 +194,8 @@
     }
 
     function getState() {
+      var now = repairNow(), want = wantedLock(), rec = recs.get(want);
+      var primary = preference === 'osm' ? null : recs.get(lockId(PRIMARY[preference]));
       return {
         preference: preference,
         active: active,
@@ -192,7 +214,16 @@
         partialRetryPending: repairTimer !== null,
         partialRetryActive: repairTasks.size,
         partialRetryTracked: repairHistory.size,
-        recoveryAttempts: preference === 'osm' ? 0 : recoveryAttempts.get(lockId(PRIMARY[preference])) || 0,
+        // Attempts of the current run (1 once locked); 0 again once the type has stayed up for STABLE_MS.
+        recoveryAttempts: primary ? primary.stage + 1 : 0,
+        recoveryPhase: attempt && attempt.phase === 'trial' ? 'trial' : rec ? (rec.stage < 4 ? 'fast' : 'watch') : null,
+        attemptId: attemptSeq,
+        lastProbe: lastProbe,
+        lastTrial: lastTrial,
+        nextAttemptInMs: rec && !attempt ? Math.max(0, nextAt(want) - now) : null,
+        busyInMs: Math.max(0, busyUntil - now),
+        trialsInWindow: trialLog.filter(function (t) { return now - t < TRIAL_WINDOW_MS; }).length,
+        stableInMs: primary && primary.stable !== null ? Math.max(0, primary.stableUntil - now) : 0,
         batchTimeoutMs: TILE_BATCH_TIMEOUT_MS,
         zoom: map.getZoom(),
         destroyed: destroyed
@@ -203,6 +234,9 @@
       if (reason === 'no_config') return '브이월드 준비 중 · OSM으로 볼 수 있어요';
       if (reason === 'zoom_out') return '지역을 확대하면 브이월드로 표시돼요';
       if (reason === 'outside_view') return '이 지역은 OSM으로 표시해요';
+      if ((reason === 'tile_timeout' || reason === 'tile_error') && active === 'osm' && recs.has(wantedLock()) && recs.get(wantedLock()).stage >= 4) {
+        return '브이월드 응답이 없어 OSM으로 보여 드려요 · 잠시 뒤 자동으로 다시 확인해요';
+      }
       if (reason === 'tile_timeout') return '지도 응답이 늦어 OSM으로 전환했어요';
       if (reason === 'tile_error') return '지도를 불러오지 못해 OSM으로 전환했어요';
       if (reason === 'partial_error') return '일부 지도를 불러오지 못했어요 · OSM을 선택할 수 있어요';
@@ -223,7 +257,10 @@
         || (preference === 'hybrid' && active === 'satellite')));
       ui.status.textContent = statusText();
       ui.retry.hidden = !(preference !== 'osm' && (locked() || overlayLocked()));
-      ui.retry.disabled = !eligible();
+      // Disabled while the Worker asked to wait (429) and for a moment after the explicit retry itself failed.
+      var hold = Math.max(busyUntil, retryHeldUntil) - repairNow();
+      ui.retry.disabled = !eligible() || hold > 0;
+      if (hold > 0 && holdTimer === null && !destroyed) holdTimer = global.setTimeout(function () { holdTimer = null; render(); }, hold);
     }
 
     function clearDeadline() {
@@ -376,8 +413,9 @@
       if (repairMoving) return; // moveend/zoomend wakes this queue.
       if (layer._zoomRest || map._animatingZoom || (map.scrollWheelZoom && map.scrollWheelZoom._startTime)) return scheduleRepair(300);
       if (now < repairMovedAt + 750) return scheduleRepair(repairMovedAt + 750 - now);
-      // Normal activity owns the old inactivity deadline. A repair must not prolong it.
-      if (loading || repairLayers().some(function (shown) { return shown._unanswered(); }) || repairTasks.size >= 2) return;
+      // Normal activity owns the old inactivity deadline. A repair must not prolong it. No repair during a recovery
+      // probe or trial either (their own budget; a finished attempt wakes this queue).
+      if (loading || attempt || repairLayers().some(function (shown) { return shown._unanswered(); }) || repairTasks.size >= 2) return;
       repairStarts = repairStarts.filter(function (t) { return now - t < 60000; });
       canaryStarts = canaryStarts.filter(function (t) { return now - t < 60000; });
       if (repairStarts.length >= 8) return scheduleRepair(repairStarts[0] + 60000 - now);
@@ -458,7 +496,8 @@
     function ready() { return !offline() && !repairDocument.hidden; }
     function noteReadiness() {
       var now = ready();
-      if (!now) clearNetworkRetry();
+      // Hidden or offline: a probe in flight is dropped (its sending time and pause kept), a trial is cancelled.
+      if (!now) { clearNetworkRetry(); abortAttempt(); clearProbeTimer(); }
       else if (!wasReady) {
         clearNetworkRetry();
         networkRetry = global.setTimeout(function () { networkRetry = null; resumeLocks(); }, NETWORK_RETRY_MS);
@@ -476,24 +515,11 @@
       osmFailures.forEach(function (r) { if (r.n < 4) r.next = Math.min(r.next, repairNow() + 750); });
       clearOsmTimer(); scheduleOsmRepair(750);
     }
-    // At the end of the hold: locks taken offline are tried again in place of their pending recovery (whose attempt they
-    // give back), and recoveries that came due meanwhile run now (A-4, A-5). One reconcile for all of them.
+    // At the end of the hold the next probe is scheduled at its own time: a lock taken offline is due at once (A-4), one
+    // that came due meanwhile runs now (A-5); being shown or online again never moves a time earlier.
     function resumeLocks() {
       if (destroyed || !ready() || networkRetry !== null) return;
-      var woke = false;
-      lockedOffline.forEach(function (id) {
-        if (!failedKeys.has(id)) return;
-        // The network failed, not VWorld: give back the attempt its pending (or deferred) recovery took.
-        if (recoveries.has(id) || recoveryDue.has(id)) recoveryAttempts.set(id, Math.max(0, (recoveryAttempts.get(id) || 0) - 1));
-        clearRecovery(id);
-        failedKeys.delete(id);
-        woke = true;
-      });
-      recoveryDue.forEach(function (id) { if (failedKeys.delete(id)) woke = true; });
-      lockedOffline.clear();
-      recoveryDue.clear();
-      // A user who chose OSM keeps it.
-      if (woke && preference !== 'osm') reconcile();
+      scheduleProbe();
     }
 
     // The supplied OSM layer stays a normal Leaflet TileLayer. Repair only its failed visible tiles, with its own
@@ -619,26 +645,209 @@
       render();
     }
 
-    // Delayed retries per locked type (a rate-limit window passes; a real outage fails them again, at growing pauses).
-    function scheduleRecovery(id) {
-      var attempt = recoveryAttempts.get(id) || 0;
-      if (!id || attempt >= RECOVERY_DELAYS_MS.length || recoveries.has(id)) return;
-      recoveryAttempts.set(id, attempt + 1);
-      recoveries.set(id, global.setTimeout(function () {
-        recoveries.delete(id);
-        if (destroyed || !failedKeys.has(id)) return;
-        // Offline, hidden or within the hold: no layer and no request now; the attempt runs at the end of the hold.
-        if (!ready() || networkRetry !== null) { recoveryDue.add(id); return; }
-        failedKeys.delete(id);
-        reconcile();
-      }, RECOVERY_DELAYS_MS[attempt]));
+    // Automatic recovery of a locked type (or the Hybrid overlay). Every wait is one time per lock, `due` (the last
+    // attempt sent, or the lock, plus the stage's pause and jitter), held back by a 429 (busyUntil) and by the trial
+    // budget: nextAt. Hidden, offline and online events never move it earlier.
+    function rest(rec, from) {
+      var watch = rec.stage >= RECOVERY_DELAYS_MS.length;
+      rec.due = from + (watch ? SLOW_REPAIR_DELAY_MS : RECOVERY_DELAYS_MS[rec.stage]) + Math.random() * (watch ? 180000 : 15000);
+    }
+    function trialFreeAt(now) {
+      trialLog = trialLog.filter(function (t) { return now - t < TRIAL_WINDOW_MS; });
+      return trialLog.length >= TRIAL_MAX ? trialLog[trialLog.length - TRIAL_MAX] + TRIAL_WINDOW_MS : 0;
+    }
+    function nextAt(id) {
+      return Math.max(recs.get(id).due, busyUntil, trialFreeAt(repairNow()));
+    }
+    // The lock an attempt would serve now: the chosen type, or the Hybrid overlay over satellite imagery already shown.
+    function wantedLock() {
+      if (destroyed || preference === 'osm' || !configId()) return '';
+      var id = lockId(PRIMARY[preference]);
+      if (failedKeys.has(id)) return id;
+      return overlayLocked() && vworld && drawn ? lockId('overlay') : '';
+    }
+    function clearProbeTimer() {
+      if (probeTimer !== null) global.clearTimeout(probeTimer);
+      probeTimer = null;
+    }
+    // The one probe timer of the page (none while hidden, offline, in the hold, outside the domestic view or attempting).
+    function scheduleProbe() {
+      var id = attempt || !ready() || networkRetry !== null || !eligible() ? '' : wantedLock();
+      var at = id && recs.has(id) ? nextAt(id) : Infinity;
+      if (probeTimer !== null && probeAt === at) return;
+      clearProbeTimer();
+      if (!isFinite(at)) return;
+      probeAt = at;
+      probeTimer = global.setTimeout(function () {
+        probeTimer = null;
+        var due = attempt || !ready() || networkRetry !== null || !eligible() ? '' : wantedLock();
+        if (due && recs.has(due) && repairNow() >= nextAt(due)) startProbe(due);
+        else scheduleProbe();
+      }, Math.max(1, at - repairNow()));
+    }
+    // A failure seen online waits the stage's pause from now. A relock within STABLE_MS of a recovery moves the stage on;
+    // an explicit retry that failed keeps it. A lock taken offline is due once the page is online and visible again for
+    // a second, at the same stage (the network failed, not VWorld; A-4).
+    function lock(id, why) {
+      failedKeys.set(id, why);
+      var rec = recs.get(id);
+      if (!rec) recs.set(id, rec = { stage: 0, stable: null });
+      else if (rec.stable !== null) { global.clearTimeout(rec.stable); rec.stable = null; if (!offline()) rec.stage++; }
+      if (offline()) rec.due = repairNow();
+      else rest(rec, repairNow());
+      if (manualRetry) retryHeldUntil = repairNow() + RETRY_HOLD_MS;
+      manualRetry = false;
+      scheduleProbe();
+    }
+    // A loaded view of a type that had failed: its pauses start over once it has stayed up for STABLE_MS.
+    function markStable(id) {
+      var rec = recs.get(id);
+      if (!rec || rec.stable !== null || failedKeys.has(id)) return;
+      rec.stableUntil = repairNow() + STABLE_MS;
+      rec.stable = global.setTimeout(function () { if (recs.get(id) === rec) recs.delete(id); }, STABLE_MS);
     }
 
-    function clearRecovery(id) {
-      recoveryDue.delete(id);
-      if (!recoveries.has(id)) return;
-      global.clearTimeout(recoveries.get(id));
-      recoveries.delete(id);
+    function startProbe(id) {
+      var a = attempt = { id: ++attemptSeq, lock: id, kind: id.slice(id.lastIndexOf('|') + 1), config: configId(), phase: 'probe', at: repairNow() };
+      // Direct mode reads VWorld's own API, which offers no CORS for a diagnostic read: the trial screen alone decides
+      // (under the same trial conditions and budget).
+      if (mode !== 'worker') { a.direct = true; return probeDone(a, 'ok'); }
+      var tile = PROBE_TILES[probeSeq++ % PROBE_TILES.length];
+      try {
+        a.controller = new global.AbortController();
+        a.timer = global.setTimeout(function () { a.timedOut = true; a.controller.abort(); }, PROBE_TIMEOUT_MS);
+        global.fetch(template(a.kind).replace('{z}', tile[0]).replace('{x}', tile[1]).replace('{y}', tile[2]),
+          { mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'error', signal: a.controller.signal })
+          .then(function (response) { return checkProbe(a, response); })
+          .then(function () { probeDone(a, 'ok'); }, function (why) { probeDone(a, why === 'busy' ? 'busy' : a.aborted ? 'aborted' : 'fail'); });
+      } catch (_) { probeDone(a, 'fail'); }
+    }
+    // Status 200, the type's image type, at most PROBE_MAX_BYTES counted while streaming, and a real 256 x 256 decode.
+    function checkProbe(a, response) {
+      if (attempt !== a) throw 'stale';
+      if (response.status === 429) { a.retryAfter = response.headers.get('Retry-After'); throw 'busy'; }
+      var type = String(response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+      var length = response.headers.get('Content-Length');
+      if (response.status !== 200 || type !== (a.kind === 'satellite' ? 'image/jpeg' : 'image/png')) throw 'fail';
+      // Content-Length only refuses early; the stream count below is the limit. No stream: nothing is read.
+      if ((length !== null && +length > PROBE_MAX_BYTES) || !response.body || typeof response.body.getReader !== 'function') throw 'fail';
+      var reader = response.body.getReader(), parts = [], total = 0;
+      function next() {
+        return reader.read().then(function (step) {
+          if (attempt !== a) throw 'stale';
+          if (step.done) return decodeTile(new global.Blob(parts, { type: type }));
+          total += step.value.byteLength;
+          if (total > PROBE_MAX_BYTES) throw 'fail';
+          parts.push(step.value);
+          return next();
+        });
+      }
+      return next();
+    }
+    function decodeTile(blob) {
+      var square = function (w, h) { if (w !== 256 || h !== 256) throw 'fail'; };
+      if (global.createImageBitmap) {
+        return global.createImageBitmap(blob).then(function (bitmap) {
+          var w = bitmap.width, h = bitmap.height;
+          if (bitmap.close) bitmap.close();
+          square(w, h);
+        });
+      }
+      var url = global.URL.createObjectURL(blob), img = new global.Image();
+      var decoded = img.decode ? (img.src = url, img.decode())
+        : new Promise(function (ok, no) { img.onload = ok; img.onerror = no; img.src = url; });
+      return decoded.then(function () { global.URL.revokeObjectURL(url); square(img.naturalWidth, img.naturalHeight); },
+        function () { global.URL.revokeObjectURL(url); throw 'fail'; });
+    }
+    function busyWait(value) {
+      var ms = /^\d+$/.test(String(value).trim()) ? +value * 1000 : value ? Date.parse(value) - Date.now() : NaN;
+      return (isFinite(ms) ? Math.min(BUSY_MAX_MS, Math.max(BUSY_MIN_MS, ms)) : BUSY_MS) + Math.random() * 15000;
+    }
+    function probeDone(a, result) {
+      if (attempt !== a || a.phase !== 'probe') return;
+      global.clearTimeout(a.timer);
+      // Ends whatever is still being received (an early refusal, a body past the limit) and frees the connection.
+      if (a.controller) a.controller.abort();
+      attempt = null;
+      var rec = recs.get(a.lock), now = repairNow();
+      if (result === 'busy' && ++busyRuns >= BUSY_RUNS_MAX) result = 'fail';
+      if (result === 'busy') busyUntil = now + busyWait(a.retryAfter);
+      else if (result !== 'aborted') busyRuns = 0;
+      if (!a.direct) lastProbe = result;
+      if (rec && result === 'fail') { rec.stage++; rest(rec, a.at); }
+      // Aborted (hidden, offline, another choice): the probe was sent, so its time and pause stand (no stage used).
+      else if (rec && result === 'aborted') rest(rec, a.at);
+      else if (rec && result === 'ok') {
+        if (!destroyed && configId() === a.config && failedKeys.has(a.lock) && a.lock === wantedLock() && eligible() && ready()
+          && networkRetry === null && !repairTasks.size && !trialFreeAt(now)) return startTrial(a);
+        rest(rec, a.at);
+      }
+      render(); scheduleRepair(); scheduleProbe();
+    }
+    // A hidden copy of the locked layer (opacity 0) loads one screen while OSM stays shown. The first batch that ends
+    // without being cancelled decides: at least RECOVERED_SHARE of the view loaded makes it the shown layer.
+    function startTrial(a) {
+      var counts = { loaded: 0, failed: 0 }, opts = tileOptions(), layer;
+      attempt = a; a.phase = 'trial'; a.at = repairNow();
+      trialLog.push(a.at);
+      opts.opacity = 0;
+      if (a.kind === 'overlay') opts.zIndex = 3;
+      try { layer = new SettlingTileLayer(template(a.kind), opts); } catch (_) { return trialDone(a, 'fail'); }
+      layer._birdmapKind = a.kind;
+      a.layer = layer;
+      var verdict = function (v) { later(function () { trialDone(a, v); }); };
+      var arm = function () {
+        global.clearTimeout(a.deadline);
+        a.deadline = global.setTimeout(function () { trialDone(a, 'fail'); }, TILE_BATCH_TIMEOUT_MS);
+      };
+      a.handlers = {
+        loading: function () { counts.loaded = counts.failed = 0; },
+        tileload: function () { counts.loaded++; arm(); },
+        tileabort: arm,
+        tileerror: function (e) {
+          counts.failed++; arm();
+          if (outage(counts.failed, counts.loaded, layer._unanswered(e && e.tile), false)) verdict('fail');
+        },
+        load: function (e) {
+          if (e && e.cancelled) return;
+          var view = layer._viewTiles();
+          verdict(!view.total ? 'cancel' : view.loaded >= RECOVERED_SHARE * view.total ? 'confirm' : 'fail');
+        }
+      };
+      layer.on(a.handlers);
+      arm();
+      a.cap = global.setTimeout(function () { trialDone(a, 'cancel'); }, TRIAL_CAP_MS);
+      layer.addTo(map);
+    }
+    function trialDone(a, verdict) {
+      if (attempt !== a || a.phase !== 'trial') return;
+      global.clearTimeout(a.deadline);
+      global.clearTimeout(a.cap);
+      attempt = null;
+      var layer = a.layer, rec = recs.get(a.lock);
+      if (layer) layer.off(a.handlers);
+      if (verdict === 'confirm' && !destroyed && configId() === a.config && failedKeys.has(a.lock) && a.lock === wantedLock() && eligible()) {
+        lastTrial = verdict;
+        failedKeys.delete(a.lock);
+        if (a.kind === 'overlay') showOverlay(layer);
+        else showVworld(layer);
+        markStable(a.lock);
+        syncBackdrop(); render(); scheduleRepair(); scheduleProbe();
+        return;
+      }
+      if (verdict === 'confirm') verdict = 'cancel';
+      lastTrial = verdict;
+      if (layer && map.hasLayer(layer)) map.removeLayer(layer);
+      // A failure moves the stage on; a cancelled trial keeps it. Either way the next wait counts from the trial.
+      if (rec) { if (verdict === 'fail') rec.stage++; rest(rec, a.at); }
+      render(); scheduleRepair(); scheduleProbe();
+    }
+    // Hidden, offline, another type or OSM, explicit retry, settings changed, destroyed.
+    function abortAttempt() {
+      var a = attempt;
+      if (!a) return;
+      if (a.phase === 'probe') { a.aborted = true; probeDone(a, 'aborted'); }
+      else trialDone(a, 'cancel');
     }
 
     // A batch's verdict from its counts alone, not the order the tiles answered in. Tiles still unanswered count as
@@ -662,15 +871,8 @@
       return view.total > 0 && view.loaded >= RECOVERED_SHARE * view.total;
     }
 
-    // Remember failed credentials only in memory. Changing views or providers
-    // cannot create an automatic retry loop for the same key in this session.
-    function lock(id, why) {
-      failedKeys.set(id, why);
-      if (offline()) lockedOffline.add(id);
-      else lockedOffline.delete(id);
-      scheduleRecovery(id);
-    }
-
+    // Failed credentials are remembered only in memory (lock above). Changing views or providers cannot create an
+    // automatic retry loop for the same key in this session.
     function fail(nextReason, token, layer) {
       if (!current(token, layer)) return;
       lock(lockId(vworldKind), nextReason);
@@ -862,22 +1064,23 @@
       };
     }
 
-    function showOverlay() {
+    // `adopt`: a confirmed trial layer (already loaded, hidden) becomes the shown overlay without a new request.
+    function showOverlay(adopt) {
       var token = generation;
       var layer;
       overlayErrors = 0;
       overlayBatchSuccesses = 0;
       overlayBatchErrors = 0;
-      overlayDrawn = false;
-      overlayState = 'loading';
+      overlayDrawn = !!adopt;
+      overlayState = adopt ? 'ready' : 'loading';
       try {
         var opts = tileOptions();
         opts.zIndex = 3;
-        layer = new SettlingTileLayer(template('overlay'), opts);
+        layer = adopt || new SettlingTileLayer(template('overlay'), opts);
         overlay = layer;
         // Its failed tiles are repaired like the primary layer's, within the same budget (A-3).
         layer._birdmapKind = 'overlay';
-        var batch = 0, normalLoading = true;
+        var batch = 0, normalLoading = !adopt;
         var failLater = function () { var mine = batch; later(function () { if (mine === batch) failOverlay(token, layer); }); };
         var beginNormal = function () {
           batch++;
@@ -898,7 +1101,8 @@
           clearOverlayDeadline();
           // Labels that really loaded show the overlay; only a finished, (nearly) whole view ends a recovery.
           if (overlayBatchSuccesses > 0) overlayDrawn = true;
-          if (recovered(layer, e)) recoveryAttempts.delete(lockId('overlay'));
+          manualRetry = false;
+          if (recovered(layer, e)) markStable(lockId('overlay'));
           overlayState = overlayDrawn ? 'ready' : 'loading';
           render();
           scheduleRepair();
@@ -943,8 +1147,15 @@
           load: finishNormal
         };
         layer.on(overlayHandlers);
-        armOverlayDeadline(token, layer);
-        layer.addTo(map);
+        if (adopt) {
+          layer.setOpacity(1);
+          // The few tiles the trial missed go to the partial repair.
+          viewFailures(layer).forEach(function (k) { repairRecord(layer, k); });
+          if (active === 'satellite') active = 'hybrid';
+        } else {
+          armOverlayDeadline(token, layer);
+          layer.addTo(map);
+        }
       } catch (_) {
         // Deliberately discard exception details: they can contain a tile URL.
         failedKeys.set(lockId('overlay'), 'overlay_error');
@@ -953,10 +1164,11 @@
       }
     }
 
-    function showVworld() {
+    // `adopt`: a confirmed trial layer (already loaded, hidden) becomes the shown layer without a new request.
+    function showVworld(adopt) {
       var kind = PRIMARY[preference];
       var wantOverlay = preference === 'hybrid' && !overlayLocked();
-      if (vworld && active !== 'osm' && vworldKind === kind) {
+      if (!adopt && vworld && active !== 'osm' && vworldKind === kind) {
         // Same imagery (Satellite <-> Hybrid): keep the loaded layer and only add or drop the overlay.
         if (wantOverlay && !overlay) showOverlay();
         if (!wantOverlay && overlay) detachOverlay();
@@ -970,16 +1182,16 @@
       errors = 0;
       batchSuccesses = 0;
       batchErrors = 0;
-      loading = true;
-      drawn = false;
+      loading = !adopt;
+      drawn = !!adopt;
       reason = 'loading';
       try {
-        layer = new SettlingTileLayer(template(kind), tileOptions());
+        layer = adopt || new SettlingTileLayer(template(kind), tileOptions());
         vworld = layer;
         vworldKind = kind;
         layer._birdmapKind = kind;
         active = preference === 'hybrid' ? (wantOverlay ? 'hybrid' : 'satellite') : preference;
-        var batch = 0, normalLoading = true;
+        var batch = 0, normalLoading = !adopt;
         var failLater = function () { var mine = batch; later(function () { if (mine === batch) fail('tile_error', token, layer); }); };
         function beginNormal() {
           batch++; errors = 0; batchSuccesses = 0; batchErrors = 0;
@@ -994,10 +1206,12 @@
           normalLoading = false;
           clearDeadline();
           if (batchSuccesses > 0) drawn = true;
-          if (recovered(layer, e)) recoveryAttempts.delete(lockId(kind));
+          manualRetry = false;
+          if (recovered(layer, e)) markStable(lockId(kind));
           loading = !drawn;
           reason = batchErrors > 0 || viewFailures(layer).length ? 'partial_error' : drawn ? 'ready' : 'loading';
-          syncBackdrop(); render(); scheduleRepair();
+          // A Hybrid overlay locked meanwhile waits for the imagery to be shown.
+          syncBackdrop(); render(); scheduleRepair(); scheduleProbe();
         }
         function normalAnswered(e) {
           // Leaflet marks tile.loaded only after its event. Finish outside that event, for this batch only.
@@ -1040,9 +1254,17 @@
         };
 
         layer.on(tileHandlers);
-        armDeadline(token, layer);
-        render();
-        layer.addTo(map);
+        if (adopt) {
+          layer.setOpacity(1);
+          // The few tiles the trial missed go to the partial repair.
+          viewFailures(layer).forEach(function (k) { repairRecord(layer, k); });
+          reason = viewFailures(layer).length ? 'partial_error' : 'ready';
+          render();
+        } else {
+          armDeadline(token, layer);
+          render();
+          layer.addTo(map);
+        }
         if (wantOverlay && current(token, layer)) showOverlay();
       } catch (_) {
         // Deliberately discard exception details: they can contain a tile URL.
@@ -1054,8 +1276,15 @@
       }
     }
 
+    // An attempt continues through moves and between Satellite and Hybrid (same imagery); another lock, OSM, or (for a
+    // trial) a view without domestic area cancels it.
     function reconcile() {
       if (destroyed) return;
+      if (attempt && (attempt.lock !== wantedLock() || (attempt.phase === 'trial' && !eligible()))) abortAttempt();
+      apply();
+      scheduleProbe();
+    }
+    function apply() {
       if (preference === 'osm') return showOsm('user_selected');
       if (!configId()) return showOsm('no_config');
       if (map.getZoom() < VWORLD_MIN_ZOOM) return showOsm('zoom_out');
@@ -1074,10 +1303,12 @@
       clearSettle();
       // Only an explicit retry action unlocks a failed layer. Merely selecting
       // it again, panning, or zooming never sends another failed request.
+      // It replaces any automatic attempt (whose trial stays counted) and keeps the stage.
       if (provider !== 'osm' && retry && configId()) {
+        abortAttempt();
+        manualRetry = true;
         failedKeys.delete(lockId(PRIMARY[provider]));
-        clearRecovery(lockId(PRIMARY[provider]));
-        if (provider === 'hybrid') { failedKeys.delete(lockId('overlay')); clearRecovery(lockId('overlay')); }
+        if (provider === 'hybrid') failedKeys.delete(lockId('overlay'));
       }
       // Switching from one shown VWorld type to another waits for the taps to settle; the shown map stays meanwhile.
       if (provider !== 'osm' && !retry && vworld) {
@@ -1096,6 +1327,7 @@
       var nextKey = nextMode === 'direct' ? (own.call(config, 'vworldKey') ? cleanKey(config.vworldKey) : key) : '';
       var nextEndpoint = own.call(config, 'vworldTileEndpoint') ? cleanEndpoint(config.vworldTileEndpoint) : endpoint;
       if (nextMode === mode && nextKey === key && nextEndpoint === endpoint) return;
+      abortAttempt();
       detachVworld();
       mode = nextMode;
       key = nextKey;
@@ -1155,8 +1387,11 @@
       destroyed = true;
       clearSettle();
       clearNetworkRetry();
-      recoveries.forEach(function (timer) { global.clearTimeout(timer); });
-      recoveries.clear();
+      abortAttempt();
+      clearProbeTimer();
+      global.clearTimeout(holdTimer); holdTimer = null;
+      recs.forEach(function (rec) { global.clearTimeout(rec.stable); });
+      recs.clear();
       map.off('zoomend moveend', reconcile);
       map.off('movestart zoomstart', repairMoveStart);
       map.off('moveend zoomend', repairMoveEnd);
