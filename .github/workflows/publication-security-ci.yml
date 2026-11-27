@@ -105,8 +105,7 @@ jobs:
           "$chrome" --version
       - name: Front regression with actual Chrome
         run: node --test --test-reporter=tap .github/scripts/test_*.mjs
-      - name: Base-map fast switching and tile faults (Chrome, local tiles only)
-        run: node docs/basemap-fast-switch/faults-chrome.mjs . .ci-results/basemap-faults/result.json ci
+      # Base-map fast switching and tile faults run in the separate `basemap-faults` job below.
       - name: Island search pilot Chrome with synthetic API reads
         env:
           ISLAND_PILOT_OUTPUT: .ci-results/island-pilot
@@ -201,5 +200,51 @@ jobs:
             .ci-results/issue28-native
             .ci-results/island-pilot
             .ci-results/issue84-isolated-d1.json
+          retention-days: 14
+          if-no-files-found: ignore
+  # Moved unchanged out of `regression` (same command, scenarios, order, waits and limits; partial-repair.mjs still runs
+  # from its last line) so the three jobs run in parallel. The environment matches `regression` where the test uses it.
+  basemap-faults:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      # Full history: the site-data guard validates against the PR merge commit's main parent.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.18.0'
+          package-manager-cache: false
+      # The site-data guard runs .github/scripts/site_data_contract.py with python3, as in `regression`.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      # The selector layout checks measure Korean button text: same fonts as `regression` (Pillow is not needed here).
+      - name: Install fonts used by the layout checks
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk fonts-nanum
+      - name: Require installed Chrome
+        shell: bash
+        run: |
+          chrome=$(command -v google-chrome || command -v google-chrome-stable || true)
+          test -n "$chrome"
+          echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
+          "$chrome" --version
+      - name: Base-map fast switching and tile faults (Chrome, local tiles only)
+        run: node docs/basemap-fast-switch/faults-chrome.mjs . .ci-results/basemap-faults/result.json ci
+      # Result files only (the directory also holds Chrome profiles and scratch pages).
+      - name: Upload base-map fault results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: basemap-faults-diagnostics-${{ github.sha }}
+          path: .ci-results/basemap-faults/*.json
           retention-days: 14
           if-no-files-found: ignore
