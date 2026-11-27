@@ -10,10 +10,14 @@ workers_dev = true
 # 옛 version 의 preview URL 로 guard 없는 legacy 쓰기 경로에 닿지 않도록 끈다.
 preview_urls = false
 
+[triggers]
+crons = ["0 22 * * *"] # every day at 07:00 KST
+
 # 운영 기본값은 정본(dual-write) 모드다. 단계 전환은 배포 시 --var 로만 덮어쓴다.
 # NORMAL(legacy, Turnstile redemption guard 없음)로 되돌리는 배포를 하지 않는다.
 [vars]
 FIELD_NEWS_RETIRED = "true"
+BIRDING_ISSUES_ENABLED = "false"
 # Strict publication contract. Deploy only after local migration and approved coordinated rollout.
 REPORTS_PUBLICATION_REQUIRED = "true"
 # 긴급 공개 읽기 차단. "true"면 위치·이력·검색·통계와 공개 권한 확인까지 503(no-store)으로 닫고

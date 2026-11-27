@@ -39,7 +39,8 @@ import { shadowRead } from "./canonical/shadow.js";
 import { notifyNewReport } from "./notify.js";
 import { handleFieldUpdates } from "./field-updates.js";
 import { assertFieldServiceActive } from './field-retirement.js';
-import { handlePublicationRead } from "./publication.js";
+import { handlePublicationRead, publicationAnchor } from "./publication.js";
+import { BIRDING_ISSUE_CRON, birdingIssuesEnabled, publishBirdingIssues } from "./birding-issues.js";
 import { locationEvidenceColumns } from "./location-evidence.js";
 import { siteHistoryStatement, boundedSiteHistoryPayload } from "./site-history.js";
 import { AUTO_DECISION_SQL, HOLD_REASONS, autoPublicEnabled, capGuard, classifySubmission, submissionReview, unverifiedPayload, unverifiedReadsEnabled, unverifiedStatement } from "./autopublic.js";
@@ -520,4 +521,18 @@ export async function handleRequest(request,env,ctx) {
   return response;
 }
 
-export default { fetch: handleRequest };
+export async function handleScheduled(controller, env) {
+  if (!birdingIssuesEnabled(env) || controller.cron !== BIRDING_ISSUE_CRON) return;
+  const today = kstDateString();
+  if (kstDateString(new Date(controller.scheduledTime)) !== today) return;
+  try {
+    const db = env.REPORTS_DB.withSession("first-primary");
+    const authority = await publicationAnchor(env.REPORTS_DB, { nonce: crypto.randomUUID().replaceAll("-", "") });
+    await publishBirdingIssues(db, today, authority);
+  } catch {
+    // Cron failures surface without exposing source values or SQL binds.
+    throw new Error("BIRDING_ISSUES_SCHEDULE_FAILED");
+  }
+}
+
+export default { fetch: handleRequest, scheduled: handleScheduled };

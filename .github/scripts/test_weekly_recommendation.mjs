@@ -1825,7 +1825,7 @@ test('R01 H recent-sites 실패·이상 응답이면 가점 없이 기존 추천
       'var document={hidden:false};function publicationInvalidate(){publicationState.ready=false;publicationState.until=0;}var PUBLICATION_MAX_AGE=5000,publicationState={ready:true,until:Date.now()+5000,checkedMono:performance.now(),anchor:AUTHORITY};'+
       // Isolated recommendation loader: mock already verified transport, not the full authority lifecycle.
       'function publicationFetch(path){return fetch(REPORTS_API_URL+path,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("transport");return r.json();});}'+
-      'function reportsConfigured(){return true;}function refreshTodayPanelIfOpen(){box.refreshed++;}' +
+      'function reportsConfigured(){return true;}function setBirdingIssues(){}function refreshTodayPanelIfOpen(){box.refreshed++;}' +
       loader + ';return loadRecentSiteSightings().then(function(ok){box.sightings=recentSiteSightings;return ok;});');
     const ok = await fn(box, fetchImpl, { warn: () => { box.warned++; } },authority);
     return { ok, ...box };

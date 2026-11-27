@@ -3,9 +3,10 @@ import { applicationDb, assertion, clearAssertion, checklistFromReport, initialS
 import { locationEvidenceColumns } from '../location-evidence.js';
 import { AUTO_DECISION_SQL, unverifiedPayload, unverifiedReadsEnabled } from '../autopublic.js';
 
-const INPUT_KEYS=['species','lat','lon','observedOn','birdCount','reporter','namePublic','note','non_breeding_confirmed','hideLocation'];
+const INPUT_KEYS=['species','lat','lon','observedOn','birdCount','reporter','namePublic','note','non_breeding_confirmed','hideLocation','birdingIssuesConsent'];
 export function quickInput(body) {
   if(body?.non_breeding_confirmed!==true)fail('NON_BREEDING_CONFIRMATION_REQUIRED','번식 관련 관찰이 아니라는 명시적 확인이 필요합니다.',400);
+  if(body.birdingIssuesConsent!==undefined&&typeof body.birdingIssuesConsent!=='boolean')fail('BIRDING_ISSUES_CONSENT_INVALID','탐조 이슈 공개 동의 형식이 올바르지 않습니다.',400);
   requestId(body.request_id);
   if(typeof body.lat!=='number'||!Number.isFinite(body.lat)||typeof body.lon!=='number'||!Number.isFinite(body.lon))fail('COORDINATE_REQUIRED','실제 관찰좌표가 필요합니다.',400);
   const report=validateReport({...body,birdCount:null});

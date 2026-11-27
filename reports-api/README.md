@@ -107,6 +107,43 @@ var REPORTS_API_URL='https://birdmap-reports.<계정>.workers.dev';
 var REPORTS_TURNSTILE_SITE_KEY='<Turnstile 사이트키>';
 ```
 
+## 자동 탐조 이슈
+
+지도는 기존 `/reports/recent-sites` 조회에 `birdingIssues=1`을 함께 보낸다. 같은 D1 기본 인스턴스 스냅샷에서 공개 권한과 제보의 현재 상태를 다시 확인하고, 이슈에는 등록된 탐조지 이름, 공식 국명, 관찰일, 노출 종료일과 확인된 시설 안내만 반환한다. 제보 원문·좌표·제보자·식별자는 이슈에 포함하지 않는다. 승인 철회나 위치 가리기가 확인되면 해당 제보를 이슈에서 제외한다. 이슈 조회가 실패하면 기존 추천 응답을 유지한다.
+
+- 새 제보의 **이슈 공개 선택 동의**를 첫 접수의 불변 자료에 저장한다. 이름 공개 동의는 기존 용도로 쓴다. 기존 제보에서 새 동의를 추정하거나 소급 생성하지 않는다.
+- 관리자 승인 이력과 정본/D1 호환 제보가 일치해야 한다. 보호종과 함께 제보한 기록, 가림 위치, 번식·새끼·동정 불확실 표시, 등록하지 않았거나 폐지한 탐조지는 제외한다. 기존 관리자의 공개 취소를 통해 원본 제보와 이슈를 함께 내릴 수 있다.
+- 저장된 조류 종명 DB와 [한국조류학회 2025 한국조류목록 v2.1](https://sites.google.com/khu.ac.kr/korornsoc/%EC%95%8C%EB%A6%BC%EB%A7%88%EB%8B%B9/%EC%9E%90%EB%A3%8C%EC%8B%A4)의 국명·학명·영명을 대조한다. 명시한 일반종 외에는 기존 정본의 관리자 종 단위 분류 검토 이력과 공식 국명·학명 일치도 필요하다. 공식 국명이 없는 국내 미기록 후보는 목록에 반영되기 전까지 보류한다.
+- 매일 07:00 KST에 기존 공개 Worker에서 실행한다. 해당 KST 날짜를 포함한 7일의 관찰을 대상으로, 별도 검증한 희귀 후보, 11~2월 계절 관심종, 관리자 확인 개체수 30마리 이상인 무리 순으로 우선한다. 하루 최대 3개 탐조지, 탐조지별 최대 5종을 선정한다. 같은 탐조지·공식 종·관찰일은 한 번만 쓴다. 같은 제보 ID는 첫 카드에만 쓴다. 이전에 게시한 관찰일에서 **7일 이상** 지난 새 관찰일의 유효한 제보는 다시 게시할 수 있다. 이전 관찰을 늦게 승인한 경우에도 실제 관찰일에 같은 기준을 적용한다. 발행 시 기존 원장과 공개 권한을 원자적으로 다시 검사한다. [국립생물자원관 겨울철 조류 동시 센서스](https://www.nibr.go.kr/aiibook/access/ecatalogt.jsp?Dir=1403&callmode=normal&catimage=&eclang=ko&start=114&um=s)
+- 종별 관찰일부터 7번째 KST 날짜가 끝나면 해당 종의 노출을 종료한다. 모든 종이 만료되면 카드를 내리고, 배지를 렌더링된 카드 수와 맞춘다. 유효한 새 기록이 없으면 카드나 원장 행을 추가하지 않는다.
+
+### 탐조지 안내 자료
+
+지도 등록 241곳(국내 239곳, 해외 2곳)을 대조했다. `publicTransitHigh`는 241곳의 참/거짓 값이며 노선이나 정류장 근거로 사용할 수 없다. `parkingV23`은 240곳에 값이 있고, 이 중 182곳은 ‘가능’ 또는 ‘제한’이다. `localBirdingTip`은 57곳, `dataSource` URL은 51곳에 있다. 런타임 필드에 항목별 출처가 연결되어 있지 않다. 저장소의 `전국탐조지DB` 시트에는 대중교통·주차·주의사항·출처메모 열이 있으며, 별도 등록 검토 JSON의 출처는 해당 좌표·권역·관찰 근거에 한정될 수 있다. 이 값들은 관리기관 확인 후보로 사용하고 카드에는 항목별로 확인한 내용만 넣는다.
+
+| 탐조지 | 이슈 안내에 사용하는 공식 확인 항목 | 근거 |
+| --- | --- | --- |
+| 시흥갯골생태공원 | 버스 정류장, 공원 주차장 | [시흥도시공사 오시는 길](https://www.shsi.or.kr/PageLink.do?link=%2Fpotal%2Fmain%2Fintro%2Fintro1&menuNo=060000&subMenuNo=060100&thirdMenuNo=060106), [시설 이용 안내](https://www.shsi.or.kr/PageLink.do?link=forward%3A%2FPageContent.do&menuNo=030000&subMenuNo=020700&thirdMenuNo=020701) |
+| 을숙도철새공원 | 버스 환승, 공영주차장, 지정 관찰로 | [부산시 교통·이용 안내](https://www.busan.go.kr/nakdong/eulsukdo02), [주차 안내](https://www.busan.go.kr/wetland/ndefieldintro04) |
+| 강서습지생태공원 | 마을버스 환승, 공원 지정 주차장, 지정 구역 주차 | [서울시 미래한강본부 오시는 길](https://hangang.seoul.go.kr/www/contents/677.do?mid=485), [강서한강공원 시설 현황](https://hangang.seoul.go.kr/www/contents/675.do?mid=426) |
+
+확인하지 못한 지역별 교통·주차·주의 항목이나 확인일부터 180일이 지난 항목은 ‘미확인’으로 표시한다. 제보의 관찰 지점과 시설 안내를 연결하거나 좌표·길찾기를 제공하지 않는다.
+
+07:00 KST는 현재 기상·조석 GitHub Actions의 예약 시각과 겹치지 않는다. 이슈 생성은 GitHub 파일에 쓰지 않으며 기존 Worker·D1을 사용한다. 탐조지도 방문당 추가 Worker HTTP 요청은 없고, 활성화 시 기존 추천 조회에 D1 문장 1개를 추가한다. 예약 실행은 월 28~31회이며 후보가 있으면 중복 검사 후 이슈 원장에 하루 최대 15행을 기록한다. D1 행 계량에는 인덱스 쓰기와 실제 스캔이 포함되므로 운영 비용은 계정의 포함량과 사용량으로 확인한다. [Workers 요금](https://developers.cloudflare.com/workers/platform/pricing/), [D1 요금](https://developers.cloudflare.com/d1/platform/pricing/)
+
+### 승인 후 반영 순서
+
+1. 배포 직전 활성 Public·Admin Worker 버전과 트래픽 비율, 실제 변수·시크릿 이름·서비스 및 DB 바인딩, 기존 Cron 목록, Pages 빌드 커밋을 기록한다. 운영 D1의 복원 북마크와 승인된 보관 위치의 백업을 확인한다. 원장의 사전 존재 여부와 기존 원본의 이슈 동의 수를 읽기 전용으로 점검한다. 사전 동의 집계는 `SELECT COUNT(*) FROM raw_submissions WHERE source_type='native_submission' AND json_type(payload_json,'$.input.birdingIssuesConsent')='true'`로 한다. 현재 main의 접수 코드에는 이 필드가 없어 기존 정상 접수에서 기대하는 값은 0이다. [D1 복원 문서](https://developers.cloudflare.com/d1/reference/time-travel/)
+2. 같은 D1에 `migrations/0009_birding_issues.sql`을 한 번 적용한다. 기존 원장 또는 예상과 다른 스키마가 이미 있으면 중단한다. 신규 원장 1개와 명시 인덱스 3개, 복합 PK `site_id, species, observed_on`, 초기 원장 0행을 확인한다. 원본 제보·정본·승인·동의 데이터는 그대로 보존한다.
+3. Public Worker를 `BIRDING_ISSUES_ENABLED=false`로 반영한다. 운영 설정·peer 계약을 보존하고 Admin Worker, 지도 및 공개 권한 계약의 기존 확인을 수행한다. 운영에만 있는 `REPORTS_CONFIRMED_IDENTITIES`와 `REPORTS_IDENTITY_AUTO_ALIASES`도 보존 대상이다. `/reports/capabilities`에 `quickReport.birdingIssuesConsent:true`가 있어야 새 화면이 동의 선택을 받는다. Cron 변경은 Workers 버전과 별도로 확인한다. [Workers 버전 롤백](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/) · [Cron 설정](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
+4. 관리자 승인된 커밋을 Pages에 반영한다. 수동 게시글 3건이 종료된 화면에서 기존 메뉴, 0 배지, 빈 목록 안내와 제보 접수 UI를 확인한다. 승인 후 이슈 플래그를 켜고 07:00 KST Cron을 확인한다. 첫 실행에서는 게시 건수, 이슈 권한 및 기존 추천을 확인한다. [Pages 게시 소스](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+### 장애 대응
+
+- 이슈 장애는 `BIRDING_ISSUES_ENABLED=false`로 쓰기와 이슈 조회를 함께 중지한다. 정보 노출이 의심되면 기존 `REPORTS_PUBLIC_READS_CLOSED=true`로 공개 응답을 먼저 닫고 재확인한다. 플래그 반영 후 화면의 이슈는 다음 기존 조회 시 비워지고, 전체 공개 차단은 기존 권한 재검사에서 반영된다.
+- Worker를 되돌려야 하면 기록해 둔 공개 보호·peer 호환 정상 버전을 사용한다. 현재 트래픽 비율·바인딩·변수와 Cron 목록을 각각 재확인한다. 동의 지원이 없는 버전에서는 새 방문의 선택란을 숨긴다. 이전 브라우저에서 이미 체크한 요청의 동의는 재확인 전 접수가 제한될 수 있으므로, 가능한 경우 동의 저장을 지원하는 플래그 OFF 버전을 우선 사용한다.
+- Pages 문제가 있으면 승인된 보정 커밋을 배포해 이전 화면 코드를 사용하되 빈 `notices.json`을 유지한다. D1 원장과 동의는 보존해 운영 재개 때 중복을 막는다. 전체 D1 시점 복원은 그 이후 접수·승인에도 영향을 주므로, 손상이 확인된 경우 별도 승인과 복구 범위 확인을 거친다.
+
 ## 적용한 보안 조치
 
 - 승인 전 비공개: 공개 API 는 `status='approved'` 인 행만 읽는다. 대기·반려 건은 어떤 공개 경로로도 나가지 않는다.

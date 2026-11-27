@@ -155,7 +155,7 @@ export function validBody(overrides = {}) {
 const CANONICAL_DDL = ["../schema.sql", "../../docs/long-term-db-phase2a/migrations/0001_core.sql", "../../docs/long-term-db-phase2d1/migrations/0003_captcha_redemptions.sql"]
   .map((p) => readFileSync(new URL(p, import.meta.url), "utf8")).join("\n");
 
-export function canonicalDb() {
+export function canonicalDb({ strict = true } = {}) {
   const db = new DatabaseSync(":memory:");
   db.exec(CANONICAL_DDL);
   const prepare = (sql) => {
@@ -164,13 +164,13 @@ export function canonicalDb() {
       async batchResult(){if(/^\s*SELECT\b/i.test(sql))return {results:db.prepare(sql).all(...params).map(r=>({...r})),success:true,meta:{changes:0}};const info=db.prepare(sql).run(...params);return {results:[],success:true,meta:{changes:Number(info.changes)}};},
       bind(...v) { params = v; return s; },
       // D1 처럼 일반 객체로 돌려준다(node:sqlite 행은 null prototype).
-      async all() { return { results: db.prepare(sql).all(...params).map((r) => ({ ...r })) }; },
+      async all() { return { success: true, results: db.prepare(sql).all(...params).map((r) => ({ ...r })) }; },
       async first() { const r = db.prepare(sql).get(...params); return r ? { ...r } : null; },
-      async run() { db.prepare(sql).run(...params); return { success: true }; },
+      async run() { const result=db.prepare(sql).run(...params); return { success: true, meta: { changes: Number(result.changes) } }; },
     };
     return s;
   };
-  return strictWriterDb({
+  const d1 = {
     prepare,
     async batch(list) {
       db.exec("BEGIN");
@@ -178,5 +178,6 @@ export function canonicalDb() {
     },
     count: (sql) => db.prepare(sql).get().n,
     sqlite: trustedFixtureSqlite(db),
-  },true);
+  };
+  return strict ? strictWriterDb(d1, true) : d1;
 }

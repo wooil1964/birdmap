@@ -8,6 +8,7 @@ import {assertFieldServiceActive} from './field-retirement.js';
 import {reportSearchPlan} from './report-search.js';
 import {locationEvidenceColumns} from './location-evidence.js';
 import {siteHistoryStatement,boundedSiteHistoryPayload} from './site-history.js';
+import {birdingIssuesEnabled,birdingIssueStatement,birdingIssuePayload} from './birding-issues.js';
 export const PUBLICATION_CONTRACT='publication-v1';
 export const PUBLICATION_PROJECTION='nonbreeding-location-v2-autopublic-v1';
 export const PUBLICATION_GUARDS=[...WRITER_FENCE_GUARDS,'publication_state_permanent','publication_state_transition',...['reports','field_updates'].flatMap(t=>['insert','update','delete'].map(a=>`publication_${t}_${a}${t==='field_updates'&&a==='insert'?'_scoped':''}`)),'field_deleted_terminal','field_revision_valid','field_revision_advance','field_event_live','field_confirmation_live','field_visibility_immutable',...['field_updates','field_update_events','field_update_confirmations'].flatMap(t=>['insert','update','delete'].map(a=>`field_freeze_${t}_${a}`))];
@@ -210,22 +211,43 @@ export async function handlePublicationRead(request,env,url) {
  const fieldInput=(url.pathname==='/field-updates'||fieldPost)?await fieldReadInput(request,env):{viewer:null};
  try {
   const db=primary(binding),slots=guardLookupHints.get(binding)||null;
+  let withIssues=url.pathname==='/reports/recent-sites'&&url.searchParams.get('birdingIssues')==='1'&&birdingIssuesEnabled(env);
   const guardedPlan=connection=>{
-   const plan=readPlan(connection,url,now,fieldInput,env);
+   let plan=readPlan(connection,url,now,fieldInput,env);
+   if(withIssues){
+    const base=plan;
+    plan={statements:[...base.statements,birdingIssueStatement(connection,kstDateString(now))],build:sets=>{
+     const payload=base.build(sets.slice(0,-1));
+     try{payload.birdingIssues=birdingIssuePayload(sets.at(-1),kstDateString(now));}
+     catch{payload.birdingIssues=[];}
+     return payload;
+    }};
+   }
    if(!identityEnabled(env))return plan;
    return {statements:[...plan.statements,identityGuardStatement(connection)],build:sets=>{checkIdentityGuards(sets.at(-1));return plan.build(sets.slice(0,-1));}};
   };
-  let plan=guardedPlan(db);
-  let sets=await db.batch([publicationStateStatement(db,slots),...plan.statements]);
-  if(!Array.isArray(sets)||sets.length!==plan.statements.length+1)fail('PUBLICATION_UNAVAILABLE','공개 위치 자료를 확인할 수 없습니다.');
+  const snapshot=async(connection,locators)=>{
+   const read=async()=>{
+    const plan=guardedPlan(connection),sets=await connection.batch([publicationStateStatement(connection,locators),...plan.statements]);
+    if(!Array.isArray(sets)||sets.length!==plan.statements.length+1)fail('PUBLICATION_UNAVAILABLE','공개 위치 자료를 확인할 수 없습니다.');
+    return {plan,sets};
+   };
+   try{return await read();}
+   catch(error){
+    if(!withIssues)throw error;
+    withIssues=false;
+    // If the optional ledger is unavailable, retain the original recommendation
+    // response through its normal guarded primary snapshot.
+    return read();
+   }
+  };
+  let {plan,sets}=await snapshot(db,slots);
   let row=sets[0].results?.[0],usedSlots=slots;
   if(slots&&Number(row?.guards)!==PUBLICATION_GUARDS.length){
    // Never bless the first payload using a later schema-only check. Reread
    // state and every payload statement together from the primary instead.
    guardLookupHints.delete(binding);usedSlots=null;
-   const recoveryDb=primary(binding);plan=guardedPlan(recoveryDb);
-   sets=await recoveryDb.batch([publicationStateStatement(recoveryDb),...plan.statements]);
-   if(!Array.isArray(sets)||sets.length!==plan.statements.length+1)fail('PUBLICATION_UNAVAILABLE','공개 위치 자료를 확인할 수 없습니다.');
+   ({plan,sets}=await snapshot(primary(binding),null));
    row=sets[0].results?.[0];
   }
   const publication=validateState(verifiedState(row,usedSlots),input,false),payload=plan.build(sets.slice(1));
