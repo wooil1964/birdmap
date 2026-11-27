@@ -202,8 +202,8 @@ jobs:
             .ci-results/issue84-isolated-d1.json
           retention-days: 14
           if-no-files-found: ignore
-  # Moved unchanged out of `regression` (same command, scenarios, order, waits and limits; partial-repair.mjs still runs
-  # from its last line) so the three jobs run in parallel. The environment matches `regression` where the test uses it.
+  # Moved unchanged out of `regression` (same command, scenarios, order, waits and limits) so the jobs run in parallel.
+  # The environment matches `regression` where the test uses it. partial-repair.mjs runs in `basemap-partial-repair`.
   basemap-faults:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -238,7 +238,20 @@ jobs:
           echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
           "$chrome" --version
       - name: Base-map fast switching and tile faults (Chrome, local tiles only)
+        env:
+          BASEMAP_PARTIAL_REPAIR: separate
         run: node docs/basemap-fast-switch/faults-chrome.mjs . .ci-results/basemap-faults/result.json ci
+      # A run that checked nothing, or fewer cases than expected, must not pass. Update the count with the scenarios.
+      - name: Require every fault and layout result (67) and no partial repair here
+        env:
+          EXPECTED_RESULTS: '67'
+        run: |
+          node -e '
+            const fs = require("fs"), r = JSON.parse(fs.readFileSync(".ci-results/basemap-faults/result.json", "utf8"));
+            const want = +process.env.EXPECTED_RESULTS, ok = r.results.filter(x => x.ok === true).length;
+            console.log(JSON.stringify({ results: r.results.length, ok, passed: r.passed, failed: r.failed, want }));
+            if (r.failed !== 0 || r.results.length !== want || r.passed !== want || ok !== want) process.exit(1);
+            if (fs.existsSync(".ci-results/basemap-faults/partial-repair.json")) { console.log("partial repair ran here too"); process.exit(1); }'
       # Result files only (the directory also holds Chrome profiles and scratch pages).
       - name: Upload base-map fault results
         if: always()
@@ -246,5 +259,53 @@ jobs:
         with:
           name: basemap-faults-diagnostics-${{ github.sha }}
           path: .ci-results/basemap-faults/*.json
+          retention-days: 14
+          if-no-files-found: ignore
+  # Partial tile repair and its interruptions, moved unchanged out of `basemap-faults` (same script, cases, waits and
+  # checks). It uses its own Chrome and probe page with Leaflet 1.9.3 (integrity-checked) and the product controller;
+  # it needs no site-data guard, Python, fonts or Git history.
+  basemap-partial-repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.18.0'
+          package-manager-cache: false
+      - name: Require installed Chrome
+        shell: bash
+        run: |
+          chrome=$(command -v google-chrome || command -v google-chrome-stable || true)
+          test -n "$chrome"
+          echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
+          "$chrome" --version
+      # bash runs with pipefail here, so a failing test still fails the step through tee.
+      - name: Base-map partial tile repair and interruptions (Chrome, local tiles only)
+        shell: bash
+        run: |
+          mkdir -p .ci-results/basemap-partial-repair
+          node docs/basemap-fast-switch/partial-repair.mjs . .ci-results/basemap-partial-repair/partial-repair.json | tee .ci-results/basemap-partial-repair/output.log
+      # A run that checked nothing, or fewer cases than expected, must not pass. Update the counts with the cases.
+      - name: Require every partial-repair (120) and interruption (69) check
+        shell: bash
+        run: |
+          grep -qxF '{"partialRepairChecks":120,"passed":true}' .ci-results/basemap-partial-repair/output.log
+          grep -qxF '{"interruptionChecks":69,"passed":true}' .ci-results/basemap-partial-repair/output.log
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync(".ci-results/basemap-partial-repair/partial-repair.json", "utf8"));
+            console.log(JSON.stringify({ results: r.results.length, interruptions: r.interruptionResults.length }));
+            if (r.results.length !== 19 || r.interruptionResults.length !== 6) process.exit(1);'
+      # Result and output only (the directory also holds the Chrome profile and the probe page).
+      - name: Upload partial-repair results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: basemap-partial-repair-diagnostics-${{ github.sha }}
+          path: |
+            .ci-results/basemap-partial-repair/*.json
+            .ci-results/basemap-partial-repair/output.log
           retention-days: 14
           if-no-files-found: ignore
