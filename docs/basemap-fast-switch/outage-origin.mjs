@@ -286,12 +286,22 @@ const CASES = [
       out.a.ok = out.a.overlayRequests === 0 && out.a.probes.length >= 5 && out.a.probes.every(k => k === 'satellite') && s.active === 'osm'; await p.close(); }
     { let stage = 0; mock.worker = req => !req.path.includes('/hybrid/') ? OK(req) : stage === 0 || (stage === 1 && req.dest === 'image') ? DOWN() : OK(req);
       const p = await browser.open(ctx); await p.evaluate("localStorage.setItem('birdmap.basemap.preference','hybrid')"); await p.reload(); await view(p, 36.3, 127.6, 11);
-      const first = await wait(p, s => s.active === 'satellite' && s.overlayLocked); stage = 1; const n = mock.log.length;
-      const tagSatellite = `(function(){var m=${MAP},t=null;m.eachLayer(function(l){if(l._birdmapKind==='satellite')t=l;});if(t&&!t.__mark)t.__mark=1;return !!t&&t.__mark===1;})()`; await p.evaluate(tagSatellite);
+      const first = await wait(p, s => s.active === 'satellite' && s.overlayLocked);
+      // T1 (Codex PR #114): the measured window starts once the first satellite batch has finished (no tile of it still
+      // loading, nothing in flight at the mock); from then on the satellite layer's own tile starts and loads are counted.
+      const satDone = `(function(){var m=${MAP},t=null;m.eachLayer(function(l){if(l._birdmapKind==='satellite')t=l;});return !!t&&!t._loading&&t._noTilesToLoad();})()`;
+      for (let i = 0; i < 100 && !(await p.evaluate(satDone)); i++) await sleep(150);
+      const satelliteSettled = await p.evaluate(satDone); await quiet(p);
+      const tagSatellite = `(function(){var m=${MAP},t=null;m.eachLayer(function(l){if(l._birdmapKind==='satellite')t=l;});if(t&&!t.__mark){t.__mark=1;t.__starts=0;t.__loads=0;t.on('tileloadstart',function(){t.__starts++;});t.on('tileload',function(){t.__loads++;});}return !!t&&t.__mark===1;})()`; await p.evaluate(tagSatellite);
+      stage = 1; const n = mock.log.length, net = p.network.length;
       await advance(p, 80000); const mid = await p.state(); stage = 2; await advance(p, 140000); const s = await wait(p, s => s.active === 'hybrid'), after = workerLog(n);
       out.b = { first: first.active, mid: mid.active + '/' + mid.lastTrial, final: s.active, trials: (await p.evaluate('window.__trials')).map(x => x.kind), sameSatelliteLayer: await p.evaluate(`(function(){var m=${MAP},t=null;m.eachLayer(function(l){if(l._birdmapKind==='satellite')t=l;});return !!t&&t.__mark===1&&t.options.opacity!==0;})()`),
-        satelliteProbes: after.filter(x => x.dest === 'empty' && x.path.includes('/satellite/')).length, overlayProbes: after.filter(x => x.dest === 'empty' && x.path.includes('/hybrid/')).length };
-      out.b.ok = first.active === 'satellite' && out.b.mid === 'satellite/fail' && s.active === 'hybrid' && out.b.trials.join() === 'overlay,overlay' && out.b.sameSatelliteLayer === true && out.b.satelliteProbes === 0 && out.b.overlayProbes === 2; await p.close(); }
+        satelliteProbes: after.filter(x => x.dest === 'empty' && x.path.includes('/satellite/')).length, overlayProbes: after.filter(x => x.dest === 'empty' && x.path.includes('/hybrid/')).length,
+        satelliteSettled, satelliteImages: after.filter(x => x.dest !== 'empty' && x.path.includes('/satellite/')).length,
+        satelliteBrowserRequests: p.network.slice(net).filter(x => x.url.includes('/satellite/')).length,
+        satelliteTileReloads: await p.evaluate(`(function(){var m=${MAP},t=null;m.eachLayer(function(l){if(l._birdmapKind==='satellite')t=l;});return t?{starts:t.__starts,loads:t.__loads}:null;})()`) };
+      out.b.ok = first.active === 'satellite' && out.b.mid === 'satellite/fail' && s.active === 'hybrid' && out.b.trials.join() === 'overlay,overlay' && out.b.sameSatelliteLayer === true && out.b.satelliteProbes === 0 && out.b.overlayProbes === 2
+        && satelliteSettled === true && out.b.satelliteImages === 0 && out.b.satelliteBrowserRequests === 0 && out.b.satelliteTileReloads?.starts === 0 && out.b.satelliteTileReloads?.loads === 0; await p.close(); }
     out.ok = out.a.ok && out.b.ok; return [out, null]; } },
   { id: 'outage:1366x768:O12_tabs_and_cors_refusal', run: async ctx => {
     const out = {};

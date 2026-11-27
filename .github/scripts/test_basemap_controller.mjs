@@ -1079,3 +1079,40 @@ test('U20: a relock within 10 minutes of a recovery moves the stage on; after 10
   relock(); assert.deepEqual([e.state().recoveryAttempts, e.state().nextAttemptInMs], [1, 60000], 'after 10 minutes up: the first stage');
   e.api.destroy();
 });
+test('F1 (Codex PR #114): a trial verdict counts only for its own batch and a confirm only for a loaded current view', async () => {
+  const trial = async () => { const e = lockBase(); await e.tick(60000); const t = e.last(); assert.equal(e.state().recoveryPhase, 'trial'); return [e, t]; };
+  const hidden = (e, t) => [e.state().active, e.state().locked, e.state().recoveryPhase, e.map.hasLayer(e.osm), t.options.opacity];
+  // An earlier screen 24/24, then a new screen 0/28 begun before that verdict runs: OSM stays, nothing is adopted.
+  let [e, t] = await trial();
+  e.hold(() => { t.view = { total: 24, loaded: 24 }; t.fire('load'); t.view = { total: 28, loaded: 0 }; t.fire('loading'); });
+  assert.deepEqual(hidden(e, t), ['osm', true, 'trial', true, 0], 'new batch 0/28: the earlier 24/24 confirm is void');
+  t.view = { total: 28, loaded: 26 }; t.fire('load'); await e.flush();
+  assert.deepEqual([e.state().active, e.state().lastTrial, t.options.opacity, e.map.hasLayer(e.osm)], ['vworld', 'confirm', 1, false], 'the new batch at 26/28 confirms');
+  e.api.destroy();
+  // Same batch, but the current view no longer 90 % loaded when the verdict runs: no confirm.
+  [e, t] = await trial();
+  e.hold(() => { t.view = { total: 24, loaded: 24 }; t.fire('load'); t.view = { total: 28, loaded: 0 }; });
+  assert.deepEqual(hidden(e, t), ['osm', true, 'trial', true, 0], 'current view 0/28: not confirmed');
+  e.api.destroy();
+  // An earlier batch's failure verdict, then a new batch that loads: the failure does not remove it.
+  [e, t] = await trial();
+  e.hold(() => { t.unanswered = 0; t.fire('tileerror'); t.fire('loading'); t.view = { total: 24, loaded: 24 }; t.fire('load'); });
+  assert.deepEqual([e.state().active, e.state().lastTrial, e.state().recoveryAttempts, t.options.opacity, e.map.hasLayer(e.osm)], ['vworld', 'confirm', 1, 1, false], 'the earlier fail is void; the new 24/24 batch confirms');
+  e.api.destroy();
+  // A failure verdict in the batch still current keeps failing the trial.
+  [e, t] = await trial();
+  e.hold(() => { t.unanswered = 0; t.fire('tileerror'); });
+  assert.deepEqual([e.state().active, e.state().lastTrial, e.state().recoveryAttempts, e.map.hasLayer(t)], ['osm', 'fail', 2, false]);
+  e.api.destroy(); assert.equal(e.timers.size + e.recoveries.size, 0);
+});
+test('F2 (Codex PR #114): at 10 s the probe fails at once; a decode finishing at 10,001 ms starts no trial and keeps the times', async () => {
+  const e = lockBase();
+  e.window.createImageBitmap = () => new Promise(ok => e.window.setTimeout(() => ok({ width: 256, height: 256, close() {} }), 10001));
+  await e.tick(60000); assert.deepEqual([e.fetches.length, e.state().recoveryPhase], [1, 'fast']);
+  await e.tick(10000);
+  assert.deepEqual([e.state().lastProbe, e.state().recoveryAttempts, e.state().trialsInWindow, e.created.length, e.state().nextAttemptInMs], ['fail', 2, 0, 1, 110000], '10,000 ms: failed, the next stage counted from the send at 60 s');
+  await e.tick(1);
+  assert.deepEqual([e.state().lastProbe, e.state().recoveryPhase, e.state().trialsInWindow, e.created.length, e.state().nextAttemptInMs, e.state().active], ['fail', 'fast', 0, 1, 109999, 'osm'], '10,001 ms: the late decode is ignored');
+  await e.tick(109999); assert.deepEqual(e.fetches.map(f => f.at), [60000, 180000], 'the next probe at its own time only');
+  e.api.destroy();
+});

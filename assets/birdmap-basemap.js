@@ -715,7 +715,7 @@
       var tile = PROBE_TILES[probeSeq++ % PROBE_TILES.length];
       try {
         a.controller = new global.AbortController();
-        a.timer = global.setTimeout(function () { a.timedOut = true; a.controller.abort(); }, PROBE_TIMEOUT_MS);
+        a.timer = global.setTimeout(function () { probeDone(a, 'fail'); }, PROBE_TIMEOUT_MS);
         global.fetch(template(a.kind).replace('{z}', tile[0]).replace('{x}', tile[1]).replace('{y}', tile[2]),
           { mode: 'cors', credentials: 'omit', cache: 'no-store', redirect: 'error', signal: a.controller.signal })
           .then(function (response) { return checkProbe(a, response); })
@@ -795,13 +795,19 @@
       try { layer = new SettlingTileLayer(template(a.kind), opts); } catch (_) { return trialDone(a, 'fail'); }
       layer._birdmapKind = a.kind;
       a.layer = layer;
-      var verdict = function (v) { later(function () { trialDone(a, v); }); };
+      // A verdict runs on the next turn, for its own batch only (a newer batch is judged by its own tiles), and a confirm
+      // only while the current view is still RECOVERED_SHARE loaded (Codex PR #114 review F1).
+      var batch = 0;
+      var verdict = function (v) {
+        var mine = batch;
+        later(function () { if (mine === batch && (v !== 'confirm' || recovered(layer))) trialDone(a, v); });
+      };
       var arm = function () {
         global.clearTimeout(a.deadline);
         a.deadline = global.setTimeout(function () { trialDone(a, 'fail'); }, TILE_BATCH_TIMEOUT_MS);
       };
       a.handlers = {
-        loading: function () { counts.loaded = counts.failed = 0; },
+        loading: function () { batch++; counts.loaded = counts.failed = 0; },
         tileload: function () { counts.loaded++; arm(); },
         tileabort: arm,
         tileerror: function (e) {
