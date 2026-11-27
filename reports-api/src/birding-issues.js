@@ -8,6 +8,7 @@ import {
 
 export const BIRDING_ISSUE_CRON = '0 22 * * *';
 const DAY_MS = 86400000;
+const SIGHTING_WINDOW_DAYS = 7;
 const MAX_CANDIDATES = 500;
 const MAX_REGIONS = 3;
 const MAX_CARD_SPECIES = 5;
@@ -25,15 +26,31 @@ const routineSpecies = new Set([
 // NIBR winter census and 27-year winter waterbird report. November–February
 // is the editorial priority window, separate from range or migration dates.
 const winterSpecies = new Set(['청둥오리', '쇠오리', '고방오리', '알락오리', '홍머리오리', '흰죽지', '댕기흰죽지']);
+// Facility-specific material confirmed with the operator. Evidence links in README.md.
+// Do not infer any of these fields from source_record_json or a parking flag.
 const verifiedAccess = new Map([
+  ['116', {
+    area: '시흥갯골생태공원',
+    checkedOn: '2026-11-27',
+    transit: '동양덱스빌 또는 숲속마을 정류장에서 도보 이동 (시흥도시공사)',
+    parking: '갯골생태공원 내 주차장 (시흥도시공사)',
+  }],
   ['131', {
     area: '을숙도철새공원',
     checkedOn: '2026-11-27',
     transit: '하단역 3번 출구에서 버스로 환승해 을숙도 휴게소 정류장 하차 (부산시 낙동강관리본부)',
     parking: '을숙도 철새공원 공영주차장 (부산시 낙동강하구에코센터)',
+    caution: '지정 관찰로 이용 (부산시 낙동강관리본부)',
+  }],
+  ['143', {
+    area: '강서습지생태공원',
+    checkedOn: '2026-11-27',
+    transit: '5호선 방화역에서 강서07번 마을버스로 환승해 종점 하차 (서울시 미래한강본부)',
+    parking: '강서한강공원 지정 주차장 (서울시 미래한강본부)',
+    caution: '지정 구역에만 주차 (서울시 미래한강본부)',
   }],
 ]);
-const uncertainty = /[?？]|추정|미동정|미확인|아마|같음|비슷|동정\s*(?:불확실|불가)|또는|\b(?:uncertain|unidentified|possibly|probably|cf\.|aff\.)/i;
+const uncertainty = /[?？]|추정|미동정|미확인|아마|같음|비슷|동정\s*(?:불확실|불가|불명|보류|의문)|확신\s*(?:없|어렵)|또는|\b(?:uncertain|unidentified|possibly|probably|not sure|maybe|cf\.|aff\.|spp?\.)/i;
 const sensitive = /유조|새끼|이소|번식지|집단번식|비공개|(?:공개|노출)\s*금지|민감\s*위치|출입\s*제한|\b(?:juvenile|fledgling|roost|colony|private|sensitive)\b/i;
 
 export function birdingIssuesEnabled(env) {
@@ -124,8 +141,19 @@ function checkResults(result) {
 function candidateStatement(db, today) {
   return db.prepare(`SELECT ${SOURCE_FIELDS} FROM reports INDEXED BY reports_birding_issue_candidates ${SOURCE_JOINS}
     WHERE ${ELIGIBLE_SOURCE} AND reports.observed_on BETWEEN ?1 AND ?2
-    ORDER BY reports.observed_on DESC, reports.id LIMIT ?3`).bind(dayFrom(today, -6), today, MAX_CANDIDATES + 1);
+    ORDER BY reports.observed_on DESC, reports.id LIMIT ?3`).bind(dayFrom(today, 1 - SIGHTING_WINDOW_DAYS), today, MAX_CANDIDATES + 1);
 }
+
+// One report can contribute several species to its first card, but it cannot
+// later supply another card. A second report cannot repeat the same site,
+// species and day. A new observation must be at least seven KST days later
+// than every previously published observation of that species at that site.
+const NEW_OBSERVATION = `
+  NOT EXISTS (SELECT 1 FROM birding_issue_entries e
+    WHERE e.report_id=json_extract(c.value,'$.reportId'))
+  AND NOT EXISTS (SELECT 1 FROM birding_issue_entries e
+    WHERE e.site_id=json_extract(c.value,'$.siteId') AND e.species=json_extract(c.value,'$.species')
+      AND e.observed_on>date(json_extract(c.value,'$.observedOn'), '-${SIGHTING_WINDOW_DAYS} days'))`;
 
 function compareSightings(a, b) {
   return b.priority - a.priority || b.observedOn.localeCompare(a.observedOn) ||
@@ -142,24 +170,14 @@ export async function publishBirdingIssues(db, today, authority) {
 
   // Read only matching ledger keys. One bind parameter keeps the query within
   // D1's bound-variable limit, including busy days with many species.
-  const seen = checkResults(await db.prepare(`WITH candidates AS (
-    SELECT json_extract(value,'$.siteId') AS site_id, json_extract(value,'$.reportId') AS report_id,
-      json_extract(value,'$.species') AS species FROM json_each(?1)
-    )
-    SELECT e.site_id, e.species, e.report_id FROM candidates c JOIN birding_issue_entries e
-      ON e.site_id=c.site_id AND e.species=c.species
-    UNION
-    SELECT e.site_id, e.species, e.report_id FROM candidates c JOIN birding_issue_entries e
-      ON e.report_id=c.report_id AND e.species=c.species`
-  ).bind(JSON.stringify(eligible)).all());
-  const pair = (a, b) => JSON.stringify([a, b]);
-  const previouslyPublished = new Set(seen.map(e => pair(e.site_id, e.species)));
-  const previouslyUsed = new Set(seen.map(e => pair(e.report_id, e.species)));
+  const fresh = checkResults(await db.prepare(`SELECT c.value FROM json_each(?1) c WHERE ${NEW_OBSERVATION}`)
+    .bind(JSON.stringify(eligible)).all()).map(row => JSON.parse(row.value));
+  const selectedSpecies = new Set();
   const regions = new Map();
-  for (const entry of eligible.sort(compareSightings)) {
-    const key = pair(entry.siteId, entry.species);
-    if (previouslyPublished.has(key) || previouslyUsed.has(pair(entry.reportId, entry.species))) continue;
-    previouslyPublished.add(key);
+  for (const entry of fresh.sort(compareSightings)) {
+    const key = JSON.stringify([entry.siteId, entry.species]);
+    if (selectedSpecies.has(key)) continue;
+    selectedSpecies.add(key);
     if (!regions.has(entry.siteId)) regions.set(entry.siteId, []);
     const entries = regions.get(entry.siteId);
     if (entries.length < MAX_CARD_SPECIES) entries.push(entry);
@@ -168,7 +186,7 @@ export async function publishBirdingIssues(db, today, authority) {
     b[0].priority - a[0].priority || b.length - a.length || compareSightings(a[0], b[0]) ||
     a[0].siteId.localeCompare(b[0].siteId)
   ).slice(0, MAX_REGIONS).flatMap((entries, regionOrder) => entries.map((e, speciesOrder) => ({
-    ...e, regionOrder, speciesOrder, expiresOn: dayFrom(e.observedOn, 6),
+    ...e, regionOrder, speciesOrder, expiresOn: dayFrom(e.observedOn, SIGHTING_WINDOW_DAYS - 1),
   })));
   if (!planned.length) return 0;
 
@@ -184,6 +202,7 @@ export async function publishBirdingIssues(db, today, authority) {
       AND CAST(revision AS TEXT)=?4 AND write_frozen=0)
       AND NOT EXISTS (SELECT 1 FROM publication_writer_claim)
       AND NOT EXISTS (SELECT 1 FROM birding_issue_entries WHERE published_on=?1)
+      AND NOT EXISTS (SELECT 1 FROM json_each(?2) c WHERE NOT (${NEW_OBSERVATION}))
     `).bind(today, JSON.stringify(planned), authority.epoch, authority.revision).run();
   if (!inserted?.success) throw new Error('BIRDING_ISSUES_WRITE_FAILED');
   return inserted.meta.changes;
@@ -206,8 +225,12 @@ export function birdingIssuePayload(result, today) {
     const key = JSON.stringify([row.published_on, row.site_id]);
     if (!groups.has(key)) {
       const access = verifiedAccess.get(row.site_id);
-      const info = access?.area === row.site_name && access.checkedOn <= today && today <= dayFrom(access.checkedOn, 180)
-        ? { transit: access.transit, parking: access.parking } : {};
+      const info = {};
+      if (access?.area === row.site_name && access.checkedOn <= today && today <= dayFrom(access.checkedOn, 180)) {
+        for (const field of ['transit', 'parking', 'caution']) {
+          if (access[field]) info[field] = access[field];
+        }
+      }
       groups.set(key, { area: row.site_name, publishedOn: row.published_on, sightings: [], ...info });
     }
     groups.get(key).sightings.push({ species: row.published_species, observedOn: row.observed_on, expiresOn: row.expires_on });

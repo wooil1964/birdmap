@@ -951,6 +951,7 @@ var REPORTS_API_URL='https://birdmap-reports.wooil-birdmap.workers.dev';
 var REPORTS_CANONICAL_UI_ENABLED=false;
 // 위치 가리기. 서버가 지원한다고 알려 줄 때만 체크란을 보인다(모르는 서버는 이 값을 버리고 정확한 위치를 공개하기 때문).
 var REPORTS_HIDE_LOCATION_UI_ENABLED=false;
+var REPORTS_ISSUE_CONSENT_UI_ENABLED=false;
 var REPORTS_TURNSTILE_SITE_KEY='0x4AAAAAAE9q3m3dXLB7A68d';
 var LIVE_WEATHER_CACHE_TTL_MS=15*60*1000;
 /* usage:start — 기능 이용 통계(birdmap-events Worker). 쿠키·localStorage·식별자를 쓰지 않는다.
@@ -4173,7 +4174,7 @@ function setBirdingIssues(issues){
       content:['출현종: '+names.join(', '),'탐조 지역: '+issue.area,'실제 관찰일: '+dates.join(' · '),
         '대중교통: '+(typeof issue.transit==='string'?issue.transit:'미확인'),
         '주차정보: '+(typeof issue.parking==='string'?issue.parking:'미확인'),
-        '주의정보: 공개된 탐방로와 현장 안내를 따르고 새에게 가까이 다가가지 마세요.'].join('\n')
+        '주의정보: '+(typeof issue.caution==='string'?issue.caution:'미확인')].join('\n')
     }];
   });
   renderNoticeItems(PINNED_BIRDING_ISSUES.concat(loadedNotices));
@@ -5837,7 +5838,8 @@ function pickReportLocationAgain(){
 
 function applyReportCanonicalUi(){
   document.getElementById('reportNonBreedingRow').style.display=REPORTS_CANONICAL_UI_ENABLED?'block':'none';
-  document.getElementById('reportBirdingIssuesRow').style.display=REPORTS_CANONICAL_UI_ENABLED?'block':'none';
+  document.getElementById('reportBirdingIssuesRow').style.display=REPORTS_ISSUE_CONSENT_UI_ENABLED||
+    document.getElementById('reportBirdingIssuesConsent').checked?'block':'none';
   document.getElementById('reportNonBreedingConfirmed').required=REPORTS_CANONICAL_UI_ENABLED;
   document.getElementById('reportCount').min=REPORTS_CANONICAL_UI_ENABLED?'0':'1';
   document.getElementById('reportHideLocationBox').style.display=REPORTS_HIDE_LOCATION_UI_ENABLED?'block':'none';
@@ -5846,11 +5848,17 @@ function refreshReportCapabilities(){
   return fetch(REPORTS_API_URL+'/reports/capabilities',{cache:'no-store'}).then(function(response){
     return response.ok?response.json():null;
   }).then(function(body){
-    if(!body||body.ok!==true)return;
-    REPORTS_CANONICAL_UI_ENABLED=!!(body.quickReport&&body.quickReport.nonBreedingConfirmation);
-    REPORTS_HIDE_LOCATION_UI_ENABLED=REPORTS_CANONICAL_UI_ENABLED&&!!body.quickReport.hideLocation;
+    var quick=body&&body.ok===true&&body.quickReport;
+    REPORTS_ISSUE_CONSENT_UI_ENABLED=!!(quick&&quick.nonBreedingConfirmation&&quick.birdingIssuesConsent===true);
+    if(body&&body.ok===true){
+      REPORTS_CANONICAL_UI_ENABLED=!!(quick&&quick.nonBreedingConfirmation);
+      REPORTS_HIDE_LOCATION_UI_ENABLED=REPORTS_CANONICAL_UI_ENABLED&&!!quick.hideLocation;
+    }
     applyReportCanonicalUi();
-  }).catch(function(){});
+  }).catch(function(){
+    REPORTS_ISSUE_CONSENT_UI_ENABLED=false;
+    applyReportCanonicalUi();
+  });
 }
 
 function openReportModal(){
@@ -5972,10 +5980,16 @@ function submitReport(event){
     if(!REPORTS_HIDE_LOCATION_UI_ENABLED){setReportMessage('지금은 위치 가리기를 처리할 수 없습니다. 잠시 후 다시 시도해 주세요.','error');return false;}
     payload.hideLocation=true;
   }
+  if(document.getElementById('reportBirdingIssuesConsent').checked){
+    if(!REPORTS_CANONICAL_UI_ENABLED||!REPORTS_ISSUE_CONSENT_UI_ENABLED){
+      setReportMessage('탐조 이슈 공개 동의를 저장할 수 없습니다. 선택을 해제하거나 나중에 다시 접수해 주세요.','error');
+      return false;
+    }
+    payload.birdingIssuesConsent=true;
+  }
   if(REPORTS_CANONICAL_UI_ENABLED){
     if(!document.getElementById('reportNonBreedingConfirmed').checked){setReportMessage('번식 관련 관찰이 아니라는 확인이 필요합니다.','error');return false;}
     payload.non_breeding_confirmed=true;
-    if(document.getElementById('reportBirdingIssuesConsent').checked)payload.birdingIssuesConsent=true;
     var meaning=Object.assign({},payload);delete meaning.turnstileToken;
     var signature=JSON.stringify(meaning);
     if(!reportSubmissionAttempt||reportSubmissionAttempt.signature!==signature)reportSubmissionAttempt={signature:signature,id:crypto.randomUUID()};

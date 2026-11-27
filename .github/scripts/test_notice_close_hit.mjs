@@ -166,7 +166,10 @@ test('자동 이슈는 기존 패널에 날짜와 이용 정보를 표시하고 
         var expired=snapshot();
         publicationFetch=function(){return Promise.reject(new Error('synthetic unavailable'));};
         await loadRecentSiteSightings();
-        return {request:request,before:before,expired:expired,cleared:snapshot()};
+        return {request:request,before:before,expired:expired,cleared:snapshot(),
+          toggle:document.getElementById('noticeToggleBtn').textContent,
+          panel:document.getElementById('noticePanel').style.display,
+          close:document.querySelector('#noticePanel .panelHeader button').textContent};
       })()`);
       assert.equal(result.request, '/reports/recent-sites?days=14&birdingIssues=1');
       assert.equal(result.before.count, 7);
@@ -174,13 +177,41 @@ test('자동 이슈는 기존 패널에 날짜와 이용 정보를 표시하고 
       assert.match(result.before.text, /출현종: 청둥오리, 까치/);
       assert.match(result.before.text, /탐조 지역: 시험 지역 0/);
       assert.match(result.before.text, /실제 관찰일: 청둥오리 2026-11-21/);
-      assert.match(result.before.text, /대중교통: 미확인\s+주차정보: 미확인\s+주의정보:/);
+      assert.match(result.before.text, /대중교통: 미확인\s+주차정보: 미확인\s+주의정보: 미확인/);
       assert.doesNotMatch(result.expired.text, /청둥오리/);
       assert.match(result.expired.text, /까치 2026-11-22/);
       assert.equal(result.cleared.count, 0);
       assert.equal(result.cleared.cards, 0);
+      assert.match(result.cleared.text, /현재 게시 중인 탐조 이슈가 없습니다/);
+      assert.match(result.toggle, /지금 볼 만한 탐조 이슈\s+0/);
+      assert.equal(result.panel, 'block');
+      assert.equal(result.close, '닫기');
     } finally { await page.close(); }
   }
+});
+
+test('이슈 동의 입력은 서버가 저장 capability를 알렸을 때만 새로 선택할 수 있다', async () => {
+  const page = await browser.open(DESKTOP[0]);
+  try {
+    const result = await page.evaluate(`(async function(){
+      var row=document.getElementById('reportBirdingIssuesRow');
+      var original=window.fetch, states=[];
+      try {
+        for(var quick of [
+          {nonBreedingConfirmation:true},
+          {nonBreedingConfirmation:true,birdingIssuesConsent:true},
+          {nonBreedingConfirmation:true,birdingIssuesConsent:'true'},
+          null
+        ]){
+          window.fetch=function(){return quick?Promise.resolve({ok:true,json:function(){return {ok:true,quickReport:quick};}}):Promise.reject(new Error('offline'));};
+          await refreshReportCapabilities();
+          states.push(row.style.display);
+        }
+      } finally {window.fetch=original;}
+      return states;
+    })()`);
+    assert.deepEqual(result, ['none', 'block', 'none', 'none']);
+  } finally { await page.close(); }
 });
 
 test('A/B. PC에서 공지 닫기 버튼 중심의 hit target이 닫기 버튼이다 (1366·1920 필수)', async () => {

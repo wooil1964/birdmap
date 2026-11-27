@@ -7,6 +7,8 @@ import { adminIdentity, persistAdmin, persistQuick, quickInput } from '../src/ca
 import { publicationAnchor } from '../src/publication.js';
 import { handleRequest, handleScheduled } from '../src/public.js';
 import { BIRD_NAME_TABLE } from '../src/official-bird-aliases.js';
+import { OFFICIAL_BIRD_NAMES } from '../src/official-bird-names.js';
+import { identifyBird } from '../src/bird-names.js';
 import { kstDateString, sha256Hex } from '../src/shared.js';
 import { strictWriterDb } from '../src/writer-fence.js';
 import { canonicalDb, ORIGIN } from './helpers.mjs';
@@ -29,25 +31,28 @@ function fixture(t, { migrate = true, enabled = true } = {}) {
     ENVIRONMENT: 'production',
     REPORTS_WRITE_MODE: 'CANONICAL_DUAL_WRITE',
     REPORTS_PUBLICATION_REQUIRED: 'true',
+    REPORTS_CONFIRMATION_REQUIRED: 'true',
     FIELD_NEWS_RETIRED: 'true',
     BIRDING_ISSUES_ENABLED: String(enabled),
   };
-  for (const [id, name] of [['131', '을숙도철새공원'], ['2', '시험 지역 2'], ['3', '시험 지역 3'], ['4', '시험 지역 4']]) {
+  for (const [id, name] of [['116', '시흥갯골생태공원'], ['131', '을숙도철새공원'], ['143', '강서습지생태공원'],
+    ['2', '시험 지역 2'], ['3', '시험 지역 3'], ['4', '시험 지역 4']]) {
     db.sqlite.prepare(`INSERT INTO sites (site_id,site_name,registry_source,registry_revision,source_record_json,created_at)
-      VALUES (?,?,'index.html:siteData','test','{}',?)`).run(id, name, now.toISOString());
+      VALUES (?,?,'index.html:siteData','test','{"parkingV23":"미검증 주차","localBirdingTip":"미검증 주의"}',?)`).run(id, name, now.toISOString());
   }
   const controller = { cron: BIRDING_ISSUE_CRON, scheduledTime: now.getTime() };
   async function action(id, patch, by = actor) {
     const before = db.sqlite.prepare('SELECT * FROM reports WHERE id=?').get(id);
     const { revision } = db.sqlite.prepare('SELECT revision FROM checklists WHERE checklist_id=?').get(id);
     const body = { ...patch, expected_revision: revision, request_id: crypto.randomUUID() };
-    const plan = await planAction(db, body, before, { email: by }, now.toISOString());
+    const at = new Date().toISOString();
+    const plan = await planAction(db, body, before, { email: by }, at);
     const identity = await adminIdentity(body, id, by);
-    await persistAdmin(db, { id, body, actor: by, identity, plan, before, now: now.toISOString() });
+    await persistAdmin(db, { id, body, actor: by, identity, plan, before, now: at });
   }
   async function submit(options = {}) {
     const id = crypto.randomUUID();
-    const { name = '까치', date = today, note = null, consent = true, hide = false, site = '131', approve = true, by } = options;
+    const { name = '까치', date = kstDateString(), note = null, consent = true, hide = false, site = '131', approve = true, by } = options;
     const { report, input } = quickInput({
       request_id: id, species: name, observedOn: date, note, lat: 35, lon: 127, non_breeding_confirmed: true,
       ...(consent === null ? {} : { birdingIssuesConsent: consent }),
@@ -55,7 +60,7 @@ function fixture(t, { migrate = true, enabled = true } = {}) {
     });
     await persistQuick(db, {
       id, species: report.speciesText, status: 'pending', observed_on: date, note: report.note,
-      lat: report.lat, lon: report.lon, received_at: now.toISOString(), ip_hash: 'test', dedupe_hash: id,
+      lat: report.lat, lon: report.lon, received_at: new Date().toISOString(), ip_hash: 'test', dedupe_hash: id,
       reporter: report.reporter, name_public: report.namePublic, pending_public: 0,
       approx_lat: null, approx_lon: null, site_id: null, spot_key: null, decided_at: null, admin_note: null,
       bird_count: null, public_lat: hide ? 35.02 : null, public_lon: hide ? 127.02 : null,
@@ -78,8 +83,23 @@ function fixture(t, { migrate = true, enabled = true } = {}) {
     });
     return handleRequest(new Request('https://reports.example/reports/recent-sites?' + params, { headers: ORIGIN }), env);
   }
-  return { db, primary, env, read, submit, review, action, binding, controller, run: () => handleScheduled(controller, env) };
+  const capabilities = () => handleRequest(new Request('https://reports.example/reports/capabilities', { headers: ORIGIN }), env);
+  function advance(days) {
+    const stamp = now.getTime() + days * 86400000;
+    t.mock.timers.setTime(stamp);
+    controller.scheduledTime = stamp;
+  }
+  return { db, primary, env, read, submit, review, action, binding, capabilities, advance, run: () => handleScheduled(controller, env) };
 }
+
+test('공식 국명과 별칭 DB의 전체 598종은 일대일이며 기존 식별기가 같은 종으로 해석한다', () => {
+  assert.equal(BIRD_NAME_TABLE.length, 598);
+  assert.deepEqual([...new Set(BIRD_NAME_TABLE.map(([ko]) => ko))].sort(), [...OFFICIAL_BIRD_NAMES].sort());
+  for (const column of [0, 1, 2]) {
+    assert.equal(new Set(BIRD_NAME_TABLE.map(row => row[column].toLowerCase())).size, 598);
+    for (const row of BIRD_NAME_TABLE) assert.equal(identifyBird(row[column])?.key, row[0]);
+  }
+});
 
 test('명시적 이슈 동의는 이름 동의와 별도로 보존하며 그 밖의 형식은 거절한다', () => {
   const base = { request_id: crypto.randomUUID(), non_breeding_confirmed: true, lat: 35, lon: 127,
@@ -97,8 +117,10 @@ test('무자료, 대기, 비공개, 시스템 승인, 잘못된 이름, 불확�
   await f.submit({ consent: false });
   await f.submit({ by: 'system:auto-public' });
   await f.submit({ name: '까지' });
+  await f.submit({ name: 'Orthornis novus' });
   await assert.rejects(f.submit({ name: '까치?' }), { code: 'SPECIES_INVALID' });
   await f.submit({ name: '까치', note: '동정 불확실' });
+  await f.submit({ name: '까치', note: '동정 보류' });
   await f.submit({ name: '까치', note: '유조 관찰' });
   await f.submit({ name: '까치 · 매' });
   await f.submit({ name: '매' });
@@ -147,10 +169,9 @@ test('계절종, 검토된 무리, 별도 검증 희귀종을 우선하고 당�
   assert.deepEqual(nextDay.birdingIssues[0].sightings.map(row => row.species), ['참새']);
 });
 
-test('정확히 일치하는 종명만 사용하고 같은 지역·종은 새 제보나 만료 뒤에도 반복 발행하지 않는다', async t => {
+test('같은 기록과 같은 지역·종·날짜 중복은 막고 7일 뒤의 새 관찰만 다시 발행한다', async t => {
   const f = fixture(t);
   const first = await f.submit({ name: 'Oriental Magpie' });
-  await f.submit({ name: '까치' });
   await f.run();
   assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 1);
   assert.equal(birdingIssuePayload(await birdingIssueStatement(f.db, today).all(), today).length, 1);
@@ -159,14 +180,66 @@ test('정확히 일치하는 종명만 사용하고 같은 지역·종은 새 �
   assert.equal(post.sightings[0].species, '까치');
   assert.match(post.transit, /하단역/);
   assert.match(post.parking, /공영주차장/);
+  assert.match(post.caution, /지정 관찰로/);
   assert.doesNotMatch(JSON.stringify(post), new RegExp(first));
 
-  const afterExpiry = now.getTime() + 7 * 86400000;
-  t.mock.timers.setTime(afterExpiry);
-  await f.submit({ name: '까치', date: kstDateString() });
-  await handleScheduled({ ...f.controller, scheduledTime: afterExpiry }, f.env);
+  f.advance(1);
+  await f.submit({ name: '까치', date: today });
+  await f.action(first, { action: 'site', siteId: '2' });
+  await f.run();
   assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 1);
   assert.deepEqual((await (await f.read()).json()).birdingIssues, []);
+
+  f.advance(6);
+  await f.submit({ name: '까치' });
+  await f.run();
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 1);
+  assert.deepEqual((await (await f.read()).json()).birdingIssues, []);
+
+  f.advance(7);
+  await f.run(); // 기다렸어도 6일째 관찰은 새 회차의 기준을 만족하지 않는다.
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 1);
+  await f.submit({ name: '까치' });
+  await Promise.all([f.run(), f.run()]);
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 2);
+  const reappearance = (await (await f.read()).json()).birdingIssues;
+  assert.equal(reappearance.length, 1);
+  assert.equal(reappearance[0].sightings[0].observedOn, kstDateString());
+
+  f.advance(8);
+  await f.submit({ name: '까치', date: '2026-12-03' });
+  await f.run();
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 2);
+});
+
+test('한 제보의 여러 종은 첫 카드에만 기여한다', async t => {
+  const f = fixture(t);
+  await f.submit({ name: '까치, 참새, 박새, 직박구리, 멧비둘기, 딱새' });
+  await f.run();
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 5);
+  f.advance(1);
+  await f.run();
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 5);
+});
+
+test('공식 확인 필드만 표시하고, 안내 확인 기한을 넘기면 이슈에서 빠진다', async t => {
+  const f = fixture(t);
+  await f.submit({ site: '116' });
+  await f.submit({ site: '143' });
+  await f.submit({ site: '3' });
+  await f.run();
+  const issues = (await (await f.read()).json()).birdingIssues;
+  const byArea = new Map(issues.map(issue => [issue.area, issue]));
+  assert.match(byArea.get('강서습지생태공원').transit, /강서07/);
+  assert.match(byArea.get('강서습지생태공원').caution, /지정 구역/);
+  assert.match(byArea.get('시흥갯골생태공원').parking, /시흥도시공사/);
+  assert.equal(Object.hasOwn(byArea.get('시흥갯골생태공원'), 'caution'), false);
+  assert.doesNotMatch(JSON.stringify(issues), /미검증/);
+  f.advance(181);
+  await f.submit({ site: '116' });
+  await f.run();
+  const after = (await (await f.read()).json()).birdingIssues;
+  assert.deepEqual(Object.keys(after[0]).sort(), ['area', 'publishedOn', 'sightings']);
 });
 
 test('승인 철회와 위치 보호를 재검증하고 운영 긴급 차단을 따른다', async t => {
@@ -199,4 +272,35 @@ test('정지 플래그, 조회 실패 또는 원본 변경은 발행하지 않�
   await f.action(id, { action: 'site', siteId: '2' });
   assert.equal(await publishBirdingIssues(f.primary, today, authority), 0);
   assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 0);
+});
+
+test('기존 동의를 그대로 두고 0009를 적용하면 0건으로 시작하고 기능 끄기·다시 켜기가 원본을 보존한다', async t => {
+  const f = fixture(t, { migrate: false, enabled: false });
+  await f.submit({ consent: null, name: '까치' });
+  await f.submit({ consent: false, name: '참새' });
+  const source = () => JSON.stringify(['reports', 'checklists', 'raw_submissions', 'sightings', 'reviews', 'audit_log', 'sites']
+    .map(table => f.db.sqlite.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all()));
+  const before = source();
+  assert.equal((await (await f.capabilities()).json()).quickReport.birdingIssuesConsent, true);
+  f.db.sqlite.exec(migration);
+  assert.equal(source(), before);
+  assert.throws(() => f.db.sqlite.exec(migration), /already exists/);
+  assert.equal(Object.hasOwn(await (await f.read()).json(), 'birdingIssues'), false);
+  f.env.BIRDING_ISSUES_ENABLED = 'true';
+  await f.run();
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 0);
+  assert.deepEqual((await (await f.read()).json()).birdingIssues, []);
+  assert.equal(source(), before);
+
+  await f.submit({ name: '박새' });
+  const after = source();
+  await f.run();
+  assert.equal((await (await f.read()).json()).birdingIssues.length, 1);
+  f.env.BIRDING_ISSUES_ENABLED = 'false';
+  await f.run();
+  assert.equal(Object.hasOwn(await (await f.read()).json(), 'birdingIssues'), false);
+  f.env.BIRDING_ISSUES_ENABLED = 'true';
+  await f.run();
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 1);
+  assert.equal(source(), after);
 });
