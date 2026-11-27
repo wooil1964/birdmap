@@ -121,6 +121,8 @@ test('무자료, 대기, 비공개, 시스템 승인, 잘못된 이름, 불확�
   await assert.rejects(f.submit({ name: '까치?' }), { code: 'SPECIES_INVALID' });
   await f.submit({ name: '까치', note: '동정 불확실' });
   await f.submit({ name: '까치', note: '동정 보류' });
+  await f.submit({ name: '까치', note: '종은 확실하지 않음' });
+  await f.submit({ name: '참새', note: '동정이 안 됨' });
   await f.submit({ name: '까치', note: '유조 관찰' });
   await f.submit({ name: '까치 · 매' });
   await f.submit({ name: '매' });

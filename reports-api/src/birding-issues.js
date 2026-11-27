@@ -50,7 +50,7 @@ const verifiedAccess = new Map([
     caution: '지정 구역에만 주차 (서울시 미래한강본부)',
   }],
 ]);
-const uncertainty = /[?？]|추정|미동정|미확인|아마|같음|비슷|동정\s*(?:불확실|불가|불명|보류|의문)|확신\s*(?:없|어렵)|또는|\b(?:uncertain|unidentified|possibly|probably|not sure|maybe|cf\.|aff\.|spp?\.)/i;
+const uncertainty = /[?？]|추정|미동정|미확인|아마|같음|비슷|동정\s*(?:이\s*)?(?:불확실|불가|불명|보류|의문|안\s*됨|되지\s*않)|확신\s*(?:없|어렵)|확실(?:하지|치)\s*않|또는|\b(?:uncertain|unidentified|unconfirmed|possibly|probably|not sure|maybe|cf\.|aff\.|spp?\.)/i;
 const sensitive = /유조|새끼|이소|번식지|집단번식|비공개|(?:공개|노출)\s*금지|민감\s*위치|출입\s*제한|\b(?:juvenile|fledgling|roost|colony|private|sensitive)\b/i;
 
 export function birdingIssuesEnabled(env) {
