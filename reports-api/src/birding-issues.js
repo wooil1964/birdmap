@@ -72,7 +72,12 @@ const SOURCE_FIELDS = `reports.id AS report_id, reports.site_id, site.site_name,
   reports.note, reports.lat, reports.lon, reports.public_lat, reports.public_lon, reports.observed_on,
   raw.non_breeding_confirmed, raw.submitted_at, json_extract(raw.payload_json, '$.input') AS location_input,
   (SELECT json_group_array(json_object('name', s.species_identified, 'state', s.interpretation,
-    'count', s.count_value, 'countSource', s.count_source, 'countAccuracy', s.count_accuracy))
+    'count', s.count_value, 'countSource', s.count_source, 'countAccuracy', s.count_accuracy,
+    'verifiedTaxon', (SELECT t.korean_name || char(9) || t.scientific_name FROM taxa t JOIN reviews v ON v.validated_taxon_id=t.taxon_id
+      WHERE t.taxon_id=s.taxon_id AND t.taxon_rank='species' AND t.taxon_status='accepted'
+        AND v.checklist_id=c.checklist_id AND v.sighting_id=s.sighting_id AND v.decision='corrected'
+        AND v.to_status='approved' AND v.actor_id GLOB '?*@?*' AND v.created_at=s.updated_at
+      ORDER BY v.sequence DESC LIMIT 1)))
    FROM sightings s WHERE s.checklist_id=c.checklist_id) AS issue_sightings`;
 const SOURCE_JOINS = `JOIN checklists c ON c.checklist_id=reports.id AND c.source_id=reports.id
   JOIN raw_submissions raw ON raw.raw_id=c.raw_id AND raw.source_id=reports.id AND raw.request_id=reports.id
@@ -125,9 +130,10 @@ function eligibleSightings(row) {
   for (const sighting of sightings) {
     const name = catalogName(sighting.name);
     if (sighting.state !== 'single' || !name || !names.includes(name) || identified.has(name)) return [];
-    // The approved report plus the official name check is the identification
-    // gate. Rarity only orders candidates; the taxa table has no review rows.
+    // An official name is not an identification. Report approval records no
+    // species-level check, so a rare name still needs a recorded taxon review.
     const rare = !routineSpecies.has(name);
+    if (rare && sighting.verifiedTaxon !== name + '\t' + scientificNames.get(name)) return [];
     const winter = +row.observed_on.slice(5, 7);
     const seasonal = winterSpecies.has(name) && (winter >= 11 || winter <= 2);
     // Only a separately reviewed lower bound or exact count is a flock signal.

@@ -115,6 +115,7 @@ test('무자료, 대기, 비공개, 시스템 승인, 잘못된 이름, 불확�
   f.advance(1); // after the issue option reached reporters
   await f.run();
   await f.submit({ approve: false });
+  await f.submit({ approve: false, pendingPublic: 1 }); // unverified pending marker on the map
   await f.submit({ consent: null });
   await f.submit({ consent: false });
   await f.submit({ by: 'system:auto-public' });
@@ -130,6 +131,7 @@ test('무자료, 대기, 비공개, 시스템 승인, 잘못된 이름, 불확�
   await f.submit({ name: '매' });
   await f.submit({ hide: true });
   await f.submit({ date: '2026-11-20' });
+  await f.submit({ name: '노랑지빠귀' });
   await f.run();
   const response = await f.read();
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
@@ -277,12 +279,12 @@ test('정지 플래그, 조회 실패 또는 원본 변경은 발행하지 않�
   assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 0);
 });
 
-test('선택란 이전 공개 승인 제보는 승인 전 표시 플래그와 별도 종 검토 없이 게시하고, 이후 미선택은 제외한다', async t => {
+test('선택란 이전 공개 승인 제보는 승인 전 표시 플래그와 관계없이 게시하고, 미검토 희귀종과 이후 미선택은 제외한다', async t => {
   const f = fixture(t);
-  const legacy = await f.submit({ consent: null, pendingPublic: 1, name: '노랑지빠귀', site: '2' });
+  const legacy = await f.submit({ consent: null, pendingPublic: 1, name: '물닭', site: '2' });
   assert.equal(f.db.count(`SELECT COUNT(*) AS n FROM reports WHERE id='${legacy}' AND status='approved' AND pending_public=1`), 1);
   assert.equal(f.db.count(`SELECT COUNT(*) AS n FROM checklists WHERE checklist_id='${legacy}' AND pending_public=1`), 1);
-  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM taxa'), 0);
+  await f.submit({ consent: null, pendingPublic: 1, name: '노랑지빠귀', site: '116' }); // rare, no taxon review
   f.advance(0.5); // 2026-11-27T10:00Z: same KST day, after the option reached reporters
   await f.submit({ consent: null, name: '까치', site: '3' });
   await f.submit({ consent: true, name: '참새', site: '4' });
@@ -293,7 +295,7 @@ test('선택란 이전 공개 승인 제보는 승인 전 표시 플래그와 �
   assert.equal(source(), before);
   const issues = (await (await f.read()).json()).birdingIssues;
   assert.deepEqual(issues.map(issue => [issue.area, issue.sightings.map(s => s.species)]),
-    [['시험 지역 2', ['노랑지빠귀']], ['시험 지역 4', ['참새']]]);
+    [['시험 지역 2', ['물닭']], ['시험 지역 4', ['참새']]]);
   await f.action(legacy, { action: 'unpublish' });
   assert.deepEqual((await (await f.read()).json()).birdingIssues.map(issue => issue.area), ['시험 지역 4']);
 });
