@@ -204,9 +204,15 @@ jobs:
           if-no-files-found: ignore
   # Moved unchanged out of `regression` (same command, scenarios, order, waits and limits) so the jobs run in parallel.
   # The environment matches `regression` where the test uses it. partial-repair.mjs runs in `basemap-partial-repair`.
+  # The 67 cases run in three groups of docs/basemap-fast-switch/cases.json, one Chrome per runner: the four PC recovery
+  # cases with real 60 s waits, the other PC cases, and layout + wide + mobile. `basemap-verify` checks them together.
   basemap-faults:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [pc-recovery, pc-other, layout-wide-mobile]
     env:
       PYTHONUTF8: '1'
       PYTHONIOENCODING: utf-8
@@ -240,24 +246,17 @@ jobs:
       - name: Base-map fast switching and tile faults (Chrome, local tiles only)
         env:
           BASEMAP_PARTIAL_REPAIR: separate
+          BASEMAP_FAULTS_GROUP: ${{ matrix.group }}
         run: node docs/basemap-fast-switch/faults-chrome.mjs . .ci-results/basemap-faults/result.json ci
-      # A run that checked nothing, or fewer cases than expected, must not pass. Update the count with the scenarios.
-      - name: Require every fault and layout result (67) and no partial repair here
-        env:
-          EXPECTED_RESULTS: '67'
-        run: |
-          node -e '
-            const fs = require("fs"), r = JSON.parse(fs.readFileSync(".ci-results/basemap-faults/result.json", "utf8"));
-            const want = +process.env.EXPECTED_RESULTS, ok = r.results.filter(x => x.ok === true).length;
-            console.log(JSON.stringify({ results: r.results.length, ok, passed: r.passed, failed: r.failed, want }));
-            if (r.failed !== 0 || r.results.length !== want || r.passed !== want || ok !== want) process.exit(1);
-            if (fs.existsSync(".ci-results/basemap-faults/partial-repair.json")) { console.log("partial repair ran here too"); process.exit(1); }'
+      # Exactly this group's cases from the fixed list, each once and passed, from this commit; no partial repair here.
+      - name: Require exactly this group's cases (${{ matrix.group }})
+        run: node .github/scripts/basemap_case_verify.mjs group ${{ matrix.group }} .ci-results/basemap-faults
       # Result files only (the directory also holds Chrome profiles and scratch pages).
       - name: Upload base-map fault results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: basemap-faults-diagnostics-${{ github.sha }}
+          name: basemap-faults-${{ matrix.group }}-diagnostics-${{ github.sha }}
           path: .ci-results/basemap-faults/*.json
           retention-days: 14
           if-no-files-found: ignore
@@ -288,16 +287,9 @@ jobs:
         run: |
           mkdir -p .ci-results/basemap-partial-repair
           node docs/basemap-fast-switch/partial-repair.mjs . .ci-results/basemap-partial-repair/partial-repair.json | tee .ci-results/basemap-partial-repair/output.log
-      # A run that checked nothing, or fewer cases than expected, must not pass. Update the counts with the cases.
-      - name: Require every partial-repair (120) and interruption (69) check
-        shell: bash
-        run: |
-          grep -qxF '{"partialRepairChecks":120,"passed":true}' .ci-results/basemap-partial-repair/output.log
-          grep -qxF '{"interruptionChecks":69,"passed":true}' .ci-results/basemap-partial-repair/output.log
-          node -e '
-            const r = JSON.parse(require("fs").readFileSync(".ci-results/basemap-partial-repair/partial-repair.json", "utf8"));
-            console.log(JSON.stringify({ results: r.results.length, interruptions: r.interruptionResults.length }));
-            if (r.results.length !== 19 || r.interruptionResults.length !== 6) process.exit(1);'
+      # Every listed case (19) and interruption (6) once, and the 120 and 69 check summaries each printed exactly once.
+      - name: Require every partial-repair case and the 120 and 69 checks
+        run: node .github/scripts/basemap_case_verify.mjs partial .ci-results/basemap-partial-repair
       # Result and output only (the directory also holds the Chrome profile and the probe page).
       - name: Upload partial-repair results
         if: always()
@@ -309,3 +301,33 @@ jobs:
             .ci-results/basemap-partial-repair/output.log
           retention-days: 14
           if-no-files-found: ignore
+  # All base-map results together: every fault case of the fixed list exactly once across the three groups (67), every
+  # partial-repair case and interruption once (19 + 6), all from this run's commit. Fails when any base-map job failed,
+  # was cancelled or did not run.
+  basemap-verify:
+    needs: [basemap-faults, basemap-partial-repair]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require every base-map job to have succeeded
+        env:
+          FAULTS: ${{ needs.basemap-faults.result }}
+          PARTIAL: ${{ needs.basemap-partial-repair.result }}
+        run: |
+          echo "basemap-faults: $FAULTS, basemap-partial-repair: $PARTIAL"
+          test "$FAULTS" = success
+          test "$PARTIAL" = success
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.18.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: basemap-*-diagnostics-${{ github.sha }}
+          path: .ci-results/basemap-download
+      - name: Every base-map case exactly once (67 + 19 + 6), same commit and run
+        run: node .github/scripts/basemap_case_verify.mjs all .ci-results/basemap-download

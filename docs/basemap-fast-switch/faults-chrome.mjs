@@ -4,7 +4,7 @@
 // the controller outcome and how many tiles were requested.
 //   CHROME_PATH=... node docs/basemap-fast-switch/faults-chrome.mjs [repo=.] [result=.ci-results/basemap-faults/result.json] [label]
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -279,19 +279,47 @@ const LAYOUT = `(function(){function r(el){if(!el)return null;var b=el.getBoundi
     overlaps:others.filter(function(o){return hit(br,o[1]);}).map(function(o){return o[0];}),statusDrawn:!!r(document.querySelector('.birdmap-basemap__status'))&&document.querySelector('.birdmap-basemap__status').getBoundingClientRect().height>2,
     notice:box&&box.getAttribute('data-notice'),reason:birdmapBasemap.getState().reason};})()`;
 const LAYOUT_SIZES = [[320, 568, true], [375, 667, true], [390, 844, true], [768, 1024, true], [1366, 768, false], [640, 360, true], [844,390,true], [932,430,true], [844,390,false]];
+const LABELS = [['pc', { width: 1366, height: 768, mobile: false }], ['wide', { width: 1920, height: 1080, mobile: false }], ['mobile', { width: 390, height: 844, mobile: true }]];
+const hasToggle = (width, height, touch) => width <= 700 || (touch && width < 1024 && height <= 500);
+// 'wide' (1920x1080) runs only the scenarios that name it.
+const runsOn = (sc, label) => label === 'wide' ? [].concat(sc.only).includes('wide') : !(sc.only && ![].concat(sc.only).includes(label));
+// Stable, unique case ids (the two 844x390 layouts differ only in mode). CI runs one group of cases.json per job
+// (BASEMAP_FAULTS_GROUP) and checks every result against that fixed list; the harness refuses to run when its own
+// cases differ from the list, so a case cannot be added, renamed or dropped without the list noticing.
+const layoutId = (kind, width, height, touch) => `${kind}:${width}x${height}:${touch ? 'mobile-touch' : 'desktop'}`;
+const faultId = (label, size, sc) => `fault:${label}:${size.width}x${size.height}:${size.mobile ? 'mobile' : 'desktop'}${sc.touch ? '-touch' : ''}:${sc.name}`;
+const CASE_IDS = [...LAYOUT_SIZES.flatMap(([w, h, t]) => [...(hasToggle(w, h, t) ? [layoutId('mobile-toggle', w, h, t)] : []), layoutId('layout', w, h, t)]),
+  ...LABELS.flatMap(([label, size]) => SCENARIOS.filter(sc => runsOn(sc, label)).map(sc => faultId(label, size, sc)))];
+const GROUP = process.env.BASEMAP_FAULTS_GROUP;
+let selected = null;
+if (GROUP !== undefined) {
+  const listed = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url), 'utf8')).faults, group = listed.groups[GROUP], problems = [];
+  if (process.env.FAULTS_ONLY) problems.push('FAULTS_ONLY cannot be combined with a group');
+  if (!Object.hasOwn(listed.groups, GROUP) || !Array.isArray(group) || !group.length) problems.push('unknown or empty group ' + JSON.stringify(GROUP));
+  if (new Set(CASE_IDS).size !== CASE_IDS.length) problems.push('duplicate case ids in the harness');
+  const notListed = CASE_IDS.filter(id => !listed.all.includes(id)), notInHarness = listed.all.filter(id => !CASE_IDS.includes(id));
+  if (notListed.length || notInHarness.length) problems.push('cases.json differs from the harness: not listed ' + JSON.stringify(notListed) + ', not in the harness ' + JSON.stringify(notInHarness));
+  for (const id of Array.isArray(group) ? group : []) if (!CASE_IDS.includes(id)) problems.push('unknown case ' + id);
+  // The toggle is checked (and expanded) on the same page before its layout: both belong to one group.
+  for (const [w, h, t] of LAYOUT_SIZES) if (hasToggle(w, h, t) && Array.isArray(group) && group.includes(layoutId('layout', w, h, t)) !== group.includes(layoutId('mobile-toggle', w, h, t))) problems.push('layout and mobile-toggle of ' + w + 'x' + h + ' must share a group');
+  if (problems.length) { console.log('CASES ' + JSON.stringify(problems)); process.exit(1); }
+  selected = new Set(group);
+}
+const chosen = id => !selected || selected.has(id);
 const results = [];
 const browser = await Browser.launch();
 try {
   if (!process.env.FAULTS_ONLY || process.env.FAULTS_ONLY.split(',').includes('layout')) for (const [width, height, touch] of LAYOUT_SIZES) {
+    if (!chosen(layoutId('layout', width, height, touch))) continue;
     const p = await browser.open({ width, height, mobile: touch, touch, answer: () => ({ status: 200, delay: 40 }) });
     await waitState(p, s => s.reason === 'ready' || s.active === 'osm', 15000); await sleep(600);
     const initial = await p.evaluate(LAYOUT);
-    if (width <= 700 || (touch && width < 1024 && height <= 500)) {
+    if (hasToggle(width, height, touch)) {
       const expectedCollapsed = height < 700;
       const closedOkay = initial.collapsed === expectedCollapsed && initial.expanded === String(!expectedCollapsed)
         && initial.toggle && initial.toggle.h >= 44 && initial.inView && initial.box.w <= 80 && initial.overlaps.length === 0
         && (!expectedCollapsed || initial.visibleChoices === 0);
-      results.push({ size: width + 'x' + height, scenario: 'mobile-toggle', ok: closedOkay, final: initial });
+      results.push({ id: layoutId('mobile-toggle', width, height, touch), size: width + 'x' + height, scenario: 'mobile-toggle', ok: closedOkay, final: initial });
       console.log(`${closedOkay ? 'PASS' : 'FAIL'} ${width}x${height} mobile-toggle -> ${JSON.stringify(initial)}`);
       if (initial.collapsed) {
         await p.evaluate("document.querySelector('.birdmap-basemap-toggle').click()");
@@ -301,15 +329,16 @@ try {
     const m = await p.evaluate(LAYOUT);
     const informational = false;
     const ok = m.column && m.box.w <= 80 && m.box.x <= 10 && m.overlaps.length === 0 && m.inView && (m.notice === 'true' || !m.statusDrawn) && m.buttonH.every(h => h >= (touch && height > 480 ? 44 : 32));
-    results.push({ size: width + 'x' + height, scenario: 'layout', ok: informational ? undefined : ok, informational, final: m });
+    results.push({ id: layoutId('layout', width, height, touch), size: width + 'x' + height, scenario: 'layout', ok: informational ? undefined : ok, informational, final: m });
     console.log(`${informational ? 'INFO' : ok ? 'PASS' : 'FAIL'} ${width}x${height} layout -> ${JSON.stringify(m)}`);
     await p.close();
   }
-  // 'wide' (1920x1080) runs only the scenarios that name it.
-  for (const [label, size] of [['pc', { width: 1366, height: 768, mobile: false }], ['wide', { width: 1920, height: 1080, mobile: false }], ['mobile', { width: 390, height: 844, mobile: true }]]) {
+  for (const [label, size] of LABELS) {
     for (const sc of SCENARIOS) {
-      if (label === 'wide' ? ![].concat(sc.only).includes('wide') : sc.only && ![].concat(sc.only).includes(label)) continue;
+      if (!runsOn(sc, label)) continue;
       if (process.env.FAULTS_ONLY && !process.env.FAULTS_ONLY.split(',').includes(sc.name)) continue;
+      const id = faultId(label, size, sc);
+      if (!chosen(id)) continue;
       const p = await browser.open({ ...size, touch: !!sc.touch, answer: sc.answer });
       await waitState(p, s => s.reason === 'ready' || s.active === 'osm', 15000);
       await start(p); await waitState(p, s => s.reason === 'ready' || s.active === 'osm', 15000);
@@ -320,7 +349,7 @@ try {
       await sleep(300);
       const siteData = GUARDED ? guard.compare(await p.evaluate(guard.REPORT)) : { pass: true, skipped: 'other repository' };
       const ok = sc.expect(s) && p.exceptions.length === 0 && siteData.pass;
-      results.push({ size: label, scenario: sc.name, ok, note: sc.note, tilesRequested: tiles, final: s, siteData, exceptions: p.exceptions, consoleErrors: p.consoleErrors });
+      results.push({ id, size: label, scenario: sc.name, ok, note: sc.note, tilesRequested: tiles, final: s, siteData, exceptions: p.exceptions, consoleErrors: p.consoleErrors });
       console.log(`${ok ? 'PASS' : 'FAIL'} ${label} ${sc.name} tiles=${tiles} -> ${JSON.stringify(s)}${p.exceptions.length ? ' EXCEPTIONS ' + JSON.stringify(p.exceptions) : ''}`);
       await p.close();
     }
@@ -329,7 +358,7 @@ try {
 finally { browser.dispose(); }
 const failed = results.filter(r => r.ok === false || r.harness).length;
 mkdirSync(dirname(resultPath), { recursive: true });
-writeFileSync(resultPath, JSON.stringify({ schema: 'basemap-faults/v1', label: runLabel, page: PAGE, passed: results.length - failed, failed, results }, null, 2) + '\n');
+writeFileSync(resultPath, JSON.stringify({ schema: 'basemap-faults/v1', label: runLabel, group: GROUP ?? null, sha: process.env.GITHUB_SHA ?? null, page: PAGE, passed: results.length - failed, failed, results }, null, 2) + '\n');
 console.log(JSON.stringify({ label: runLabel, passed: results.length - failed, failed }));
 if (failed) process.exitCode = 1;
 
