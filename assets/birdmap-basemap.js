@@ -787,7 +787,7 @@
     // A hidden copy of the locked layer (opacity 0) loads one screen while OSM stays shown. The first batch that ends
     // without being cancelled decides: at least RECOVERED_SHARE of the view loaded makes it the shown layer.
     function startTrial(a) {
-      var counts = { loaded: 0, failed: 0 }, opts = tileOptions(), layer;
+      var opts = tileOptions(), layer;
       attempt = a; a.phase = 'trial'; a.at = repairNow();
       trialLog.push(a.at);
       opts.opacity = 0;
@@ -795,30 +795,27 @@
       try { layer = new SettlingTileLayer(template(a.kind), opts); } catch (_) { return trialDone(a, 'fail'); }
       layer._birdmapKind = a.kind;
       a.layer = layer;
-      // A verdict runs on the next turn, for its own batch only (a newer batch is judged by its own tiles), and a confirm
-      // only while the current view is still RECOVERED_SHARE loaded (Codex PR #114 review F1).
-      var batch = 0;
-      var verdict = function (v) {
-        var mine = batch;
-        later(function () { if (mine === batch && (v !== 'confirm' || recovered(layer))) trialDone(a, v); });
+      // Every verdict is taken on the next turn from the tiles of the view shown then, never from a batch's counts: Leaflet
+      // merges a move into the batch still loading without a new 'loading', so counts and batches can belong to a screen
+      // already left (Codex PR #114 review F1). An outage of that view fails at once; otherwise only a finished batch decides.
+      var judge = function () {
+        later(function () {
+          if (attempt !== a) return;
+          var view = layer._viewTiles(), failed = (view.failed || []).length;
+          if (outage(failed, view.loaded, Math.max(0, view.total - view.loaded - failed), false)) return trialDone(a, 'fail');
+          if (layer._loading) return;
+          trialDone(a, !view.total ? 'cancel' : view.loaded >= RECOVERED_SHARE * view.total ? 'confirm' : 'fail');
+        });
       };
       var arm = function () {
         global.clearTimeout(a.deadline);
         a.deadline = global.setTimeout(function () { trialDone(a, 'fail'); }, TILE_BATCH_TIMEOUT_MS);
       };
       a.handlers = {
-        loading: function () { batch++; counts.loaded = counts.failed = 0; },
-        tileload: function () { counts.loaded++; arm(); },
+        tileload: arm,
         tileabort: arm,
-        tileerror: function (e) {
-          counts.failed++; arm();
-          if (outage(counts.failed, counts.loaded, layer._unanswered(e && e.tile), false)) verdict('fail');
-        },
-        load: function (e) {
-          if (e && e.cancelled) return;
-          var view = layer._viewTiles();
-          verdict(!view.total ? 'cancel' : view.loaded >= RECOVERED_SHARE * view.total ? 'confirm' : 'fail');
-        }
+        tileerror: function () { arm(); judge(); },
+        load: function (e) { if (!(e && e.cancelled)) judge(); }
       };
       layer.on(a.handlers);
       arm();

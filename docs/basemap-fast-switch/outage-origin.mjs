@@ -318,7 +318,55 @@ const CASES = [
       mock.worker = DOWN; await view(p, 37.5, 129.1, 11); await wait(p, LOCKED); mock.worker = OK; await advance(p, 80000); const s = await p.state();
       out.b = { screenBefore: shown.active, lastProbe: s.lastProbe, active: s.active, exceptions: p.exceptions.length, note: 'documented limit: a Worker that refuses this origin stops the automatic return (the explicit retry still works)' };
       out.b.ok = shown.active === 'vworld' && s.lastProbe === 'fail' && s.active === 'osm' && p.exceptions.length === 0; mock.allowed = ORIGIN; await p.close(); }
-    out.ok = out.a.ok && out.b.ok; return [out, null]; } }
+    out.ok = out.a.ok && out.b.ok; return [out, null]; } },
+  // F1 residual (Codex PR #114 final review): a trial verdict follows the screen shown when it runs. The hook moves the map
+  // inside the trial layer's own Leaflet event, after the controller's handler (registered before addTo) has run:
+  //   a/b: the 13th or 12th tile error of the first screen (all its 24 tiles fail), then a 1600 px pan to tiles that load;
+  //        Leaflet merges the move into the batch still loading (no new 'loading');
+  //   c: the first screen 24/24, a 700 px pan inside its 'load' to tiles answering after 6 s;
+  //   d: the first screen 20/24 (83 %, a failure at its end), a 1600 px pan inside that 'load' to tiles that load;
+  //   e: no move, every tile fails: the trial fails at the 13th error, before its batch ends;
+  //   f: pans (a square of 700 px) and zooms (11 and 12) every 500 ms with every tile answering after 1 s: no batch
+  //      decides, the trial's own limits end it, one probe before it and none during it.
+  { id: 'outage:1366x768:O13_verdict_follows_view', run: async ctx => {
+    const out = {}, tileX = req => { const m = /\/(\d+)\/(\d+)\/(\d+)\.(png|jpeg)/.exec(req.path); return req.dest === 'image' && m && +m[1] === 11 ? +m[2] : null; };
+    const isTile = req => req.dest === 'image' && /\/\d+\/\d+\/\d+\.(png|jpeg)/.test(req.path);
+    const HOOK = `(function(){var F=window.__f1={adopt:[],end:null,pan:null,loadingAfterPan:0,errors:0,loads:0,moves:0},M=window.__mode,add=L.GridLayer.prototype.onAdd,rem=L.GridLayer.prototype.onRemove,op=L.GridLayer.prototype.setOpacity;
+var range=function(l,m){var r=l._pxBoundsToTileRange(l._getTiledPixelBounds(m.getCenter())),w=l._viewTiles();return {min:r.min.x,max:r.max.x,total:w.total,loaded:w.loaded,failed:w.failed.length};};
+var mine=function(l){return l._birdmapKind&&l.options.opacity===0&&F.layer===l;};
+L.GridLayer.prototype.onAdd=function(map){var l=this;if(l._birdmapKind&&l.options.opacity===0&&!F.layer){F.layer=l;F.start=performance.now();
+ var pan=function(){F.before=range(l,map);F.pan={errors:F.errors,loading:!!l._loading};l.on('loading',function(){F.loadingAfterPan++;});map.panBy([M.dx,0],{animate:false});F.after=range(l,map);};
+ l.on('tileerror',function(){F.errors++;if(M.kind==='error'&&F.errors===M.n&&!F.pan)pan();});
+ l.on('load',function(e){F.loads++;if(M.kind==='load'&&!F.pan&&!(e&&e.cancelled))pan();});
+ if(M.kind==='storm'){var iv=setInterval(function(){if(F.end||F.adopt.length||F.moves>=200){clearInterval(iv);return;}var d=[[700,0],[0,700],null,[-1400,0],[0,-1400],null][F.moves%6];F.moves++;if(d)map.panBy(d,{animate:false});else map.setZoom(map.getZoom()===11?12:11,{animate:false});},500);}}
+ return add.apply(this,arguments);};
+L.GridLayer.prototype.onRemove=function(map){if(mine(this)&&!F.end)F.end={ms:performance.now()-F.start,errors:F.errors,loads:F.loads};return rem.apply(this,arguments);};
+L.GridLayer.prototype.setOpacity=function(v){if(mine(this)&&v===1){var o=false;this._map.eachLayer(function(x){if(x._url&&x._url.indexOf('openstreetmap')>=0)o=true;});var w=this._viewTiles();F.adopt.push({total:w.total,loaded:w.loaded,failed:w.failed.length,osmStillShown:o});}return op.apply(this,arguments);};return 1;})()`;
+    const sub = async (mode, worker) => {
+      const { p } = await lockedPage(ctx); await p.evaluate(`window.__mode=${JSON.stringify(mode)}`); await p.evaluate(HOOK);
+      const probes0 = (await probesOf(p)).length; mock.worker = worker; await advance(p, mode.kind === 'storm' ? 100000 : 80000); await sleep(300);
+      const s = await p.state(), f = await p.evaluate('(function(){var F=window.__f1,c=Object.assign({},F);delete c.layer;return c;})()'), probes = await probesOf(p);
+      const r = { ...f, state: { active: s.active, lastTrial: s.lastTrial, attempts: s.attempts, trials: s.trials, nextInMs: s.nextInMs }, probes: probes.length - probes0,
+        probesDuringTrial: probes.filter(x => x.t > f.start && (!f.end || x.t < f.start + f.end.ms)).length, exceptions: p.exceptions.length };
+      await p.close(); return r;
+    };
+    const adopted = r => r.adopt.length === 1 && r.adopt[0].loaded >= 0.9 * r.adopt[0].total && r.adopt[0].osmStillShown === true && r.state.active === 'vworld' && r.state.lastTrial === 'confirm' && r.state.trials === 1 && r.exceptions === 0;
+    for (const [key, n] of [['a', 13], ['b', 12]]) {
+      const r = out[key] = await sub({ kind: 'error', n, dx: 1600 }, req => { const x = tileX(req); return x !== null && x < 1753 ? DOWN() : OK(req); });
+      r.ok = adopted(r) && r.pan?.errors === n && r.pan.loading === true && r.loadingAfterPan === 0 && r.before.max < 1753 && r.after.min >= 1753 && r.before.total === 24 && r.adopt[0].failed === 0;
+    }
+    { const r = out.c = await sub({ kind: 'load', dx: 700 }, req => { const x = tileX(req); return x !== null && x >= 1753 ? { ...OK(req), delay: 6000 } : OK(req); });
+      r.ok = adopted(r) && r.before?.loaded === r.before.total && r.before.total > 0 && r.after.loaded < r.after.total; }
+    { const r = out.d = await sub({ kind: 'load', dx: 1600 }, req => { const x = tileX(req); return x === 1747 ? DOWN() : OK(req); });
+      r.ok = adopted(r) && r.before?.total === 24 && r.before.loaded < 0.9 * r.before.total && r.before.failed > 0 && r.after.min >= 1753 && r.loadingAfterPan === 1; }
+    { const r = out.e = await sub({ kind: 'none' }, req => tileX(req) !== null ? DOWN() : OK(req));
+      r.ok = r.state.lastTrial === 'fail' && r.state.attempts === 2 && r.state.active === 'osm' && r.adopt.length === 0 && r.end && r.end.errors >= 13 && r.end.errors < 24 && r.end.loads === 0 && r.exceptions === 0; }
+    { const r = out.f = await sub({ kind: 'storm' }, req => isTile(req) ? { ...OK(req), delay: 1000 } : OK(req));
+      // Either limit may end it: the 30 s cap (cancelled, stage kept) or 12 s without a tile of the layer answering (failed).
+      const cap = r.state.lastTrial === 'cancel' && r.state.attempts === 1 && r.end?.ms >= 29000, idle = r.state.lastTrial === 'fail' && r.state.attempts === 2 && r.end?.ms >= 11500;
+      r.ok = (cap || idle) && r.end.ms <= 31000 && r.state.trials === 1 && r.state.active === 'osm' && r.adopt.length === 0 && r.moves >= 10
+        && r.probes === 1 && r.probesDuringTrial === 0 && r.state.nextInMs > 0 && r.state.nextInMs <= (cap ? 30000 : 120000) && r.exceptions === 0; }
+    out.ok = ['a', 'b', 'c', 'd', 'e', 'f'].every(k => out[k].ok === true); return [out, null]; } }
 ];
 
 const ids = CASES.map(c => c.id);

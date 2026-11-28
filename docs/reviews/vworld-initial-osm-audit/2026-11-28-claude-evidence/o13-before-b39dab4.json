@@ -1,0 +1,246 @@
+{
+  "schema": "basemap-outage/v1",
+  "sha": null,
+  "controllerSha256": "de5b37a35a669f169b237c3329e55839ad0bc196db69a94800d73440784cae93",
+  "origin": "page http://127.0.0.1, Worker and OSM via local TLS mock",
+  "passed": 0,
+  "failed": 1,
+  "results": [
+    {
+      "id": "outage:1366x768:O13_verdict_follows_view",
+      "ok": false,
+      "seconds": 42,
+      "checks": {
+        "a": {
+          "adopt": [],
+          "end": {
+            "ms": 30.5,
+            "errors": 13,
+            "loads": 0
+          },
+          "pan": {
+            "errors": 13,
+            "loading": true
+          },
+          "loadingAfterPan": 0,
+          "errors": 13,
+          "loads": 0,
+          "moves": 0,
+          "start": 70584.24922778938,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 0,
+            "failed": 12
+          },
+          "after": {
+            "min": 1753,
+            "max": 1758,
+            "total": 24,
+            "loaded": 0,
+            "failed": 0
+          },
+          "state": {
+            "active": "osm",
+            "lastTrial": "fail",
+            "attempts": 2,
+            "trials": 1,
+            "nextInMs": 122006.3126484426
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": false
+        },
+        "b": {
+          "adopt": [
+            {
+              "total": 24,
+              "loaded": 24,
+              "failed": 0,
+              "osmStillShown": true
+            }
+          ],
+          "end": null,
+          "pan": {
+            "errors": 12,
+            "loading": true
+          },
+          "loadingAfterPan": 0,
+          "errors": 12,
+          "loads": 1,
+          "moves": 0,
+          "start": 70740.23121579607,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 0,
+            "failed": 11
+          },
+          "after": {
+            "min": 1753,
+            "max": 1758,
+            "total": 24,
+            "loaded": 0,
+            "failed": 0
+          },
+          "state": {
+            "active": "vworld",
+            "lastTrial": "confirm",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": null
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "c": {
+          "adopt": [
+            {
+              "total": 28,
+              "loaded": 28,
+              "failed": 0,
+              "osmStillShown": true
+            }
+          ],
+          "end": null,
+          "pan": {
+            "errors": 0,
+            "loading": false
+          },
+          "loadingAfterPan": 1,
+          "errors": 0,
+          "loads": 2,
+          "moves": 0,
+          "start": 73829.62858646868,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 24,
+            "failed": 0
+          },
+          "after": {
+            "min": 1749,
+            "max": 1755,
+            "total": 28,
+            "loaded": 16,
+            "failed": 0
+          },
+          "state": {
+            "active": "vworld",
+            "lastTrial": "confirm",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": null
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "d": {
+          "adopt": [
+            {
+              "total": 24,
+              "loaded": 24,
+              "failed": 0,
+              "osmStillShown": true
+            }
+          ],
+          "end": null,
+          "pan": {
+            "errors": 4,
+            "loading": false
+          },
+          "loadingAfterPan": 1,
+          "errors": 4,
+          "loads": 2,
+          "moves": 0,
+          "start": 63012.26271452457,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 20,
+            "failed": 4
+          },
+          "after": {
+            "min": 1753,
+            "max": 1758,
+            "total": 24,
+            "loaded": 0,
+            "failed": 0
+          },
+          "state": {
+            "active": "vworld",
+            "lastTrial": "confirm",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": null
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "e": {
+          "adopt": [],
+          "end": {
+            "ms": 20.5,
+            "errors": 14,
+            "loads": 0
+          },
+          "pan": null,
+          "loadingAfterPan": 0,
+          "errors": 14,
+          "loads": 0,
+          "moves": 0,
+          "start": 61540.186263264906,
+          "state": {
+            "active": "osm",
+            "lastTrial": "fail",
+            "attempts": 2,
+            "trials": 1,
+            "nextInMs": 102476.5954479081
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "f": {
+          "adopt": [],
+          "end": {
+            "ms": 30008.100000023842,
+            "errors": 0,
+            "loads": 0
+          },
+          "pan": null,
+          "loadingAfterPan": 0,
+          "errors": 0,
+          "loads": 0,
+          "moves": 40,
+          "start": 68769.40444738121,
+          "state": {
+            "active": "osm",
+            "lastTrial": "cancel",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": 15467.5951345324
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "ok": false
+      },
+      "exceptions": []
+    }
+  ]
+}

@@ -74,7 +74,7 @@ test('artifacts: missing, corrupt, mixed commits and a second partial-repair run
       writeFileSync(join(d, 'verified.json'), JSON.stringify(checkPartialDir(cases, d, ENV)));
       const o = dirOf('basemap-outage'); mkdirSync(o); writeFileSync(join(o, 'outage.json'), JSON.stringify(outage())); writeFileSync(join(o, 'verified.json'), JSON.stringify(checkOutageDir(cases, o, ENV)));
     };
-    build(); assert.deepEqual(checkAll(cases, root, ENV), { faults: 67, partial: 25, outage: 13 });
+    build(); assert.deepEqual(checkAll(cases, root, ENV), { faults: 67, partial: 25, outage: 14 });
     build(); rmSync(dirOf('basemap-faults-pc-other'), { recursive: true }); rejects(() => checkAll(cases, root, ENV), /missing/);
     build(); mkdirSync(join(root, `basemap-faults-pc-other-diagnostics-${'b'.repeat(40)}`)); rejects(() => checkAll(cases, root, ENV), /unexpected/);
     build(); rmSync(join(dirOf('basemap-faults-pc-recovery'), 'result.json')); rejects(() => checkAll(cases, root, ENV), /is missing/);
@@ -97,17 +97,17 @@ test('a failing harness piped into tee still fails the CI step', () => {
   assert.match(workflow, /shell: bash\r?\n\s+run: \|\r?\n\s+mkdir -p \.ci-results\/basemap-partial-repair\r?\n\s+node docs\/basemap-fast-switch\/partial-repair\.mjs [^\n]*\| tee /);
 });
 
-// r3 long-outage cases (V1-V5): the outage list is fixed at 13 and `all` requires its artifact.
-test('V1: the fixed list holds 13 outage cases, the existing totals unchanged', () => {
-  assert.equal(TOTALS.outage, 13); assert.equal(cases.outage.cases.length, 13);
+// r3 long-outage cases (V1-V5): the outage list is fixed at 14 and `all` requires its artifact.
+test('V1: the fixed list holds 14 outage cases, the existing totals unchanged', () => {
+  assert.equal(TOTALS.outage, 14); assert.equal(cases.outage.cases.length, 14);
   assert.deepEqual([TOTALS.layout, TOTALS.pc, TOTALS.wide, TOTALS.mobile, TOTALS.faults, TOTALS.partial, TOTALS.interruptions], [15, 33, 3, 16, 67, 19, 6]);
   assert.ok(cases.outage.cases.includes('outage:390x844:O7_hidden_online_bypass') && cases.outage.cases.includes('outage:1366x768:O7_hidden_online_bypass'));
-  rejects(() => checkCaseList({ ...cases, outage: { cases: cases.outage.cases.slice(1) } }), /13 outage cases/);
-  rejects(() => checkCaseList({ ...cases, outage: { cases: [...cases.outage.cases.slice(1), cases.outage.cases[0].toUpperCase()] } }), /13 outage cases/);
-  rejects(() => checkCaseList({ ...cases, outage: undefined }), /13 outage cases/);
+  rejects(() => checkCaseList({ ...cases, outage: { cases: cases.outage.cases.slice(1) } }), /14 outage cases/);
+  rejects(() => checkCaseList({ ...cases, outage: { cases: [...cases.outage.cases.slice(1), cases.outage.cases[0].toUpperCase()] } }), /14 outage cases/);
+  rejects(() => checkCaseList({ ...cases, outage: undefined }), /14 outage cases/);
 });
 test('V2: complete, passing outage results are accepted', () => {
-  assert.equal(verifyOutage(cases, outage(), SHA).length, 13);
+  assert.equal(verifyOutage(cases, outage(), SHA).length, 14);
 });
 test('V3: outage results missing, repeating or adding a case, or not passing, are refused', () => {
   const ids = cases.outage.cases, with_ = results => ({ ...outage(), results, passed: results.length });
@@ -121,7 +121,7 @@ test('V3: outage results missing, repeating or adding a case, or not passing, ar
   rejects(() => verifyOutage(cases, with_([...outage().results, { harness: 'NO_DEVTOOLS' }]), SHA), /did not pass/);
   rejects(() => verifyOutage(cases, { ...outage(), failed: 1 }, SHA), /summary/);
   rejects(() => verifyOutage(cases, { ...outage(), schema: 'basemap-faults/v1' }, SHA), /schema/);
-  rejects(() => verifyOutage(cases, { ...outage(), results: { length: 13 } }, SHA), /not an array/);
+  rejects(() => verifyOutage(cases, { ...outage(), results: { length: 14 } }, SHA), /not an array/);
 });
 test('V4: outage results of another commit are refused', () => {
   rejects(() => verifyOutage(cases, { ...outage(), sha: 'b'.repeat(40) }, SHA), /commit/);
@@ -140,7 +140,7 @@ test('V5: `all` fails without the outage artifact, its verification or with an o
       writeFileSync(join(d, 'verified.json'), JSON.stringify(checkPartialDir(cases, d, ENV)));
       const o = dirOf('basemap-outage'); mkdirSync(o); writeFileSync(join(o, 'outage.json'), JSON.stringify(outage())); writeFileSync(join(o, 'verified.json'), JSON.stringify(checkOutageDir(cases, o, ENV)));
     };
-    build(); assert.equal(checkAll(cases, root, ENV).outage, 13);
+    build(); assert.equal(checkAll(cases, root, ENV).outage, 14);
     build(); rmSync(dirOf('basemap-outage'), { recursive: true }); rejects(() => checkAll(cases, root, ENV), /missing/);
     build(); rmSync(join(dirOf('basemap-outage'), 'verified.json')); rejects(() => checkAll(cases, root, ENV), /is missing/);
     build(); rmSync(join(dirOf('basemap-outage'), 'outage.json')); rejects(() => checkAll(cases, root, ENV), /is missing/);

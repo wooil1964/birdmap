@@ -107,8 +107,18 @@ function environment({ stored = null, blockedStorage = false, key = '', tileCrea
         if (tileCreationThrows) throw new Error('Tile construction failed');
         const layer = new Events();
         // `unanswered`: tiles of the batch still loading; `view`: the current view's tiles and how many loaded without an
-        // error (set by a test; by default nothing is still loading and the view is whole).
-        Object.assign(layer, { options, _url: url, unanswered: 0, view: { total: 1, loaded: 1 }, _unanswered() { return this.unanswered; }, _viewTiles() { return this.view; },
+        // error (set by a test; by default nothing is still loading and the view is whole). A hidden trial layer without a
+        // set view shows its batch's answers as the view, as Leaflet does for one screen. `_loading` follows Leaflet's.
+        const fire = layer.fire, tally = { loaded: 0, failed: 0 };
+        layer.fire = function (name, data) {
+          if (name === 'loading') { this._loading = true; tally.loaded = tally.failed = 0; }
+          else if (name === 'load') this._loading = false;
+          else if (name === 'tileload') tally.loaded++;
+          else if (name === 'tileerror') tally.failed++;
+          return fire.call(this, name, data);
+        };
+        Object.assign(layer, { options, _url: url, unanswered: 0, view: options.opacity === 0 ? null : { total: 1, loaded: 1 }, _unanswered() { return this.unanswered; },
+          _viewTiles() { return this.view || (!tally.failed && !this.unanswered ? { total: 1, loaded: 1 } : { total: tally.loaded + tally.failed + this.unanswered, loaded: tally.loaded, failed: Array.from({ length: tally.failed }, (_, i) => 'e' + i) }); },
           setOpacity(value) { this.options.opacity = value; return this; },
           addTo(target) { target.layers.add(this); this.fire('loading'); return this; } });
         if (partial) Object.assign(layer, {
@@ -1089,9 +1099,10 @@ test('F1 (Codex PR #114): a trial verdict counts only for its own batch and a co
   t.view = { total: 28, loaded: 26 }; t.fire('load'); await e.flush();
   assert.deepEqual([e.state().active, e.state().lastTrial, t.options.opacity, e.map.hasLayer(e.osm)], ['vworld', 'confirm', 1, false], 'the new batch at 26/28 confirms');
   e.api.destroy();
-  // Same batch, but the current view no longer 90 % loaded when the verdict runs: no confirm.
+  // Same batch, but the current view no longer 90 % loaded when the verdict runs (its tiles loading: Leaflet's _loading,
+  // whether or not a 'loading' event was seen): no confirm.
   [e, t] = await trial();
-  e.hold(() => { t.view = { total: 24, loaded: 24 }; t.fire('load'); t.view = { total: 28, loaded: 0 }; });
+  e.hold(() => { t.view = { total: 24, loaded: 24 }; t.fire('load'); t.view = { total: 28, loaded: 0 }; t._loading = true; });
   assert.deepEqual(hidden(e, t), ['osm', true, 'trial', true, 0], 'current view 0/28: not confirmed');
   e.api.destroy();
   // An earlier batch's failure verdict, then a new batch that loads: the failure does not remove it.
@@ -1115,4 +1126,62 @@ test('F2 (Codex PR #114): at 10 s the probe fails at once; a decode finishing at
   assert.deepEqual([e.state().lastProbe, e.state().recoveryPhase, e.state().trialsInWindow, e.created.length, e.state().nextAttemptInMs, e.state().active], ['fail', 'fast', 0, 1, 109999, 'osm'], '10,001 ms: the late decode is ignored');
   await e.tick(109999); assert.deepEqual(e.fetches.map(f => f.at), [60000, 180000], 'the next probe at its own time only');
   e.api.destroy();
+});
+test('F1 residual (Codex PR #114 final): a verdict follows the view shown when it runs, also after a move Leaflet merges into the running batch', async () => {
+  const trial = async () => { const e = lockBase(); await e.tick(60000); const t = e.last(); assert.equal(e.state().recoveryPhase, 'trial'); return [e, t]; };
+  // Errors of the 24 tiles of the first screen; `more` tiles still loading besides (a moved view's).
+  const errors = (t, to, from = 0, more = 0) => { for (let i = from; i < to; i++) { t.unanswered = 23 - i + more; t.fire('tileerror'); } };
+  const loadView = (t, total) => { t.view = { total, loaded: total, failed: [] }; for (let i = 0; i < total; i++) t.fire('tileload'); t.unanswered = 0; t.fire('load'); };
+  const look = (e, t) => [e.state().active, e.state().recoveryPhase, e.map.hasLayer(e.osm), e.map.hasLayer(t), t.options.opacity];
+  const adopted = e => [e.state().active, e.state().lastTrial, e.state().recoveryAttempts, e.map.hasLayer(e.osm)];
+  // 1, 2: the 13th error of the screen left (an outage of its 24) or the 12th, then at once a move with no new 'loading'.
+  for (const n of [13, 12]) {
+    const [e, t] = await trial(); let loadings = 0; t.on('loading', () => loadings++);
+    e.hold(() => { errors(t, n); t.view = { total: 24, loaded: 0, failed: [] }; });
+    assert.deepEqual(look(e, t), ['osm', 'trial', true, true, 0], `${n}th error, then a move: the screen left decides nothing, the new tiles go on loading`);
+    errors(t, 24, n, 24); assert.equal(e.state().recoveryPhase, 'trial', `${n}: the rest of the screen left fails out of view`);
+    loadView(t, 24);
+    assert.deepEqual([loadings, ...adopted(e), t.options.opacity], [0, 'vworld', 'confirm', 1, false, 1], `${n}: the new screen loads in the same batch and is adopted`);
+    e.api.destroy();
+  }
+  // 3: the earlier screen 24/24, then a move to a new screen at 0/28.
+  { const [e, t] = await trial();
+    e.hold(() => { t.view = { total: 24, loaded: 24, failed: [] }; t.fire('load'); t.view = { total: 28, loaded: 0, failed: [] }; t.fire('loading'); });
+    assert.deepEqual(look(e, t), ['osm', 'trial', true, true, 0], 'new screen 0/28: not adopted');
+    loadView(t, 28); assert.deepEqual(adopted(e), ['vworld', 'confirm', 1, false]); e.api.destroy(); }
+  // 4: the earlier screen failed to its end (24 of 24), then a move whose screen loads normally.
+  { const [e, t] = await trial();
+    e.hold(() => { errors(t, 24); t.fire('load'); t.view = { total: 24, loaded: 0, failed: [] }; t.fire('loading'); });
+    assert.deepEqual(look(e, t), ['osm', 'trial', true, true, 0], 'the earlier failure does not stop the new screen loading');
+    loadView(t, 24); assert.deepEqual(adopted(e), ['vworld', 'confirm', 1, false]); e.api.destroy(); }
+  // 5: no move, the tiles keep failing: the 12th error waits, the 13th fails the trial before the batch ends.
+  { const [e, t] = await trial(); let loads = 0; t.on('load', () => loads++);
+    errors(t, 12); assert.equal(e.state().recoveryPhase, 'trial', '12 failed, 12 could still load');
+    errors(t, 13, 12); assert.deepEqual([e.state().lastTrial, e.state().recoveryAttempts, e.map.hasLayer(t), e.map.hasLayer(e.osm), loads, e.state().nextAttemptInMs], ['fail', 2, false, true, 0, 120000], 'the 13th error fails at once, the next stage from the trial start');
+    e.api.destroy(); }
+  // 5b: a move during a real outage: the new screen's own failures fail the trial.
+  { const [e, t] = await trial();
+    e.hold(() => { errors(t, 13); t.view = { total: 24, loaded: 0, failed: [] }; });
+    assert.equal(e.state().recoveryPhase, 'trial');
+    for (let i = 1; i <= 13; i++) { t.view = { total: 24, loaded: 0, failed: Array.from({ length: i }, (_, k) => 'n' + k) }; t.fire('tileerror'); if (i < 13) assert.equal(e.state().recoveryPhase, 'trial', i + ' of the new screen failed'); }
+    assert.deepEqual([e.state().lastTrial, e.state().recoveryAttempts, e.map.hasLayer(t)], ['fail', 2, false], 'the 13th failure of the new screen fails the trial'); e.api.destroy(); }
+  // 6: moves and zooms every second without a decided batch: each trial ends at its 30 s cap; over 31 minutes the
+  // trials stay within three per 30 minutes and each starts only after its own probe.
+  { const e = lockBase(); const runs = []; let maxWindow = 0, open = null;
+    for (let s = 0; s < 1860; s++) {
+      const st = e.state(), t = e.last();
+      if (st.recoveryPhase === 'trial') {
+        if (!open) open = { from: e.now(), probes: e.fetches.length };
+        t.view = { total: 24, loaded: 3, failed: [] }; t.unanswered = 30; t.fire('tileerror'); t.fire('tileload');
+        if (s % 3 === 0) { t.fire('tileabort'); t.fire('load', { cancelled: true }); t.fire('loading'); }
+      } else if (open) { runs.push({ ms: e.now() - open.from, lastTrial: st.lastTrial, probes: open.probes }); open = null; }
+      maxWindow = Math.max(maxWindow, st.trialsInWindow);
+      await e.tick(1000);
+    }
+    assert.ok(runs.length >= 3, 'trials ran: ' + runs.length);
+    assert.ok(runs.every(r => r.lastTrial === 'cancel' && r.ms <= 30000), 'each ended by the 30 s cap: ' + JSON.stringify(runs));
+    assert.deepEqual(runs.map(r => r.probes), runs.map((_, i) => i + 1), 'one probe before each trial, none during one');
+    assert.ok(maxWindow <= 3, 'at most three trials per 30 minutes');
+    assert.equal(e.state().recoveryAttempts, 1, 'cancelled trials keep the stage');
+    e.api.destroy(); }
 });
