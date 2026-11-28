@@ -1,5 +1,5 @@
 {
-  "about": "Fixed list of every base-map fault/layout case (67) and partial-repair case (19) and interruption (6). CI splits the fault cases into these groups; faults-chrome.mjs refuses to run when its cases differ from this list, and .github/scripts/basemap_case_verify.mjs checks every result against it. Change it only together with the tests.",
+  "about": "Fixed list of every base-map fault/layout case (67), partial-repair case (19) and interruption (6), and long-outage recovery case (15). CI splits the fault cases into these groups; faults-chrome.mjs and outage-origin.mjs refuse to run when their cases differ from this list, and .github/scripts/basemap_case_verify.mjs checks every result against it. Change it only together with the tests.",
   "faults": {
     "all": [
       "mobile-toggle:320x568:mobile-touch",
@@ -175,6 +175,25 @@
       "D_type_switch_resume",
       "E_mobile_pinch_resume",
       "F_hidden_resume"
+    ]
+  },
+  "outage": {
+    "cases": [
+      "outage:1366x768:O1_cors_ok",
+      "outage:1366x768:O2_six_hour_outage",
+      "outage:1366x768:O3_image_checks",
+      "outage:1366x768:O4_partial_outage_cache",
+      "outage:1366x768:O5_ninety_percent_boundary",
+      "outage:1366x768:O6_late_answer",
+      "outage:1366x768:O7_hidden_online_bypass",
+      "outage:390x844:O7_hidden_online_bypass",
+      "outage:1366x768:O8_flapping_two_hours",
+      "outage:1366x768:O9_rate_limited",
+      "outage:1366x768:O10_saved_choice",
+      "outage:1366x768:O11_hybrid",
+      "outage:1366x768:O12_tabs_and_cors_refusal",
+      "outage:1366x768:O13_verdict_follows_view",
+      "outage:1366x768:O14_trial_view_while_moving"
     ]
   }
 }

@@ -1,0 +1,184 @@
+{
+ "startedAt": "2026-11-27T12:54:12.103Z",
+ "steps": {
+  "fresh": {
+   "pass": false,
+   "rows": [
+    {
+     "viewport": "pc-1366",
+     "pass": false,
+     "state": {
+      "active": "osm",
+      "preference": "vworld",
+      "notice": "true",
+      "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+      "retryVisible": true
+     },
+     "tiles": {
+      "vworld 502 http-502 net::ERR_BLOCKED_BY_ORB": 5,
+      "vworld none net::ERR_ABORTED": 4,
+      "osm 200": 15
+     },
+     "storage": {
+      "basemapPref": null,
+      "swRegs": 0,
+      "caches": 0
+     },
+     "readyMs": 20143,
+     "exceptions": []
+    },
+    {
+     "viewport": "mobile-390",
+     "pass": false,
+     "state": {
+      "active": "osm",
+      "preference": "vworld",
+      "notice": "true",
+      "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+      "retryVisible": true
+     },
+     "tiles": {
+      "vworld 502 http-502 net::ERR_BLOCKED_BY_ORB": 3,
+      "vworld none net::ERR_ABORTED": 1,
+      "osm 200": 8
+     },
+     "storage": {
+      "basemapPref": null,
+      "swRegs": 0,
+      "caches": 0
+     },
+     "readyMs": 20236,
+     "exceptions": []
+    }
+   ]
+  },
+  "recovery": {
+   "pass": false,
+   "rows": [
+    {
+     "mode": "automatic",
+     "pass": false,
+     "fellToOsm": {
+      "active": "osm",
+      "preference": "vworld",
+      "notice": "true",
+      "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+      "retryVisible": true
+     },
+     "fellAtMs": 342,
+     "backAtMs": 90344,
+     "final": {
+      "active": "osm",
+      "preference": "vworld",
+      "notice": "true",
+      "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+      "retryVisible": true
+     },
+     "tiles": {
+      "vworld none inspector": 9,
+      "osm 200": 15,
+      "vworld none net::ERR_ABORTED": 4,
+      "vworld 502 http-502 net::ERR_BLOCKED_BY_ORB": 5
+     },
+     "exceptions": [],
+     "expect": "back between ~61 s and ~75 s (60 s recovery + one screen)"
+    },
+    {
+     "mode": "retry-button",
+     "pass": false,
+     "fellToOsm": {
+      "active": "osm",
+      "preference": "vworld",
+      "notice": "true",
+      "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+      "retryVisible": true
+     },
+     "fellAtMs": 316,
+     "backAtMs": 20408,
+     "final": {
+      "active": "osm",
+      "preference": "vworld",
+      "notice": "true",
+      "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+      "retryVisible": true
+     },
+     "tiles": {
+      "vworld none inspector": 9,
+      "osm 200": 15,
+      "vworld 502 http-502 net::ERR_BLOCKED_BY_ORB": 5,
+      "vworld none net::ERR_ABORTED": 4
+     },
+     "exceptions": [],
+     "expect": "back within a few seconds of the click"
+    }
+   ]
+  },
+  "features": {
+   "pass": false,
+   "checks": {
+    "sites": 241,
+    "markersOnMap": 241,
+    "recentReports": 15,
+    "searchFound": true,
+    "todayPanelChars": 2404,
+    "popupName": true,
+    "popupKakao": true
+   },
+   "basemaps": [
+    {
+     "label": "위성",
+     "ok": false,
+     "state": {
+      "active": "osm",
+      "preference": "satellite",
+      "notice": "true",
+      "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+      "retryVisible": true
+     }
+    },
+    {
+     "label": "하이브리드",
+     "ok": false,
+     "state": {
+      "active": "osm",
+      "preference": "hybrid",
+      "notice": "true",
+      "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+      "retryVisible": true
+     }
+    },
+    {
+     "label": "OSM",
+     "ok": true,
+     "state": {
+      "active": "osm",
+      "preference": "osm",
+      "notice": "false",
+      "status": "OSM 표시 중",
+      "retryVisible": false
+     }
+    },
+    {
+     "label": "일반",
+     "ok": false,
+     "state": {
+      "active": "osm",
+      "preference": "vworld",
+      "notice": "true",
+      "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+      "retryVisible": true
+     }
+    }
+   ],
+   "tiles": {
+    "vworld 502 http-502 net::ERR_BLOCKED_BY_ORB": 32,
+    "vworld none net::ERR_ABORTED": 25,
+    "osm 200": 45
+   },
+   "exceptions": [],
+   "note": "recentReports 0 is not a failure by itself (depends on approved reports in the last 14 days); compare with the site by eye if 0"
+  }
+ },
+ "finishedAt": "2026-11-27T12:58:20.187Z",
+ "pass": false
+}

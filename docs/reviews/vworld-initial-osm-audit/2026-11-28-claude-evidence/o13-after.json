@@ -1,0 +1,249 @@
+{
+  "schema": "basemap-outage/v1",
+  "sha": null,
+  "controllerSha256": "69813e8a0711201c641e6f3aabb1d980f19919836113af53df14c5efcc0652e4",
+  "origin": "page http://127.0.0.1, Worker and OSM via local TLS mock",
+  "passed": 1,
+  "failed": 0,
+  "results": [
+    {
+      "id": "outage:1366x768:O13_verdict_follows_view",
+      "ok": true,
+      "seconds": 42,
+      "checks": {
+        "a": {
+          "adopt": [
+            {
+              "total": 24,
+              "loaded": 24,
+              "failed": 0,
+              "osmStillShown": true
+            }
+          ],
+          "end": null,
+          "pan": {
+            "errors": 13,
+            "loading": true
+          },
+          "loadingAfterPan": 0,
+          "errors": 13,
+          "loads": 1,
+          "moves": 0,
+          "start": 71844.38644601162,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 0,
+            "failed": 12
+          },
+          "after": {
+            "min": 1753,
+            "max": 1758,
+            "total": 24,
+            "loaded": 0,
+            "failed": 0
+          },
+          "state": {
+            "active": "vworld",
+            "lastTrial": "confirm",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": null
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "b": {
+          "adopt": [
+            {
+              "total": 24,
+              "loaded": 24,
+              "failed": 0,
+              "osmStillShown": true
+            }
+          ],
+          "end": null,
+          "pan": {
+            "errors": 12,
+            "loading": true
+          },
+          "loadingAfterPan": 0,
+          "errors": 12,
+          "loads": 1,
+          "moves": 0,
+          "start": 61380.1444201111,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 0,
+            "failed": 11
+          },
+          "after": {
+            "min": 1753,
+            "max": 1758,
+            "total": 24,
+            "loaded": 0,
+            "failed": 0
+          },
+          "state": {
+            "active": "vworld",
+            "lastTrial": "confirm",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": null
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "c": {
+          "adopt": [
+            {
+              "total": 28,
+              "loaded": 28,
+              "failed": 0,
+              "osmStillShown": true
+            }
+          ],
+          "end": null,
+          "pan": {
+            "errors": 0,
+            "loading": false
+          },
+          "loadingAfterPan": 1,
+          "errors": 0,
+          "loads": 2,
+          "moves": 0,
+          "start": 73581.94814868961,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 24,
+            "failed": 0
+          },
+          "after": {
+            "min": 1749,
+            "max": 1755,
+            "total": 28,
+            "loaded": 16,
+            "failed": 0
+          },
+          "state": {
+            "active": "vworld",
+            "lastTrial": "confirm",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": null
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "d": {
+          "adopt": [
+            {
+              "total": 24,
+              "loaded": 24,
+              "failed": 0,
+              "osmStillShown": true
+            }
+          ],
+          "end": null,
+          "pan": {
+            "errors": 4,
+            "loading": false
+          },
+          "loadingAfterPan": 1,
+          "errors": 4,
+          "loads": 2,
+          "moves": 0,
+          "start": 63200.5771698004,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 20,
+            "failed": 4
+          },
+          "after": {
+            "min": 1753,
+            "max": 1758,
+            "total": 24,
+            "loaded": 0,
+            "failed": 0
+          },
+          "state": {
+            "active": "vworld",
+            "lastTrial": "confirm",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": null
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "e": {
+          "adopt": [],
+          "end": {
+            "ms": 20.299999952316284,
+            "errors": 14,
+            "loads": 0
+          },
+          "pan": null,
+          "loadingAfterPan": 0,
+          "errors": 14,
+          "loads": 0,
+          "moves": 0,
+          "start": 75111.2061020267,
+          "state": {
+            "active": "osm",
+            "lastTrial": "fail",
+            "attempts": 2,
+            "trials": 1,
+            "nextInMs": 120578.53872572986
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "f": {
+          "adopt": [],
+          "end": {
+            "ms": 30000.600000023842,
+            "errors": 0,
+            "loads": 0
+          },
+          "pan": null,
+          "loadingAfterPan": 0,
+          "errors": 0,
+          "loads": 0,
+          "moves": 40,
+          "start": 67576.0252325902,
+          "state": {
+            "active": "osm",
+            "lastTrial": "cancel",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": 13667.485952559771
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "ok": true
+      },
+      "exceptions": []
+    }
+  ]
+}

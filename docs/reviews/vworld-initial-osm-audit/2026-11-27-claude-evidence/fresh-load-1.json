@@ -1,0 +1,373 @@
+{
+ "startedAt": "2026-11-27T12:45:37.529Z",
+ "observeMs": 80000,
+ "summary": {
+  "vworld 502 http-502 net::ERR_BLOCKED_BY_ORB": 10,
+  "vworld none  net::ERR_ABORTED": 8,
+  "osm 200 ": 15
+ },
+ "states": [
+  {
+   "t": 554,
+   "notice": "false",
+   "status": "브이월드 지도를 불러오는 중…",
+   "pressed": [
+    "일반"
+   ],
+   "retryVisible": false,
+   "zoom": 7.2,
+   "osmImgs": 0,
+   "vwImgs": 9
+  },
+  {
+   "t": 1573,
+   "notice": "true",
+   "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+   "pressed": [
+    "일반"
+   ],
+   "retryVisible": true,
+   "zoom": 7.2,
+   "osmImgs": 15,
+   "vwImgs": 0
+  },
+  {
+   "t": 61428,
+   "notice": "false",
+   "status": "브이월드 지도를 불러오는 중…",
+   "pressed": [
+    "일반"
+   ],
+   "retryVisible": false,
+   "zoom": 7.2,
+   "osmImgs": 15,
+   "vwImgs": 9
+  },
+  {
+   "t": 61943,
+   "notice": "true",
+   "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+   "pressed": [
+    "일반"
+   ],
+   "retryVisible": true,
+   "zoom": 7.2,
+   "osmImgs": 15,
+   "vwImgs": 0
+  }
+ ],
+ "env": {
+  "localStorage": [],
+  "basemapPref": null,
+  "sessionStorage": [],
+  "swControlled": false,
+  "swRegs": 0,
+  "cacheKeys": [],
+  "online": true,
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)"
+ },
+ "console": [],
+ "requests": [
+  {
+   "k": "vworld",
+   "path": "/7/109/50.png",
+   "t": 219,
+   "failed": "net::ERR_BLOCKED_BY_ORB",
+   "tf": 711,
+   "status": 502,
+   "upstream": "http-502",
+   "placement": "remote-ICN",
+   "tr": 711
+  },
+  {
+   "k": "vworld",
+   "path": "/7/109/49.png",
+   "t": 219,
+   "status": 502,
+   "upstream": "http-502",
+   "placement": "remote-ICN",
+   "tr": 1106,
+   "failed": "net::ERR_BLOCKED_BY_ORB",
+   "tf": 1106
+  },
+  {
+   "k": "vworld",
+   "path": "/7/108/50.png",
+   "t": 219,
+   "status": 502,
+   "upstream": "http-502",
+   "placement": "remote-ICN",
+   "tr": 972,
+   "failed": "net::ERR_BLOCKED_BY_ORB",
+   "tf": 972
+  },
+  {
+   "k": "vworld",
+   "path": "/7/110/50.png",
+   "t": 219,
+   "failed": "net::ERR_ABORTED",
+   "tf": 1111
+  },
+  {
+   "k": "vworld",
+   "path": "/7/109/51.png",
+   "t": 219,
+   "failed": "net::ERR_BLOCKED_BY_ORB",
+   "tf": 648,
+   "status": 502,
+   "upstream": "http-502",
+   "placement": "remote-ICN",
+   "tr": 648
+  },
+  {
+   "k": "vworld",
+   "path": "/7/108/49.png",
+   "t": 219,
+   "failed": "net::ERR_ABORTED",
+   "tf": 1111
+  },
+  {
+   "k": "vworld",
+   "path": "/7/110/49.png",
+   "t": 219,
+   "status": 502,
+   "upstream": "http-502",
+   "placement": "remote-ICN",
+   "tr": 786,
+   "failed": "net::ERR_BLOCKED_BY_ORB",
+   "tf": 786
+  },
+  {
+   "k": "vworld",
+   "path": "/7/108/51.png",
+   "t": 219,
+   "failed": "net::ERR_ABORTED",
+   "tf": 1111
+  },
+  {
+   "k": "vworld",
+   "path": "/7/110/51.png",
+   "t": 219,
+   "failed": "net::ERR_ABORTED",
+   "tf": 1111
+  },
+  {
+   "k": "osm",
+   "path": "/7/109/50.png",
+   "t": 1109,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1138
+  },
+  {
+   "k": "osm",
+   "path": "/7/109/49.png",
+   "t": 1109,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1138
+  },
+  {
+   "k": "osm",
+   "path": "/7/108/50.png",
+   "t": 1109,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1141
+  },
+  {
+   "k": "osm",
+   "path": "/7/110/50.png",
+   "t": 1109,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1146
+  },
+  {
+   "k": "osm",
+   "path": "/7/109/51.png",
+   "t": 1110,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1150
+  },
+  {
+   "k": "osm",
+   "path": "/7/108/49.png",
+   "t": 1110,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1150
+  },
+  {
+   "k": "osm",
+   "path": "/7/110/49.png",
+   "t": 1110,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1150
+  },
+  {
+   "k": "osm",
+   "path": "/7/108/51.png",
+   "t": 1110,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1146
+  },
+  {
+   "k": "osm",
+   "path": "/7/110/51.png",
+   "t": 1110,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1148
+  },
+  {
+   "k": "osm",
+   "path": "/7/107/50.png",
+   "t": 1110,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1141
+  },
+  {
+   "k": "osm",
+   "path": "/7/111/50.png",
+   "t": 1110,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1149
+  },
+  {
+   "k": "osm",
+   "path": "/7/107/49.png",
+   "t": 1110,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1147
+  },
+  {
+   "k": "osm",
+   "path": "/7/111/49.png",
+   "t": 1110,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1150
+  },
+  {
+   "k": "osm",
+   "path": "/7/107/51.png",
+   "t": 1110,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1148
+  },
+  {
+   "k": "osm",
+   "path": "/7/111/51.png",
+   "t": 1110,
+   "status": 200,
+   "upstream": "",
+   "placement": "",
+   "tr": 1150
+  },
+  {
+   "k": "vworld",
+   "path": "/7/109/50.png",
+   "t": 61111,
+   "status": 502,
+   "upstream": "http-502",
+   "placement": "remote-ICN",
+   "tr": 61448,
+   "failed": "net::ERR_BLOCKED_BY_ORB",
+   "tf": 61449
+  },
+  {
+   "k": "vworld",
+   "path": "/7/109/49.png",
+   "t": 61111,
+   "failed": "net::ERR_ABORTED",
+   "tf": 61762
+  },
+  {
+   "k": "vworld",
+   "path": "/7/108/50.png",
+   "t": 61111,
+   "failed": "net::ERR_ABORTED",
+   "tf": 61762
+  },
+  {
+   "k": "vworld",
+   "path": "/7/110/50.png",
+   "t": 61112,
+   "status": 502,
+   "upstream": "http-502",
+   "placement": "remote-ICN",
+   "tr": 61761,
+   "failed": "net::ERR_BLOCKED_BY_ORB",
+   "tf": 61762
+  },
+  {
+   "k": "vworld",
+   "path": "/7/109/51.png",
+   "t": 61112,
+   "status": 502,
+   "upstream": "http-502",
+   "placement": "remote-ICN",
+   "tr": 61644,
+   "failed": "net::ERR_BLOCKED_BY_ORB",
+   "tf": 61645
+  },
+  {
+   "k": "vworld",
+   "path": "/7/108/49.png",
+   "t": 61112,
+   "failed": "net::ERR_ABORTED",
+   "tf": 61762
+  },
+  {
+   "k": "vworld",
+   "path": "/7/110/49.png",
+   "t": 61112,
+   "status": 502,
+   "upstream": "http-502",
+   "placement": "remote-ICN",
+   "tr": 61584,
+   "failed": "net::ERR_BLOCKED_BY_ORB",
+   "tf": 61585
+  },
+  {
+   "k": "vworld",
+   "path": "/7/108/51.png",
+   "t": 61112,
+   "failed": "net::ERR_ABORTED",
+   "tf": 61762
+  },
+  {
+   "k": "vworld",
+   "path": "/7/110/51.png",
+   "t": 61112,
+   "status": 502,
+   "upstream": "http-502",
+   "placement": "remote-ICN",
+   "tr": 61711,
+   "failed": "net::ERR_BLOCKED_BY_ORB",
+   "tf": 61712
+  }
+ ]
+}

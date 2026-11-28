@@ -1,0 +1,41 @@
+{
+  "schema": "basemap-outage/v1",
+  "sha": null,
+  "controllerSha256": "2d0a884fc3f27fdef24623396f0ed6bb30874e4ae4eb874b2c1475d59933ba9d",
+  "origin": "page http://127.0.0.1, Worker and OSM via local TLS mock",
+  "passed": 1,
+  "failed": 0,
+  "results": [
+    {
+      "id": "F1_stale_confirm_on_move",
+      "ok": true,
+      "seconds": 13,
+      "checks": {
+        "first": {
+          "total": 24,
+          "loaded": 24,
+          "failed": []
+        },
+        "afterPan": {
+          "total": 28,
+          "loaded": 16,
+          "failed": []
+        },
+        "adopt": [
+          {
+            "total": 28,
+            "loaded": 28,
+            "osmStillShown": true
+          }
+        ],
+        "state": {
+          "active": "vworld",
+          "lastTrial": "confirm",
+          "trials": 1
+        },
+        "ok": true
+      },
+      "exceptions": []
+    }
+  ]
+}

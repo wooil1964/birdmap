@@ -1,0 +1,232 @@
+{
+ "startedAt": "2026-11-27T15:05:06.754Z",
+ "steps": {
+  "origin": {
+   "pass": true,
+   "status": 200,
+   "location": "",
+   "type": "application/xml;charset=UTF-8",
+   "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?> <ExceptionReport xmlns=\"http://www.opengis.net/ows/1.1\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaL",
+   "note": ""
+  },
+  "worker": {
+   "pass": true,
+   "rows": [
+    {
+     "path": "/7/109/49.png",
+     "status": 200,
+     "type": "image/png",
+     "bytes": 49105,
+     "ms": 2456,
+     "upstream": "",
+     "placement": "remote-ICN",
+     "ok": true
+    },
+    {
+     "path": "/satellite/7/109/49.jpeg",
+     "status": 200,
+     "type": "image/jpeg",
+     "bytes": 42153,
+     "ms": 960,
+     "upstream": "",
+     "placement": "remote-ICN",
+     "ok": true
+    },
+    {
+     "path": "/hybrid/7/109/49.png",
+     "status": 200,
+     "type": "image/png",
+     "bytes": 23053,
+     "ms": 500,
+     "upstream": "",
+     "placement": "remote-ICN",
+     "ok": true
+    },
+    {
+     "path": "/10/873/396.png",
+     "status": 200,
+     "type": "image/png",
+     "bytes": 43093,
+     "ms": 492,
+     "upstream": "",
+     "placement": "remote-ICN",
+     "ok": true
+    }
+   ]
+  },
+  "fresh": {
+   "pass": true,
+   "rows": [
+    {
+     "viewport": "pc-1366",
+     "pass": true,
+     "state": {
+      "active": "vworld",
+      "preference": "vworld",
+      "notice": "false",
+      "status": "브이월드 표시 중",
+      "retryVisible": false
+     },
+     "tiles": {
+      "vworld 200": 9,
+      "osm 200": 15
+     },
+     "storage": {
+      "basemapPref": null,
+      "swRegs": 0,
+      "caches": 0
+     },
+     "readyMs": 3680,
+     "exceptions": []
+    },
+    {
+     "viewport": "mobile-390",
+     "pass": true,
+     "state": {
+      "active": "vworld",
+      "preference": "vworld",
+      "notice": "false",
+      "status": "브이월드 표시 중",
+      "retryVisible": false
+     },
+     "tiles": {
+      "vworld 200": 4,
+      "osm 200": 8
+     },
+     "storage": {
+      "basemapPref": null,
+      "swRegs": 0,
+      "caches": 0
+     },
+     "readyMs": 1381,
+     "exceptions": []
+    }
+   ]
+  },
+  "recovery": {
+   "pass": true,
+   "rows": [
+    {
+     "mode": "automatic",
+     "pass": true,
+     "fellToOsm": {
+      "active": "osm",
+      "preference": "vworld",
+      "notice": "true",
+      "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+      "retryVisible": true
+     },
+     "fellAtMs": 313,
+     "backAtMs": 62705,
+     "final": {
+      "active": "vworld",
+      "preference": "vworld",
+      "notice": "false",
+      "status": "브이월드 표시 중",
+      "retryVisible": false
+     },
+     "tiles": {
+      "vworld none inspector": 9,
+      "osm 200": 15,
+      "vworld 200": 9
+     },
+     "exceptions": [],
+     "expect": "back between ~61 s and ~75 s (60 s recovery + one screen)"
+    },
+    {
+     "mode": "retry-button",
+     "pass": true,
+     "fellToOsm": {
+      "active": "osm",
+      "preference": "vworld",
+      "notice": "true",
+      "status": "지도를 불러오지 못해 OSM으로 전환했어요",
+      "retryVisible": true
+     },
+     "fellAtMs": 300,
+     "backAtMs": 1092,
+     "final": {
+      "active": "vworld",
+      "preference": "vworld",
+      "notice": "false",
+      "status": "브이월드 표시 중",
+      "retryVisible": false
+     },
+     "tiles": {
+      "vworld none inspector": 9,
+      "osm 200": 15,
+      "vworld 200": 9
+     },
+     "exceptions": [],
+     "expect": "back within a few seconds of the click"
+    }
+   ]
+  },
+  "features": {
+   "pass": true,
+   "checks": {
+    "sites": 241,
+    "markersOnMap": 241,
+    "recentReports": 15,
+    "searchFound": true,
+    "todayPanelChars": 2405,
+    "popupName": true,
+    "popupKakao": true
+   },
+   "basemaps": [
+    {
+     "label": "위성",
+     "ok": true,
+     "state": {
+      "active": "satellite",
+      "preference": "satellite",
+      "notice": "false",
+      "status": "위성영상 표시 중",
+      "retryVisible": false
+     }
+    },
+    {
+     "label": "하이브리드",
+     "ok": true,
+     "state": {
+      "active": "hybrid",
+      "preference": "hybrid",
+      "notice": "false",
+      "status": "하이브리드 표시 중",
+      "retryVisible": false
+     }
+    },
+    {
+     "label": "OSM",
+     "ok": true,
+     "state": {
+      "active": "osm",
+      "preference": "osm",
+      "notice": "false",
+      "status": "OSM 표시 중",
+      "retryVisible": false
+     }
+    },
+    {
+     "label": "일반",
+     "ok": true,
+     "state": {
+      "active": "vworld",
+      "preference": "vworld",
+      "notice": "false",
+      "status": "브이월드 표시 중",
+      "retryVisible": false
+     }
+    }
+   ],
+   "tiles": {
+    "vworld 200": 111,
+    "osm 200": 39
+   },
+   "exceptions": [],
+   "note": "recentReports 0 is not a failure by itself (depends on approved reports in the last 14 days); compare with the site by eye if 0"
+  }
+ },
+ "finishedAt": "2026-11-27T15:06:42.363Z",
+ "pass": true
+}
