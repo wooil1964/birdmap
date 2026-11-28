@@ -1,20 +1,20 @@
-# 전국 탐조지도 SEO 정적 페이지
+# 전국 탐조지도 가이드와 검색 제외
 
 ## 구성
 
 | 파일 | 역할 |
 |------|------|
-| `sites/<id>/index.html` | 탐조지별 검색용 가이드. 스크립트·네트워크 요청 없음 |
+| `sites/<id>/index.html` | 탐조지별 정적 가이드. 지도 API 호출 없음 |
 | `sites/index.html` | 시·도별 탐조지 목록(허브) |
-| `sitemap.xml` | 허브 + 메인 + 생성된 가이드 URL. `lastmod` 없음 |
-| `robots.txt` | 전체 허용 + sitemap 위치 |
+| `robots.txt` | 프로젝트 경로의 크롤링 허용 안내 |
+| `_includes/head-custom.html` | GitHub Pages가 Markdown에서 생성하는 HTML에 `noindex` 적용 |
 | `.github/scripts/build_seo_pages.py` | 위 파일 생성기 (`--check`로 최신 여부 검증) |
-| `.github/scripts/test_seo_pages.py` | sitemap·메타·누출 검사 (CI 연결됨) |
+| `.github/scripts/test_seo_pages.py` | 검색 제외 메타·가이드·민감정보 검사 (CI 연결됨) |
 
 탐조지가 바뀌면 `python -B .github/scripts/build_seo_pages.py` 를 다시 실행해 커밋한다.
 자료원은 `index.html`의 `siteData`이며 새 필드를 만들지 않는다.
 
-## 색인 대상 판정
+## 가이드 생성 대상 판정
 
 기준: 대표 조류 3종 이상(아래 번식 민감종 제외 후), 지역·환경·추천 시기 존재.
 같은 이름의 지점은 서로 다른 장소(0.3~5km 떨어짐)이므로 이름만으로 제외하지 않는다.
@@ -40,7 +40,7 @@
 | 193 월포리해변 | 대표 조류 1종 |
 | 100 백아도 덕적군도 | 번식 민감종(알락쇠오리) 제외 후 1~2종 |
 
-제외된 곳은 페이지·sitemap 항목이 없고(noindex 페이지도 만들지 않음) 지도에서는 그대로 열린다.
+별도 가이드가 없는 곳도 지도에서는 그대로 열린다.
 자료를 보강하면 생성기가 자동으로 포함한다. (이전 초안은 13+7=20곳이라고 적었으나 91이 빠져 있었다.)
 
 ## 번식 민감종
@@ -56,21 +56,17 @@
 - JSON-LD는 `BreadcrumbList`만 사용하며 `geo`·좌표를 넣지 않는다. 테스트가 좌표 패턴·`<script>`(JSON-LD 외)·`fetch`·`workers.dev` 부재를 페이지마다 검사한다.
 - 두루미류·저어새·흰꼬리수리 등 겨울철새 보호종은 지명 수준 목록으로 남아 있다(지도와 동일한 공개 정보).
 - `robots.txt`는 보안 수단이 아니다. 비공개 자료는 애초에 정적 파일에 넣지 않는다.
-- 기존 `share/<id>/` 미리보기 페이지는 `noindex,follow` 만 추가했다(`sites/`와 중복 색인 방지). 공유 링크와 OG 이미지는 그대로 동작한다.
+- `share/<id>/` 미리보기는 기존 `noindex,follow`를 유지한다. 공유 링크와 OG 이미지는 그대로 사용할 수 있다.
 
-## 중요: robots.txt 위치 한계
+## 검색 제외 운영 절차
 
-크롤러는 **호스트 루트**(`https://wooil1964.github.io/robots.txt`)의 robots.txt만 읽는다.
-`/birdmap/robots.txt`는 프로젝트 페이지라 크롤러가 읽지 않는다(해가 없어 요청대로 추가).
-따라서 sitemap은 robots.txt가 아니라 **서치 콘솔에 직접 제출**해야 한다.
+관리자 승인 후 Pages 배포가 끝나면 아래 순서로 진행한다.
 
-## 사용자가 해야 하는 일 (배포 후)
-
-1. **Google Search Console**: URL 접두어 속성 `https://wooil1964.github.io/birdmap/` 등록 → 소유권 확인(HTML 파일 업로드 방식: 구글이 주는 `google….html`을 저장소 루트에 두면 됨) → `sitemap.xml` 제출.
-2. **네이버 서치어드바이저**: 사이트 등록 → 소유확인(HTML 태그 또는 파일) → 사이트맵 제출. 네이버는 도메인 단위(`wooil1964.github.io`) 등록이라 하위 경로(`/birdmap/`)만 등록되지 않을 수 있다. 이 경우 `wooil1964.github.io` 저장소를 만들어 루트에 인증 파일을 두거나 자체 도메인을 쓰는 방법이 필요하다(서치어드바이저에서 확인 필요).
-3. 인증 파일·태그는 발급받은 값이 있어야 하므로 이 PR에 넣지 않았다. 기존 인증 태그는 저장소에 없었다.
-
-검색 순위는 보장되지 않으며, 색인까지 수일~수주가 걸릴 수 있다.
+1. **운영 응답 확인.** 메인(`/birdmap/`, `/birdmap/index.html`, 기존 쿼리 URL), 가이드, 공유 링크, 이전 지도와 Pages 문서에서 HTTP 응답 및 `<head>` 안의 `noindex`를 확인한다. 네이버 카페 게시글의 링크도 실제로 눌러 확인한다. Google 소유권 확인 파일은 발급된 원본 그대로 유지한다.
+2. **크롤링과 사이트맵 확인.** 검색 로봇이 읽는 [호스트 루트 robots.txt](https://wooil1964.github.io/robots.txt)에서 `/birdmap/`을 계속 허용한다. `/birdmap/robots.txt`는 프로젝트 경로에 있다. `/birdmap/sitemap.xml`은 폐기한다. 검색 도구에서 기존 제출 내역을 정리하고, 별도로 운영하는 루트 사이트맵에서는 `/birdmap/` URL 항목만 제거한다. 이 PR의 적용 범위는 `birdmap` 저장소다. [Google robots.txt 규격](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec)
+3. **Google.** 검증된 Search Console 속성의 URL 검사에서 주요 URL의 실시간 응답과 `noindex`를 확인한다. 기존 결과를 신속하게 숨겨야 하면 **삭제 → 새 요청 → URL 임시 삭제 → 이 접두어가 포함된 모든 URL 삭제**에서 `https://wooil1964.github.io/birdmap/`만 입력한다. 끝 슬래시가 없는 `https://wooil1964.github.io/birdmap`이 검색 결과에 남아 있으면 해당 주소만 개별 요청한다. 임시 삭제는 약 6개월이며, `noindex`를 유지하고 URL 검사에서 재수집 후 제외 상태를 확인한다. [Google noindex 가이드](https://developers.google.com/search/docs/crawling-indexing/block-indexing), [Search Console 삭제 도구](https://support.google.com/webmasters/answer/9689846?hl=ko)
+4. **네이버.** 소유확인된 서치어드바이저 사이트에서 웹페이지 최적화로 주요 URL의 `noindex`를 확인한다. 운영을 계속하는 페이지는 Yeti가 재방문할 때 색인에서 제외된다. 기존 결과가 남은 주요 URL은 필요 시 **요청 → 웹페이지 수집**으로 재방문을 요청한다. **요청 → 웹페이지 검색 제외**의 표준 절차는 원본을 삭제해 404를 반환하는 URL에 적용한다. 존속할 지도 URL에는 `noindex`와 재수집을 사용한다. [웹 검색 제외 안내](https://searchadvisor.naver.com/guide/faq-serpremove), [수집요청 및 검색제외](https://searchadvisor.naver.com/guide/request-crawl)
+5. **결과 추적.** 검색 결과에서 확인한 정확한 URL, 요청일, 처리 상태, 재확인일을 기록한다. 쿼리가 포함된 주소 등 URL 변형과 마지막 색인 상태는 각 검색 도구에서 확인한다. 카페 게시글 자체의 검색 노출은 해당 게시글 공개 설정이 관할한다.
 
 ## Cloudflare 비용 영향
 
@@ -100,6 +96,5 @@ Workers Paid는 월 1,000만 요청 포함, 초과 100만 건당 $0.30(공시 �
 
 ## 배포·롤백
 
-- 배포: PR 병합 시 GitHub Pages가 정적 파일을 그대로 서빙한다. 빌드·Worker 변경 없음.
-- 롤백: PR을 revert하면 `sites/`, `sitemap.xml`, `robots.txt`, `index.html` 헤드, `share/*` 의 `noindex` 가 함께 원복된다. 이미 서치 콘솔에 제출했다면 sitemap 삭제 후 제거 요청이 필요하다.
-- 유의: `index.html` 변경은 `<head>` 메타·JSON-LD와 검색 패널 하단 링크 한 줄뿐이다. 자동 갱신 JSON은 건드리지 않았다.
+- 관리자 승인 후 main에 병합하면 GitHub Pages가 배포한다. 운영 확인은 배포된 HTML을 대상으로 한다.
+- 코드 원복이 필요하면 이 PR을 되돌리고 변경이 반영된 HTML과 사이트맵 응답을 확인한다. 검색 도구에서 이미 제출한 요청은 별도로 확인한다.

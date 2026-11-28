@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Checks the generated SEO files: in sync, valid sitemap, unique metadata, and nothing private or dynamic."""
+"""Checks guide generation, noindex coverage, unique metadata, and public-data boundaries."""
 import json
 import re
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,17 +20,14 @@ pages = seo.indexable_sites(sites)
 ids = [s["id"] for s in pages]
 assert len(ids) == len(set(ids)) and 150 <= len(ids) <= len(sites), len(ids)
 
-# sitemap: absolute https URLs under the project path, no duplicates, every one maps to a file
-ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-locs = [u.text for u in ET.parse(ROOT / "sitemap.xml").getroot().findall("s:url/s:loc", ns)]
-assert len(locs) == len(set(locs)) == len(ids) + 2
-for loc in locs:
-    assert loc.startswith(seo.BASE_URL + "/") and loc.endswith("/"), loc
-    rel = loc[len(seo.BASE_URL) + 1:]
-    assert (ROOT / rel / "index.html").exists() if rel else (ROOT / "index.html").exists(), loc
-assert "lastmod" not in (ROOT / "sitemap.xml").read_text(encoding="utf-8")
-robots = (ROOT / "robots.txt").read_text(encoding="utf-8")
-assert "Allow: /" in robots and "Disallow" not in robots and "Sitemap: %s/sitemap.xml" % seo.BASE_URL in robots
+assert not (ROOT / "sitemap.xml").exists()
+assert (ROOT / "robots.txt").read_text(encoding="utf-8") == "User-agent: *\nAllow: /\n"
+
+
+def assert_noindex(text: str, source: Path, value: str = "noindex") -> None:
+    head = text.split("<head>", 1)[1].split("</head>", 1)[0]
+    assert re.findall(r'<meta name="robots" content="([^"]+)">', head) == [value], source
+
 
 by_id = {s["id"]: s for s in sites}
 titles, descs = set(), set()
@@ -44,7 +40,7 @@ for sid in ids:
     titles.add(title)
     descs.add(desc)
     assert 'rel="canonical" href="%s/sites/%s/"' % (seo.BASE_URL, sid) in text
-    assert "noindex" not in text
+    assert_noindex(text, ROOT / "sites" / sid / "index.html")
     # nothing dynamic or private: no script other than JSON-LD, no network call, no coordinates, no Worker host
     assert len(re.findall(r"<script\b", text)) == 1 and 'type="application/ld+json"' in text, sid
     for banned in ("fetch(", "XMLHttpRequest", "workers.dev", "lat", "lon", "geo", "GeoCoordinates", "latitude", "longitude"):
@@ -64,9 +60,21 @@ names = [s["name"] for s in pages]
 assert len(names) == len(set(names)), "page labels must be unique"
 hub = (ROOT / "sites/index.html").read_text(encoding="utf-8")
 assert all('href="%s/"' % sid in hub for sid in ids)
+assert_noindex(hub, ROOT / "sites/index.html")
 index = (ROOT / "index.html").read_text(encoding="utf-8")
 assert 'href="sites/"' in index and 'rel="canonical" href="%s/"' % seo.BASE_URL in index and 'name="description"' in index
-# the share previews stay out of the index so they do not compete with sites/<ID>/
+# Root maps are shipped as static HTML. Google's verification file is a fixed payload.
+for page in ROOT.glob("*.html"):
+    text = page.read_text(encoding="utf-8")
+    if re.fullmatch(r"google[0-9a-f]+\.html", page.name):
+        assert text.strip() == "google-site-verification: " + page.name, page
+        continue
+    assert_noindex(text, page)
+
 for share in (ROOT / "share").glob("*/index.html"):
-    assert 'name="robots" content="noindex,follow"' in share.read_text(encoding="utf-8"), share
-print("OK: %d indexable pages, %d sitemap URLs" % (len(ids), len(locs)))
+    assert_noindex(share.read_text(encoding="utf-8"), share, "noindex,follow")
+
+# Primer inserts this include into the head of Jekyll-generated Markdown pages.
+jekyll_head = ROOT / "_includes/head-custom.html"
+assert jekyll_head.read_text(encoding="utf-8").splitlines().count('<meta name="robots" content="noindex">') == 1
+print("OK: %d guides, noindex on public HTML and the Jekyll head include" % len(ids))
