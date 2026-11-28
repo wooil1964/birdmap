@@ -115,7 +115,7 @@ class Browser {
   }
   send(method, params = {}, sessionId) { const id = ++this.seq; return new Promise((ok, no) => { this.pending.set(id, { resolve: ok, reject: no }); this.socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })); }); }
   async context() { return (await this.send('Target.createBrowserContext', {})).browserContextId; }
-  async open(contextId, { width = 1366, height = 768, mobile = false } = {}) {
+  async open(contextId, { width = 1366, height = 768, mobile = false, touch = false, ua = null } = {}) {
     const { targetId } = await this.send('Target.createTarget', { url: 'about:blank', browserContextId: contextId });
     const { sessionId } = await this.send('Target.attachToTarget', { targetId, flatten: true });
     const exceptions = [], consoleErrors = [], network = [];
@@ -140,6 +140,8 @@ class Browser {
       async reload() { this.writes.push(...await evaluate('window.__writes')); await this.load(); },
       state: () => evaluate(ST), close: async () => { browser.listeners = browser.listeners.filter(l => l !== listener); await browser.send('Target.closeTarget', { targetId }); },
       offline: on => browser.send('Network.emulateNetworkConditions', { offline: on, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, sessionId) };
+    if (ua) await this.send('Emulation.setUserAgentOverride', { userAgent: ua }, sessionId);
+    if (touch) await this.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
     await p.load();
     return p;
   }
@@ -174,6 +176,11 @@ const L_BASE = '브이월드 일반지도 선택', L_SAT = '브이월드 위성�
 // Opens a page with VWorld down, waits for the lock and returns the page with its lock time (virtual).
 async function lockedPage(ctx, size, answer = DOWN) { mock.worker = answer; const p = await browser.open(ctx, size); await view(p, 36.3, 127.6, 11); const s = await wait(p, LOCKED); return { p, lockedAt: s.now, s }; }
 
+// The harness's own count of a layer's view (not the controller's): every tile of the map's view at its (target) zoom
+// inside window.KOREA_VIEW_BOUNDS; loaded = the <img> of that key complete, with pixels and Leaflet's loaded class.
+const SHARE = `window.__share=function(l){var m=l._map,z=Math.round(m._animatingZoom?m._animateToZoom:m.getZoom()),b=m.getBounds(),k=L.latLngBounds(window.KOREA_VIEW_BOUNDS),nw=m.project(b.getNorthWest(),z),se=m.project(b.getSouthEast(),z),total=0,loaded=0,outside=0;
+ for(var y=Math.floor(nw.y/256);y<=Math.ceil(se.y/256)-1;y++)for(var x=Math.floor(nw.x/256);x<=Math.ceil(se.x/256)-1;x++){var tb=L.latLngBounds(m.unproject([x*256,(y+1)*256],z),m.unproject([(x+1)*256,y*256],z));if(!k.overlaps(tb)){outside++;continue;}total++;var t=l._tiles[x+':'+y+':'+z],i=t&&t.el;if(i&&i.complete&&i.naturalWidth>0&&i.className.indexOf('leaflet-tile-loaded')>=0)loaded++;}
+ return {z:z,total:total,loaded:loaded,outside:outside,share:total?Math.round(loaded/total*1000)/1000:0};};`;
 const CASES = [
   { id: 'outage:1366x768:O1_cors_ok', run: async ctx => {
     const { p } = await lockedPage(ctx); mock.worker = OK; const n = mock.log.length;
@@ -331,7 +338,8 @@ const CASES = [
   { id: 'outage:1366x768:O13_verdict_follows_view', run: async ctx => {
     const out = {}, tileX = req => { const m = /\/(\d+)\/(\d+)\/(\d+)\.(png|jpeg)/.exec(req.path); return req.dest === 'image' && m && +m[1] === 11 ? +m[2] : null; };
     const isTile = req => req.dest === 'image' && /\/\d+\/\d+\/\d+\.(png|jpeg)/.test(req.path);
-    const HOOK = `(function(){var F=window.__f1={adopt:[],end:null,pan:null,loadingAfterPan:0,errors:0,loads:0,moves:0},M=window.__mode,add=L.GridLayer.prototype.onAdd,rem=L.GridLayer.prototype.onRemove,op=L.GridLayer.prototype.setOpacity;
+    const HOOK = `(function(){${SHARE}
+var F=window.__f1={adopt:[],end:null,pan:null,loadingAfterPan:0,errors:0,loads:0,moves:0},M=window.__mode,add=L.GridLayer.prototype.onAdd,rem=L.GridLayer.prototype.onRemove,op=L.GridLayer.prototype.setOpacity;
 var range=function(l,m){var r=l._pxBoundsToTileRange(l._getTiledPixelBounds(m.getCenter())),w=l._viewTiles();return {min:r.min.x,max:r.max.x,total:w.total,loaded:w.loaded,failed:w.failed.length};};
 var mine=function(l){return l._birdmapKind&&l.options.opacity===0&&F.layer===l;};
 L.GridLayer.prototype.onAdd=function(map){var l=this;if(l._birdmapKind&&l.options.opacity===0&&!F.layer){F.layer=l;F.start=performance.now();
@@ -341,7 +349,7 @@ L.GridLayer.prototype.onAdd=function(map){var l=this;if(l._birdmapKind&&l.option
  if(M.kind==='storm'){var iv=setInterval(function(){if(F.end||F.adopt.length||F.moves>=200){clearInterval(iv);return;}var d=[[700,0],[0,700],null,[-1400,0],[0,-1400],null][F.moves%6];F.moves++;if(d)map.panBy(d,{animate:false});else map.setZoom(map.getZoom()===11?12:11,{animate:false});},500);}}
  return add.apply(this,arguments);};
 L.GridLayer.prototype.onRemove=function(map){if(mine(this)&&!F.end)F.end={ms:performance.now()-F.start,errors:F.errors,loads:F.loads};return rem.apply(this,arguments);};
-L.GridLayer.prototype.setOpacity=function(v){if(mine(this)&&v===1){var o=false;this._map.eachLayer(function(x){if(x._url&&x._url.indexOf('openstreetmap')>=0)o=true;});var w=this._viewTiles();F.adopt.push({total:w.total,loaded:w.loaded,failed:w.failed.length,osmStillShown:o});}return op.apply(this,arguments);};return 1;})()`;
+L.GridLayer.prototype.setOpacity=function(v){if(mine(this)&&v===1){var o=false;this._map.eachLayer(function(x){if(x._url&&x._url.indexOf('openstreetmap')>=0)o=true;});var w=this._viewTiles();F.adopt.push({total:w.total,loaded:w.loaded,failed:w.failed.length,osmStillShown:o,own:window.__share(this)});}return op.apply(this,arguments);};return 1;})()`;
     const sub = async (mode, worker) => {
       const { p } = await lockedPage(ctx); await p.evaluate(`window.__mode=${JSON.stringify(mode)}`); await p.evaluate(HOOK);
       const probes0 = (await probesOf(p)).length; mock.worker = worker; await advance(p, mode.kind === 'storm' ? 100000 : 80000); await sleep(300);
@@ -350,7 +358,7 @@ L.GridLayer.prototype.setOpacity=function(v){if(mine(this)&&v===1){var o=false;t
         probesDuringTrial: probes.filter(x => x.t > f.start && (!f.end || x.t < f.start + f.end.ms)).length, exceptions: p.exceptions.length };
       await p.close(); return r;
     };
-    const adopted = r => r.adopt.length === 1 && r.adopt[0].loaded >= 0.9 * r.adopt[0].total && r.adopt[0].osmStillShown === true && r.state.active === 'vworld' && r.state.lastTrial === 'confirm' && r.state.trials === 1 && r.exceptions === 0;
+    const adopted = r => r.adopt.length === 1 && r.adopt[0].loaded >= 0.9 * r.adopt[0].total && r.adopt[0].own?.share >= 0.9 && r.adopt[0].osmStillShown === true && r.state.active === 'vworld' && r.state.lastTrial === 'confirm' && r.state.trials === 1 && r.exceptions === 0;
     for (const [key, n] of [['a', 13], ['b', 12]]) {
       const r = out[key] = await sub({ kind: 'error', n, dx: 1600 }, req => { const x = tileX(req); return x !== null && x < 1753 ? DOWN() : OK(req); });
       r.ok = adopted(r) && r.pan?.errors === n && r.pan.loading === true && r.loadingAfterPan === 0 && r.before.max < 1753 && r.after.min >= 1753 && r.before.total === 24 && r.adopt[0].failed === 0;
@@ -366,7 +374,80 @@ L.GridLayer.prototype.setOpacity=function(v){if(mine(this)&&v===1){var o=false;t
       const cap = r.state.lastTrial === 'cancel' && r.state.attempts === 1 && r.end?.ms >= 29000, idle = r.state.lastTrial === 'fail' && r.state.attempts === 2 && r.end?.ms >= 11500;
       r.ok = (cap || idle) && r.end.ms <= 31000 && r.state.trials === 1 && r.state.active === 'osm' && r.adopt.length === 0 && r.moves >= 10
         && r.probes === 1 && r.probesDuringTrial === 0 && r.state.nextInMs > 0 && r.state.nextInMs <= (cap ? 30000 : 120000) && r.exceptions === 0; }
-    out.ok = ['a', 'b', 'c', 'd', 'e', 'f'].every(k => out[k].ok === true); return [out, null]; } }
+    out.ok = ['a', 'b', 'c', 'd', 'e', 'f'].every(k => out[k].ok === true); return [out, null]; } },
+  // Mobile and moving maps (Codex PR #114 mobile review): a trial is adopted only once the map has stopped and at least
+  // 90 % of every valid tile the view needs has loaded. At each adoption the harness records its own count: the tiles of
+  // the map's view at its (target) zoom, inside window.KOREA_VIEW_BOUNDS, loaded = an <img> of that key complete with
+  // pixels and Leaflet's loaded class; and whether the map was moving (drag, pan animation, zoom animation, zoom rest).
+  //   a: phone (390x844, mobile UA, touch): a real touch drag of 250 px held while the first batch (tiles after 1.5 s)
+  //      ends; Leaflet creates no tile during a touch drag; then the finger lifts;
+  //   b: two animated zooms 400 ms apart while the first screen loads (z11 after 1.5 s, z12 after 0.6 s): the second is
+  //      a burst, so after it ends z13 is not created until the zoom settles while z12 finishes underneath;
+  //   c: PC mouse fling (inertia), tiles after 1.2 s;  d: PC mouse drag of 300 px held while the first batch ends;
+  //   e: one animated zoom while the first screen loads (z11 after 1.5 s, z12 at once: it loads during the animation);  f: a view across the domestic edge (z9, 36.0, 131.0), no move;
+  //   g: Hybrid: the label overlay trial with a mouse drag held over its first batch;  h: no move, all tiles load.
+  { id: 'outage:1366x768:O14_trial_view_while_moving', run: async ctx => {
+    const out = {}, PHONE = { width: 390, height: 844, mobile: true, touch: true, ua: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36' };
+    const isTile = req => req.dest === 'image' && /\/\d+\/\d+\/\d+\.(png|jpeg)/.test(req.path);
+    const HOOK = `(function(){var F=window.__m={adopt:[],loads:0,loadsMoving:0,start:null},M=window.__mode,add=L.GridLayer.prototype.onAdd,op=L.GridLayer.prototype.setOpacity;
+${SHARE}
+var moving=function(l){var m=l._map;return {drag:!!(m.dragging&&m.dragging.moving()),pan:!!(m._panAnim&&m._panAnim._inProgress),zoom:!!m._animatingZoom,rest:!!l._zoomRest};};
+var any=function(v){return v.drag||v.pan||v.zoom||v.rest;};
+L.GridLayer.prototype.onAdd=function(map){var l=this;if(l._birdmapKind&&l.options.opacity===0&&!F.layer){F.layer=l;F.kind=l._birdmapKind;F.start=performance.now();
+ l.on('load',function(e){if(e&&e.cancelled)return;F.loads++;if(any(moving(l)))F.loadsMoving++;if(F.loads===1)F.first=window.__share(l);});}
+ return add.apply(this,arguments);};
+L.GridLayer.prototype.setOpacity=function(v){if(this===F.layer&&v===1){var o=false;this._map.eachLayer(function(x){if(x._url&&x._url.indexOf('openstreetmap')>=0)o=true;});F.adopt.push(Object.assign(window.__share(this),{moving:moving(this),osmStillShown:o,ms:Math.round(performance.now()-F.start)}));}return op.apply(this,arguments);};return 1;})()`;
+    const M = (p, type, x, y, extra = {}) => browser.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...extra }, p.sessionId);
+    const T = (p, type, pts) => browser.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) }, p.sessionId);
+    const F = p => p.evaluate('(function(){var c=Object.assign({},window.__m);delete c.layer;return c;})()');
+    // A point of the bare map (no control or panel over it), near the middle.
+    const spot = p => p.evaluate(`(function(){var m=${MAP},c=m.getContainer(),r=c.getBoundingClientRect(),x=Math.round(r.left+r.width/2);for(var d=0;d<r.height/2-40;d+=20)for(var s of [1,-1]){var y=Math.round(r.top+r.height/2+s*d),e=document.elementFromPoint(x,y);if(e&&c.contains(e)&&!e.closest('.leaflet-control')&&(e.classList.contains('leaflet-tile')||e===c||e.closest('.leaflet-tile-pane')))return [x,y];}return [x,Math.round(r.top+r.height/2)];})()`);
+    // Steps the virtual clock to the probe, then waits (real time) until the trial layer is added.
+    const toTrial = async p => { for (let i = 0; i < 60; i++) { if (await p.evaluate('window.__m.start!==null')) return true; const s = await p.state(); if (s.phase !== 'probe' && s.phase !== 'trial') await p.evaluate('window.__vc.step(Math.max(0,window.__vc.next()))'); await sleep(100); } return false; };
+    const until = async (p, pred, ms) => { const end = Date.now() + ms; let f; while (Date.now() < end) { f = await F(p); if (pred(f)) return f; await sleep(100); } return F(p); };
+    // Each part in its own browser context (its own storage).
+    const prep = async (size, worker, mode, setup) => {
+      const c = await browser.context(); const { p } = setup ? await setup(c) : await lockedPage(c, size); await p.evaluate(`window.__mode=${JSON.stringify(mode)}`); await p.evaluate(HOOK);
+      mock.worker = worker; const trial = await toTrial(p); return { p, trial };
+    };
+    const finish = async (p, r) => { const s = await p.state(); Object.assign(r, await F(p), { state: { active: s.active, overlay: s.overlay, lastTrial: s.lastTrial, trials: s.trials }, exceptions: p.exceptions.length }); await p.close(); return r; };
+    const still = a => a && !a.moving.drag && !a.moving.pan && !a.moving.zoom && !a.moving.rest;
+    const good = (r, active = 'vworld') => r.trial === true && r.adopt.length === 1 && r.adopt[0].share >= 0.9 && still(r.adopt[0]) && r.state.active === active && r.state.lastTrial === 'confirm' && r.state.trials === 1 && r.exceptions === 0;
+    const late = ms => req => isTile(req) ? { ...OK(req), delay: ms } : OK(req);
+    { const { p, trial } = await prep(PHONE, late(1500), { kind: 'hold' }); const r = { trial };
+      const [x, y] = await spot(p); await T(p, 'touchStart', [[x, y]]); for (let i = 1; i <= 10; i++) { await T(p, 'touchMove', [[x - 25 * i, y]]); await sleep(30); }
+      r.mid = await until(p, f => f.loads >= 1, 15000); await sleep(800); r.mid = { loads: r.mid.loads, adopted: (await F(p)).adopt.length, view: await p.evaluate('window.__share(window.__m.layer)'), mobileLeaflet: await p.evaluate('L.Browser.mobile&&L.Browser.touch') };
+      await sleep(150); await T(p, 'touchEnd', []); await until(p, f => f.adopt.length > 0, 15000);
+      out.a = await finish(p, r); r.ok = good(r) && r.mid.mobileLeaflet === true && r.mid.adopted === 0 && r.mid.view.share < 0.9 && r.loadsMoving >= 1; }
+    const byZoom = ms => req => { const m = /\/(\d+)\/\d+\/\d+\.(png|jpeg)/.exec(req.path); return isTile(req) && m && ms[+m[1]] ? { ...OK(req), delay: ms[+m[1]] } : OK(req); };
+    const zoomIn = p => p.evaluate(`(function(){${MAP}.zoomIn();return 1;})()`);
+    { const { p, trial } = await prep(undefined, byZoom({ 11: 1500, 12: 600 }), { kind: 'none' }); const r = { trial };
+      await sleep(100); await zoomIn(p); await sleep(400); await zoomIn(p); await until(p, f => f.adopt.length > 0, 15000);
+      out.b = await finish(p, r); r.ok = good(r) && r.adopt[0].z === 13; }
+    { const { p, trial } = await prep(undefined, late(1200), { kind: 'hold' }); const r = { trial }; const [x, y] = await spot(p);
+      await M(p, 'mousePressed', x, y); for (let i = 1; i <= 10; i++) { await M(p, 'mouseMoved', x - 10 * i, y); await sleep(10); } await M(p, 'mouseReleased', x - 100, y);
+      r.inertia = await p.evaluate(`!!(${MAP}._panAnim&&${MAP}._panAnim._inProgress)`); await until(p, f => f.adopt.length > 0, 15000);
+      out.c = await finish(p, r); r.ok = good(r) && r.inertia === true; }
+    { const { p, trial } = await prep(undefined, late(1200), { kind: 'hold' }); const r = { trial }; const [x, y] = await spot(p);
+      await M(p, 'mousePressed', x, y); for (let i = 1; i <= 10; i++) { await M(p, 'mouseMoved', x - 30 * i, y); await sleep(30); }
+      r.mid = await until(p, f => f.loads >= 1, 15000); await sleep(800); r.mid = { loads: r.mid.loads, adopted: (await F(p)).adopt.length };
+      await M(p, 'mouseReleased', x - 300, y); await until(p, f => f.adopt.length > 0, 15000);
+      out.d = await finish(p, r); r.ok = good(r) && r.mid.loads >= 1 && r.mid.adopted === 0; }
+    { const { p, trial } = await prep(undefined, byZoom({ 11: 1500 }), { kind: 'none' }); const r = { trial };
+      await sleep(300); await zoomIn(p); await until(p, f => f.adopt.length > 0, 15000);
+      out.e = await finish(p, r); r.ok = good(r) && r.adopt[0].z === 12; }
+    { const { p, trial } = await prep(undefined, OK, { kind: 'none' }, async c => { mock.worker = DOWN; const p = await browser.open(c); await view(p, 36.0, 131.0, 9); await wait(p, LOCKED); return { p }; });
+      const r = { trial }; await until(p, f => f.adopt.length > 0, 15000); out.f = await finish(p, r); r.ok = good(r) && r.adopt[0].outside > 0 && r.adopt[0].z === 9; }
+    { const setup = async c => { mock.worker = req => req.path.includes('/hybrid/') ? DOWN() : OK(req); const p = await browser.open(c); await p.evaluate("localStorage.setItem('birdmap.basemap.preference','hybrid')"); await p.reload();
+        await view(p, 36.3, 127.6, 11); await wait(p, s => s.active === 'satellite' && s.overlayLocked); return { p }; };
+      const { p, trial } = await prep(undefined, req => req.path.includes('/hybrid/') && isTile(req) ? { ...OK(req), delay: 1200 } : OK(req), { kind: 'hold' }, setup); const r = { trial }; const [x, y] = await spot(p);
+      await M(p, 'mousePressed', x, y); for (let i = 1; i <= 10; i++) { await M(p, 'mouseMoved', x - 30 * i, y); await sleep(30); }
+      r.mid = await until(p, f => f.loads >= 1, 15000); await sleep(800); r.mid = { loads: r.mid.loads, adopted: (await F(p)).adopt.length };
+      await M(p, 'mouseReleased', x - 300, y); await until(p, f => f.adopt.length > 0, 15000);
+      out.g = await finish(p, r); r.ok = r.kind === 'overlay' && r.trial === true && r.adopt.length === 1 && r.adopt[0].share >= 0.9 && still(r.adopt[0]) && r.state.active === 'hybrid' && r.state.lastTrial === 'confirm' && r.mid.adopted === 0 && r.exceptions === 0; }
+    { const { p, trial } = await prep(undefined, OK, { kind: 'none' }); const r = { trial }; await until(p, f => f.adopt.length > 0, 15000);
+      out.h = await finish(p, r); r.ok = good(r) && r.adopt[0].share === 1 && r.adopt[0].osmStillShown === true; }
+    out.ok = 'abcdefgh'.split('').every(k => out[k]?.ok === true); return [out, null]; } }
 ];
 
 const ids = CASES.map(c => c.id);

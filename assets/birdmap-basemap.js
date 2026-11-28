@@ -798,15 +798,22 @@
       // Every verdict is taken on the next turn from the tiles of the view shown then, never from a batch's counts: Leaflet
       // merges a move into the batch still loading without a new 'loading', so counts and batches can belong to a screen
       // already left (Codex PR #114 review F1). An outage of that view fails at once; otherwise only a finished batch decides.
+      // The view counts every valid tile it needs, created or not (a drag on a phone creates none until it ends), and no
+      // verdict but an outage is taken while the map moves; the move's end judges again (Codex PR #114 mobile review).
       var judge = function () {
         later(function () {
           if (attempt !== a) return;
-          var view = layer._viewTiles(), failed = (view.failed || []).length;
-          if (outage(failed, view.loaded, Math.max(0, view.total - view.loaded - failed), false)) return trialDone(a, 'fail');
-          if (layer._loading) return;
-          trialDone(a, !view.total ? 'cancel' : view.loaded >= RECOVERED_SHARE * view.total ? 'confirm' : 'fail');
+          var view = layer._trialView(), open = view.total - view.loaded - view.failed;
+          if (outage(view.failed, view.loaded, open, false)) return trialDone(a, 'fail');
+          if (layer._loading || a.moving || mapMoving(layer)) return;
+          if (!view.total) return trialDone(a, 'cancel');
+          if (view.loaded >= RECOVERED_SHARE * view.total) return trialDone(a, 'confirm');
+          if (!open) trialDone(a, 'fail');
         });
       };
+      a.moving = mapMoving(layer);
+      a.mapHandlers = { movestart: function () { a.moving = true; }, moveend: function () { a.moving = false; judge(); } };
+      map.on(a.mapHandlers);
       var arm = function () {
         global.clearTimeout(a.deadline);
         a.deadline = global.setTimeout(function () { trialDone(a, 'fail'); }, TILE_BATCH_TIMEOUT_MS);
@@ -829,6 +836,7 @@
       attempt = null;
       var layer = a.layer, rec = recs.get(a.lock);
       if (layer) layer.off(a.handlers);
+      if (a.mapHandlers) map.off(a.mapHandlers);
       if (verdict === 'confirm' && !destroyed && configId() === a.config && failedKeys.has(a.lock) && a.lock === wantedLock() && eligible()) {
         lastTrial = verdict;
         failedKeys.delete(a.lock);
@@ -865,6 +873,14 @@
     // review: an older batch's verdict removed the one that followed).
     function later(fn) {
       global.setTimeout(fn, 0);
+    }
+
+    // A drag (mouse or touch), its inertia, an animated pan or zoom, a pinch, a wheel notch waiting or a layer waiting
+    // for a zoom to settle: the view a trial would be judged on is not the one the map stops at.
+    function mapMoving(layer) {
+      var drag = map.dragging, touch = map.touchZoom, wheel = map.scrollWheelZoom;
+      return !!((drag && drag.moving && drag.moving()) || (map._panAnim && map._panAnim._inProgress) || map._animatingZoom
+        || (touch && touch._zooming) || (wheel && wheel._startTime) || layer._zoomRest);
     }
 
     // Whether a batch that has just finished ends a recovery (see RECOVERED_SHARE).
@@ -989,6 +1005,27 @@
           total++;
           if (tile.loaded && tile.el.className.indexOf('leaflet-tile-loaded') >= 0) loaded++;
           else if (tile.loaded || repairOrigins.has(tile.el)) failed.push(key);
+        }
+        return { total: total, loaded: loaded, failed: failed };
+      },
+      // For trial verdicts only: every tile the current view needs at the current level that Leaflet would load (inside
+      // the domestic bounds), whether created yet or not; how many loaded without an error and how many failed. A tile
+      // not created yet is neither.
+      _trialView: function () {
+        var map = this._map, z = this._tileZoom, total = 0, loaded = 0, failed = 0;
+        if (!map || z === undefined) return { total: 0, loaded: 0, failed: 0 };
+        var range = this._pxBoundsToTileRange(this._getTiledPixelBounds(map.getCenter()));
+        for (var y = range.min.y; y <= range.max.y; y++) {
+          for (var x = range.min.x; x <= range.max.x; x++) {
+            var coords = L.point(x, y);
+            coords.z = z;
+            if (!this._isValidTile(coords)) continue;
+            total++;
+            var tile = this._tiles[this._tileCoordsToKey(coords)];
+            if (!tile || !tile.loaded) continue;
+            if (tile.el.className.indexOf('leaflet-tile-loaded') >= 0) loaded++;
+            else failed++;
+          }
         }
         return { total: total, loaded: loaded, failed: failed };
       },

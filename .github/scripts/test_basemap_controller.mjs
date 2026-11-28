@@ -119,6 +119,10 @@ function environment({ stored = null, blockedStorage = false, key = '', tileCrea
         };
         Object.assign(layer, { options, _url: url, unanswered: 0, view: options.opacity === 0 ? null : { total: 1, loaded: 1 }, _unanswered() { return this.unanswered; },
           _viewTiles() { return this.view || (!tally.failed && !this.unanswered ? { total: 1, loaded: 1 } : { total: tally.loaded + tally.failed + this.unanswered, loaded: tally.loaded, failed: Array.from({ length: tally.failed }, (_, i) => 'e' + i) }); },
+          // The trial count of the view: a view set without `failed` has its other tiles answered with errors once the
+          // batch has ended (as at Leaflet's 'load'), still loading before; `missing`: tiles the view needs, not created yet.
+          missing: 0,
+          _trialView() { const v = this._viewTiles(), failed = v.failed ? v.failed.length : this._loading ? 0 : v.total - v.loaded; return { total: v.total + this.missing, loaded: v.loaded, failed }; },
           setOpacity(value) { this.options.opacity = value; return this; },
           addTo(target) { target.layers.add(this); this.fire('loading'); return this; } });
         if (partial) Object.assign(layer, {
@@ -1184,4 +1188,46 @@ test('F1 residual (Codex PR #114 final): a verdict follows the view shown when i
     assert.ok(maxWindow <= 3, 'at most three trials per 30 minutes');
     assert.equal(e.state().recoveryAttempts, 1, 'cancelled trials keep the stage');
     e.api.destroy(); }
+});
+test('mobile (Codex PR #114): a trial counts every valid tile its view needs and confirms only once the map has stopped', async () => {
+  const trial = async () => { const e = lockBase(); await e.tick(60000); const t = e.last(); assert.equal(e.state().recoveryPhase, 'trial'); return [e, t]; };
+  const look = (e, t) => [e.state().active, e.state().recoveryPhase, e.map.hasLayer(e.osm), e.map.hasLayer(t), t.options.opacity];
+  const confirmed = e => [e.state().active, e.state().lastTrial, e.state().recoveryAttempts, e.map.hasLayer(e.osm)];
+  // A touch drag: 4 of the 8 tiles the view needs exist (and loaded) when the batch ends; the other 4 are not created yet.
+  { const [e, t] = await trial(); e.map.dragging = { moving: () => true };
+    t.view = { total: 4, loaded: 4, failed: [] }; t.missing = 4; t.fire('load');
+    assert.deepEqual(look(e, t), ['osm', 'trial', true, true, 0], '4/8 during a drag: not adopted');
+    e.map.dragging = { moving: () => false }; e.map.fire('moveend');
+    assert.deepEqual(look(e, t), ['osm', 'trial', true, true, 0], 'the drag ended, 4 tiles still not created: neither adopted nor failed');
+    t.missing = 0; t.view = { total: 8, loaded: 0, failed: [] }; t.fire('loading'); t.view = { total: 8, loaded: 8, failed: [] }; t.fire('load');
+    assert.deepEqual(confirmed(e), ['vworld', 'confirm', 1, false], 'adopted once the 8 tiles loaded'); e.api.destroy(); }
+  // Each kind of movement holds a complete 24/24 view until the move ends (its moveend judges again).
+  const moves = {
+    'mouse or touch drag': (m, t, on) => { m.dragging = { moving: () => on }; },
+    'inertia or animated pan': (m, t, on) => { m._panAnim = { _inProgress: on }; },
+    'zoom animation': (m, t, on) => { m._animatingZoom = on; },
+    'pinch': (m, t, on) => { m.touchZoom = { _zooming: on }; },
+    'wheel notch waiting': (m, t, on) => { m.scrollWheelZoom = { _startTime: on ? 1 : null }; },
+    'zoom settling': (m, t, on) => { t._zoomRest = on ? 1 : null; },
+    'a move begun (movestart)': (m, t, on) => { if (on) m.fire('movestart'); }
+  };
+  for (const [name, set] of Object.entries(moves)) {
+    const [e, t] = await trial(); set(e.map, t, true);
+    t.view = { total: 24, loaded: 24, failed: [] }; t.fire('load');
+    assert.deepEqual(look(e, t), ['osm', 'trial', true, true, 0], name + ': not adopted while moving');
+    set(e.map, t, false); e.map.fire('moveend');
+    assert.deepEqual(confirmed(e), ['vworld', 'confirm', 1, false], name + ': adopted at the end of the move'); e.api.destroy();
+  }
+  // Tiles not created yet are not successes: 9 of 10 needed loaded confirms, 9 of 11 does not (and is not a failure).
+  { const [e, t] = await trial(); t.view = { total: 9, loaded: 9, failed: [] }; t.missing = 2; t.fire('load');
+    assert.deepEqual(look(e, t), ['osm', 'trial', true, true, 0], '9 of 11');
+    t.missing = 1; e.map.fire('moveend'); assert.deepEqual(confirmed(e), ['vworld', 'confirm', 1, false], '9 of 10'); e.api.destroy(); }
+  // A real outage still fails during a drag.
+  { const [e, t] = await trial(); e.map.dragging = { moving: () => true };
+    for (let i = 0; i < 13; i++) { t.unanswered = 23 - i; t.fire('tileerror'); }
+    assert.deepEqual([e.state().lastTrial, e.state().recoveryAttempts, e.map.hasLayer(t)], ['fail', 2, false]); e.api.destroy(); }
+  // The trial's map listeners leave with it.
+  { const [e, t] = await trial(); const before = ['movestart', 'moveend'].map(n => (e.map.events.get(n) || []).length);
+    t.view = { total: 24, loaded: 24, failed: [] }; t.fire('load');
+    assert.deepEqual(['movestart', 'moveend'].map(n => (e.map.events.get(n) || []).length), before.map(n => n - 1)); e.api.destroy(); }
 });

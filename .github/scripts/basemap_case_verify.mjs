@@ -10,8 +10,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // The existing totals, stated independently of the list: 15 layout (9 layout + 6 phone toggles), 33 pc, 3 wide,
-// 16 mobile fault cases; 19 partial-repair cases and 6 interruptions with 120 and 69 checks; 14 long-outage cases (r3; O13 added for the Codex PR #114 final F1 review).
-export const TOTALS = { layout: 15, pc: 33, wide: 3, mobile: 16, faults: 67, partial: 19, interruptions: 6, outage: 14 };
+// 16 mobile fault cases; 19 partial-repair cases and 6 interruptions with 120 and 69 checks; 15 long-outage cases (r3; O13 and O14 added for the Codex PR #114 F1 and mobile reviews).
+export const TOTALS = { layout: 15, pc: 33, wide: 3, mobile: 16, faults: 67, partial: 19, interruptions: 6, outage: 15 };
 export const SUMMARIES = ['{"partialRepairChecks":120,"passed":true}', '{"interruptionChecks":69,"passed":true}'];
 export const GROUPS = ['pc-recovery', 'pc-other', 'layout-wide-mobile'];
 export const loadCases = () => JSON.parse(readFileSync(new URL('../../docs/basemap-fast-switch/cases.json', import.meta.url), 'utf8'));

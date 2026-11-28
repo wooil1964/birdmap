@@ -1,0 +1,619 @@
+{
+  "schema": "basemap-outage/v1",
+  "sha": null,
+  "controllerSha256": "69813e8a0711201c641e6f3aabb1d980f19919836113af53df14c5efcc0652e4",
+  "origin": "page http://127.0.0.1, Worker and OSM via local TLS mock",
+  "passed": 1,
+  "failed": 1,
+  "results": [
+    {
+      "id": "outage:1366x768:O13_verdict_follows_view",
+      "ok": true,
+      "seconds": 42,
+      "checks": {
+        "a": {
+          "adopt": [
+            {
+              "total": 24,
+              "loaded": 24,
+              "failed": 0,
+              "osmStillShown": true,
+              "own": {
+                "z": 11,
+                "total": 24,
+                "loaded": 24,
+                "outside": 0,
+                "share": 1
+              }
+            }
+          ],
+          "end": null,
+          "pan": {
+            "errors": 13,
+            "loading": true
+          },
+          "loadingAfterPan": 0,
+          "errors": 13,
+          "loads": 1,
+          "moves": 0,
+          "start": 71037.18212643488,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 0,
+            "failed": 12
+          },
+          "after": {
+            "min": 1753,
+            "max": 1758,
+            "total": 24,
+            "loaded": 0,
+            "failed": 0
+          },
+          "state": {
+            "active": "vworld",
+            "lastTrial": "confirm",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": null
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "b": {
+          "adopt": [
+            {
+              "total": 24,
+              "loaded": 24,
+              "failed": 0,
+              "osmStillShown": true,
+              "own": {
+                "z": 11,
+                "total": 24,
+                "loaded": 24,
+                "outside": 0,
+                "share": 1
+              }
+            }
+          ],
+          "end": null,
+          "pan": {
+            "errors": 12,
+            "loading": true
+          },
+          "loadingAfterPan": 0,
+          "errors": 12,
+          "loads": 1,
+          "moves": 0,
+          "start": 72300.14097818465,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 0,
+            "failed": 11
+          },
+          "after": {
+            "min": 1753,
+            "max": 1758,
+            "total": 24,
+            "loaded": 0,
+            "failed": 0
+          },
+          "state": {
+            "active": "vworld",
+            "lastTrial": "confirm",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": null
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "c": {
+          "adopt": [
+            {
+              "total": 28,
+              "loaded": 28,
+              "failed": 0,
+              "osmStillShown": true,
+              "own": {
+                "z": 11,
+                "total": 28,
+                "loaded": 28,
+                "outside": 0,
+                "share": 1
+              }
+            }
+          ],
+          "end": null,
+          "pan": {
+            "errors": 0,
+            "loading": false
+          },
+          "loadingAfterPan": 1,
+          "errors": 0,
+          "loads": 2,
+          "moves": 0,
+          "start": 68111.34797393887,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 24,
+            "failed": 0
+          },
+          "after": {
+            "min": 1749,
+            "max": 1755,
+            "total": 28,
+            "loaded": 16,
+            "failed": 0
+          },
+          "state": {
+            "active": "vworld",
+            "lastTrial": "confirm",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": null
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "d": {
+          "adopt": [
+            {
+              "total": 24,
+              "loaded": 24,
+              "failed": 0,
+              "osmStillShown": true,
+              "own": {
+                "z": 11,
+                "total": 24,
+                "loaded": 24,
+                "outside": 0,
+                "share": 1
+              }
+            }
+          ],
+          "end": null,
+          "pan": {
+            "errors": 4,
+            "loading": false
+          },
+          "loadingAfterPan": 1,
+          "errors": 4,
+          "loads": 2,
+          "moves": 0,
+          "start": 72244.34728481482,
+          "before": {
+            "min": 1747,
+            "max": 1752,
+            "total": 24,
+            "loaded": 20,
+            "failed": 4
+          },
+          "after": {
+            "min": 1753,
+            "max": 1758,
+            "total": 24,
+            "loaded": 0,
+            "failed": 0
+          },
+          "state": {
+            "active": "vworld",
+            "lastTrial": "confirm",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": null
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "e": {
+          "adopt": [],
+          "end": {
+            "ms": 23.5,
+            "errors": 16,
+            "loads": 0
+          },
+          "pan": null,
+          "loadingAfterPan": 0,
+          "errors": 16,
+          "loads": 0,
+          "moves": 0,
+          "start": 63515.74795512694,
+          "state": {
+            "active": "osm",
+            "lastTrial": "fail",
+            "attempts": 2,
+            "trials": 1,
+            "nextInMs": 105962.16521950508
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "f": {
+          "adopt": [],
+          "end": {
+            "ms": 30006.69999998808,
+            "errors": 0,
+            "loads": 0
+          },
+          "pan": null,
+          "loadingAfterPan": 0,
+          "errors": 0,
+          "loads": 0,
+          "moves": 40,
+          "start": 67783.61553931217,
+          "state": {
+            "active": "osm",
+            "lastTrial": "cancel",
+            "attempts": 1,
+            "trials": 1,
+            "nextInMs": 12995.496707360697
+          },
+          "probes": 1,
+          "probesDuringTrial": 0,
+          "exceptions": 0,
+          "ok": true
+        },
+        "ok": true
+      },
+      "exceptions": []
+    },
+    {
+      "id": "outage:1366x768:O14_trial_view_while_moving",
+      "ok": false,
+      "seconds": 29,
+      "checks": {
+        "a": {
+          "trial": true,
+          "mid": {
+            "loads": 1,
+            "adopted": 1,
+            "view": {
+              "z": 11,
+              "total": 8,
+              "loaded": 4,
+              "outside": 0,
+              "share": 0.5
+            },
+            "mobileLeaflet": true
+          },
+          "adopt": [
+            {
+              "z": 11,
+              "total": 8,
+              "loaded": 4,
+              "outside": 0,
+              "share": 0.5,
+              "moving": {
+                "drag": true,
+                "pan": false,
+                "zoom": false,
+                "rest": false
+              },
+              "osmStillShown": true,
+              "ms": 3018
+            }
+          ],
+          "loads": 1,
+          "loadsMoving": 1,
+          "start": 69011.55316520261,
+          "kind": "base",
+          "first": {
+            "z": 11,
+            "total": 8,
+            "loaded": 4,
+            "outside": 0,
+            "share": 0.5
+          },
+          "state": {
+            "active": "vworld",
+            "overlay": "off",
+            "lastTrial": "confirm",
+            "trials": 1
+          },
+          "exceptions": 0,
+          "ok": false
+        },
+        "b": {
+          "trial": true,
+          "adopt": [
+            {
+              "z": 13,
+              "total": 28,
+              "loaded": 28,
+              "outside": 0,
+              "share": 1,
+              "moving": {
+                "drag": false,
+                "pan": false,
+                "zoom": false,
+                "rest": false
+              },
+              "osmStillShown": true,
+              "ms": 1307
+            }
+          ],
+          "loads": 1,
+          "loadsMoving": 0,
+          "start": 64926.91127361236,
+          "kind": "base",
+          "first": {
+            "z": 13,
+            "total": 28,
+            "loaded": 28,
+            "outside": 0,
+            "share": 1
+          },
+          "state": {
+            "active": "vworld",
+            "overlay": "off",
+            "lastTrial": "confirm",
+            "trials": 1
+          },
+          "exceptions": 0,
+          "ok": true
+        },
+        "c": {
+          "trial": true,
+          "inertia": true,
+          "adopt": [
+            {
+              "z": 11,
+              "total": 24,
+              "loaded": 24,
+              "outside": 0,
+              "share": 1,
+              "moving": {
+                "drag": false,
+                "pan": false,
+                "zoom": false,
+                "rest": false
+              },
+              "osmStillShown": true,
+              "ms": 4832
+            }
+          ],
+          "loads": 1,
+          "loadsMoving": 0,
+          "start": 66688.27228368989,
+          "kind": "base",
+          "first": {
+            "z": 11,
+            "total": 24,
+            "loaded": 24,
+            "outside": 0,
+            "share": 1
+          },
+          "state": {
+            "active": "vworld",
+            "overlay": "off",
+            "lastTrial": "confirm",
+            "trials": 1
+          },
+          "exceptions": 0,
+          "ok": true
+        },
+        "d": {
+          "trial": true,
+          "mid": {
+            "loads": 1,
+            "adopted": 1
+          },
+          "adopt": [
+            {
+              "z": 11,
+              "total": 24,
+              "loaded": 24,
+              "outside": 0,
+              "share": 1,
+              "moving": {
+                "drag": true,
+                "pan": false,
+                "zoom": false,
+                "rest": false
+              },
+              "osmStillShown": true,
+              "ms": 6035
+            }
+          ],
+          "loads": 1,
+          "loadsMoving": 1,
+          "start": 68647.34150627986,
+          "kind": "base",
+          "first": {
+            "z": 11,
+            "total": 24,
+            "loaded": 24,
+            "outside": 0,
+            "share": 1
+          },
+          "state": {
+            "active": "vworld",
+            "overlay": "off",
+            "lastTrial": "confirm",
+            "trials": 1
+          },
+          "exceptions": 0,
+          "ok": false
+        },
+        "e": {
+          "trial": true,
+          "adopt": [
+            {
+              "z": 12,
+              "total": 24,
+              "loaded": 24,
+              "outside": 0,
+              "share": 1,
+              "moving": {
+                "drag": false,
+                "pan": false,
+                "zoom": true,
+                "rest": false
+              },
+              "osmStillShown": true,
+              "ms": 461
+            }
+          ],
+          "loads": 1,
+          "loadsMoving": 1,
+          "start": 68121.47276627962,
+          "kind": "base",
+          "first": {
+            "z": 12,
+            "total": 24,
+            "loaded": 24,
+            "outside": 0,
+            "share": 1
+          },
+          "state": {
+            "active": "vworld",
+            "overlay": "off",
+            "lastTrial": "confirm",
+            "trials": 1
+          },
+          "exceptions": 0,
+          "ok": false
+        },
+        "f": {
+          "trial": true,
+          "adopt": [
+            {
+              "z": 9,
+              "total": 20,
+              "loaded": 20,
+              "outside": 4,
+              "share": 1,
+              "moving": {
+                "drag": false,
+                "pan": false,
+                "zoom": false,
+                "rest": false
+              },
+              "osmStillShown": true,
+              "ms": 20
+            }
+          ],
+          "loads": 1,
+          "loadsMoving": 0,
+          "start": 62721.62062584737,
+          "kind": "base",
+          "first": {
+            "z": 9,
+            "total": 20,
+            "loaded": 20,
+            "outside": 4,
+            "share": 1
+          },
+          "state": {
+            "active": "vworld",
+            "overlay": "off",
+            "lastTrial": "confirm",
+            "trials": 1
+          },
+          "exceptions": 0,
+          "ok": true
+        },
+        "g": {
+          "trial": true,
+          "mid": {
+            "loads": 1,
+            "adopted": 1
+          },
+          "adopt": [
+            {
+              "z": 11,
+              "total": 24,
+              "loaded": 24,
+              "outside": 0,
+              "share": 1,
+              "moving": {
+                "drag": true,
+                "pan": false,
+                "zoom": false,
+                "rest": false
+              },
+              "osmStillShown": false,
+              "ms": 6058
+            }
+          ],
+          "loads": 1,
+          "loadsMoving": 1,
+          "start": 68374.0760683704,
+          "kind": "overlay",
+          "first": {
+            "z": 11,
+            "total": 24,
+            "loaded": 24,
+            "outside": 0,
+            "share": 1
+          },
+          "state": {
+            "active": "hybrid",
+            "overlay": "ready",
+            "lastTrial": "confirm",
+            "trials": 1
+          },
+          "exceptions": 0,
+          "ok": false
+        },
+        "h": {
+          "trial": true,
+          "adopt": [
+            {
+              "z": 11,
+              "total": 24,
+              "loaded": 24,
+              "outside": 0,
+              "share": 1,
+              "moving": {
+                "drag": false,
+                "pan": false,
+                "zoom": false,
+                "rest": false
+              },
+              "osmStillShown": true,
+              "ms": 28
+            }
+          ],
+          "loads": 1,
+          "loadsMoving": 0,
+          "start": 65421.25887445085,
+          "kind": "base",
+          "first": {
+            "z": 11,
+            "total": 24,
+            "loaded": 24,
+            "outside": 0,
+            "share": 1
+          },
+          "state": {
+            "active": "vworld",
+            "overlay": "off",
+            "lastTrial": "confirm",
+            "trials": 1
+          },
+          "exceptions": 0,
+          "ok": true
+        },
+        "ok": false
+      },
+      "exceptions": []
+    }
+  ]
+}
