@@ -1,9 +1,9 @@
 """PR-relative site protection and fail-closed historical registry appends."""
-import hashlib
 import json
 import sqlite3
 import unittest
 from pathlib import Path
+from test_central_sites import assert_historical_workbook
 from site_data import load_runtime_sites, load_worker_sites, compare_sites
 from site_data_contract import assert_repository_sites, assert_external_resources, historical_sites
 
@@ -38,7 +38,7 @@ class MetroSitesTests(unittest.TestCase):
                 if s['id'] in unknown:
                     self.assertEqual(s['seasons'],[]);self.assertEqual(s['bestSeason'],'추천 계절 미확정')
         for b in SOURCE['workbookHashes']:
-            self.assertEqual(hashlib.sha256((ROOT/'data'/b['file']).read_bytes()).hexdigest(),b['sha256'])
+            assert_historical_workbook(self, b)
 
 class MetroAppendTests(unittest.TestCase):
     def setUp(self):
