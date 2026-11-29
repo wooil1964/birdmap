@@ -54,21 +54,25 @@ class ValidatorTimeContractTests(unittest.TestCase):
     def test_saved_batch_requires_regeneration_for_expanded_registry(self):
         runtime = load_runtime_sites()
         runtime_ids = {str(site["id"]) for site in runtime}
-        new_id = "248"
-        self.assertIn(new_id, runtime_ids)
-        for document, weekly in ((self.document(), False), (copy.deepcopy(self.week), True)):
-            with self.subTest(weekly=weekly, batch="saved"):
-                document["sites"].pop(new_id, None)
+        self.assertTrue({"248", "249"} <= runtime_ids)
+        for saved, weekly in ((self.document(), False), (self.week, True)):
+            previous = copy.deepcopy(saved)
+            # The previous saved batch has every earlier ID, regardless of when it was captured.
+            previous["sites"].pop("249", None)
+            with self.subTest(weekly=weekly, missing="249"):
+                self.assertEqual(set(previous["sites"]), runtime_ids - {"249"})
                 with self.assertRaisesRegex(AssertionError, "IDs mismatch"):
-                    self.run_validator(document, weekly=weekly, runtime=runtime)
-            with self.subTest(weekly=weekly, batch="only ID 248 missing"):
-                # Membership is checked before individual forecast records are validated.
-                document["sites"] = {
-                    site_id: document["sites"].get(site_id, {})
-                    for site_id in runtime_ids - {new_id}
-                }
-                with self.assertRaisesRegex(AssertionError, "IDs mismatch"):
-                    self.run_validator(document, weekly=weekly, runtime=runtime)
+                    self.run_validator(previous, weekly=weekly, runtime=runtime)
+            for site_id in ("248", "249"):
+                with self.subTest(weekly=weekly, missing=site_id):
+                    document = copy.deepcopy(saved)
+                    # Validate membership before inspecting individual forecast records.
+                    document["sites"] = {
+                        other: document["sites"].get(other, {})
+                        for other in runtime_ids - {site_id}
+                    }
+                    with self.assertRaisesRegex(AssertionError, "IDs mismatch"):
+                        self.run_validator(document, weekly=weekly, runtime=runtime)
 
     def document(self):
         # Align synthetic input and evaluation explicitly; do not edit the source fixture.
