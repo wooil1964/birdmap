@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate static, crawlable guide pages (sites/<ID>/), the hub (sites/), sitemap.xml and robots.txt.
+"""Generate the static guide pages (sites/<ID>/), hub (sites/) and project robots.txt.
 
 Search crawlers should not need JavaScript, the Workers or D1 to read a birding site's
 public facts. Every page here is plain HTML with no <script>, no fetch and no external
@@ -8,14 +8,15 @@ request, so a crawl never reaches Cloudflare.
 Source is the runtime siteData in index.html, using only fields the map already shows.
 Never written: coordinates (no lat/lon, no geo JSON-LD), reports, news, reporter names.
 
-A site gets its own indexable page only when it has enough distinct facts:
+Every generated page uses noindex while allowing crawlers to read it.
+A site gets its own guide page only when it has enough distinct facts:
   - at least MIN_SPECIES listed species, with region, environment and season present, and
   - for sites sharing a name (island spots such as 어청도), a species list that differs from
     the pages already kept for that name; copies are reachable through map links on the kept page.
-The rest stay reachable on the map (?site=<ID>) and get no page and no sitemap entry.
+The rest stay reachable on the map (?site=<ID>) and get no separate guide page.
 
 Usage:
-  python .github/scripts/build_seo_pages.py            # write sites/, sitemap.xml, robots.txt
+  python .github/scripts/build_seo_pages.py            # write sites/ and robots.txt
   python .github/scripts/build_seo_pages.py --check    # fail if any of them is stale
 """
 from __future__ import annotations
@@ -159,6 +160,7 @@ def head(title: str, description: str, canonical: str, og_image: str | None, og_
     return (
         '<!DOCTYPE html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
+        '<meta name="robots" content="noindex">\n'
         "<title>%(t)s</title>\n<meta name=\"description\" content=\"%(d)s\">\n"
         '<link rel="canonical" href="%(c)s">\n'
         '<meta property="og:type" content="%(ot)s">\n<meta property="og:site_name" content="들뫼생태연구회 전국 탐조지도">\n'
@@ -250,19 +252,12 @@ def hub_page(pages: list[dict]) -> str:
     return out
 
 
-def sitemap_xml(pages: list[dict]) -> str:
-    urls = [BASE_URL + "/", BASE_URL + "/sites/"] + [page_url(s) for s in pages]
-    # No <lastmod>: the repo has no reliable per-page modification date, and a wrong one is worse than none.
-    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-            + "".join("  <url><loc>%s</loc></url>\n" % e(u) for u in urls) + "</urlset>\n")
-
-
-ROBOTS = ("User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % BASE_URL)
+ROBOTS = "User-agent: *\nAllow: /\n"
 
 
 def build_all(sites: list[dict]) -> dict[Path, str]:
     pages = indexable_sites(sites)
-    files = {SITES_DIR / "index.html": hub_page(pages), ROOT / "sitemap.xml": sitemap_xml(pages), ROOT / "robots.txt": ROBOTS}
+    files = {SITES_DIR / "index.html": hub_page(pages), ROOT / "robots.txt": ROBOTS}
     for s in pages:
         files[SITES_DIR / str(s["id"]) / "index.html"] = site_page(s, pages)
     return files
@@ -276,17 +271,19 @@ def main() -> int:
     if args.check:
         stale = [str(p.relative_to(ROOT)) for p, c in files.items() if not p.exists() or p.read_text(encoding="utf-8") != c]
         extra = sorted(str(p.relative_to(ROOT)) for p in SITES_DIR.glob("*/index.html") if p not in files)
+        if (ROOT / "sitemap.xml").exists():
+            extra.append("sitemap.xml")
         if stale or extra:
             print("stale:", stale[:10], "extra:", extra[:10])
             return 1
-        print("sites/ in sync: %d pages" % (len(files) - 3))
+        print("sites/ in sync: %d pages including hub" % (len(files) - 1))
         return 0
     if SITES_DIR.exists():
         shutil.rmtree(SITES_DIR)
     for p, c in files.items():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(c, encoding="utf-8", newline="\n")
-    print("wrote %d site pages + hub, sitemap.xml, robots.txt" % (len(files) - 3))
+    print("wrote %d guide pages including hub, and robots.txt" % (len(files) - 1))
     return 0
 
 
