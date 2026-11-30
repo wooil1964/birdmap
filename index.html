@@ -4155,6 +4155,9 @@ function renderNoticeItems(items){
 }
 
 var birdingIssueExpiryTimer=0;
+var birdingIdentificationLabels={
+  confirmed:'동정 확인',reported:'제보 종명',tentative:'추정',unidentified:'미확인'
+};
 function setBirdingIssues(issues){
   clearTimeout(birdingIssueExpiryTimer);
   var today=todayString(),nextExpiry=null;
@@ -4166,13 +4169,27 @@ function setBirdingIssues(issues){
         row.observedOn<=today&&/^\d{4}-\d{2}-\d{2}$/.test(row.expiresOn)&&row.expiresOn>=today;
     });
     if(!sightings.length)return [];
+    var updatedOn=/^\d{4}-\d{2}-\d{2}$/.test(issue.updatedOn)&&issue.updatedOn>=issue.publishedOn&&issue.updatedOn<=today
+      ?issue.updatedOn:issue.publishedOn;
     var names=sightings.map(function(row){return row.species;});
-    var dates=sightings.map(function(row){return row.species+' '+row.observedOn;});
+    var observations=sightings.flatMap(function(row){
+      var fallback={observedOn:row.observedOn,source:'전국탐조지도 공개 승인 제보',identification:'reported'};
+      var records=Array.isArray(row.observations)?row.observations.filter(function(record){
+        return record&&/^\d{4}-\d{2}-\d{2}$/.test(record.observedOn)&&record.observedOn<=today&&
+          typeof record.source==='string'&&record.source&&Object.hasOwn(birdingIdentificationLabels,record.identification);
+      }):[];
+      return (records.length?records:[fallback]).map(function(record){
+        var status=birdingIdentificationLabels[record.identification];
+        if(record.taxonomyStatus==='unlisted')status+=' · 국내 공식 목록 미등재';
+        return row.species+' '+record.observedOn+' · 동정 상태 '+status+' · 출처 '+record.source;
+      });
+    });
     sightings.forEach(function(row){if(!nextExpiry||row.expiresOn<nextExpiry)nextExpiry=row.expiresOn;});
     return [{
       title:issue.area+' · '+names.slice(0,2).join(', ')+(names.length>2?' 외 '+(names.length-2)+'종':''),
       start:issue.publishedOn,
-      content:['출현종: '+names.join(', '),'탐조 지역: '+issue.area,'실제 관찰일: '+dates.join(' · '),
+      content:['출현종: '+names.join(', '),'탐조 지역: '+issue.area,'최종 갱신일: '+updatedOn,
+        '실제 관찰일: '+observations.join('\n'),
         '대중교통: '+(typeof issue.transit==='string'?issue.transit:'미확인'),
         '주차정보: '+(typeof issue.parking==='string'?issue.parking:'미확인'),
         '주의정보: '+(typeof issue.caution==='string'?issue.caution:'미확인')].join('\n')
@@ -4183,7 +4200,7 @@ function setBirdingIssues(issues){
     var expiry=Date.parse(nextExpiry+'T00:00:00+09:00')+86400000;
     birdingIssueExpiryTimer=setTimeout(function(){
       if(publicationAllowed())setBirdingIssues(issues);
-    },Math.max(1,expiry-Date.now()+1));
+    },Math.min(86400000,Math.max(1,expiry-Date.now()+1)));
   }
 }
 

@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -85,7 +85,11 @@ class Browser {
     };
     /* 지도 CDN이 차단된 환경에서도 상단 UI/패널은 정적으로 렌더된다. 함수 선언은 호이스팅되어 살아 있다. */
     assert.equal(await evaluate('typeof toggleNoticePanel'), 'function', '공지 토글 함수를 찾지 못했다');
-    return { evaluate, close: () => this.send('Target.closeTarget', { targetId }) };
+    const capture = async (path) => {
+      const { data } = await this.send('Page.captureScreenshot', { format: 'png' }, sessionId);
+      writeFileSync(path, Buffer.from(data, 'base64'));
+    };
+    return { evaluate, capture, close: () => this.send('Target.closeTarget', { targetId }) };
   }
 
   dispose() {
@@ -137,7 +141,7 @@ test.before(async () => {
 });
 test.after(() => browser && browser.dispose());
 
-test('자동 이슈는 기존 패널에 날짜와 이용 정보를 표시하고 배지는 카드 수를 센다', async () => {
+test('자동 이슈는 기존 패널에 출처, 관찰 이력, 동정 상태와 갱신일을 표시한다', async () => {
   for (const viewport of [DESKTOP[0], MOBILE[0]]) {
     const page = await browser.open(viewport);
     try {
@@ -146,21 +150,36 @@ test('자동 이슈는 기존 패널에 날짜와 이용 정보를 표시하고 
         todayString=function(){return today;};
         reportsConfigured=function(){return true;};
         publicationDataAllowed=function(){return true;};
-        var issues=Array.from({length:7},function(_,i){
+        var issues=Array.from({length:6},function(_,i){
           return {area:'시험 지역 '+i,publishedOn:today,sightings:[
             {species:'청둥오리',observedOn:'2026-11-21',expiresOn:today},
             {species:'까치',observedOn:'2026-11-22',expiresOn:'2026-11-28'}
           ]};
         });
+        issues.unshift({area:'수도권',publishedOn:'2026-11-21',updatedOn:today,sightings:[
+          {species:'Orthornis novus',observedOn:today,expiresOn:'2026-12-26',observations:[
+            {observedOn:today,identification:'tentative',taxonomyStatus:'unlisted',source:'관리자가 확인한 외부 공개 자료'},
+            {observedOn:'2026-11-22',identification:'tentative',taxonomyStatus:'unlisted',source:'관리자가 확인한 외부 공개 자료'}
+          ]},
+          {species:'미동정 조류',observedOn:today,expiresOn:'2026-12-26',observations:[
+            {observedOn:today,identification:'unidentified',taxonomyStatus:'unidentified',source:'관리자가 확인한 외부 공개 자료'}
+          ]}
+        ]});
         publicationFetch=function(path){request=path;return Promise.resolve({ok:true,sites:[],birdingIssues:issues});};
         await loadRecentSiteSightings();
         toggleNoticePanel(true);
         var snapshot=function(){
+          var list=document.getElementById('noticeList');
           return {count:Number(document.getElementById('noticeBadge').textContent),
             cards:document.querySelectorAll('#noticeList .noticeCard').length,
-            text:document.getElementById('noticeList').textContent};
+            text:list.textContent,links:list.querySelectorAll('a, .noticeRouteLineBtn').length,
+            overflow:list.scrollWidth>list.clientWidth};
         };
         var before=snapshot();
+        window.captureBirdingIssuesForTest=function(){
+          today='2026-11-27';
+          setBirdingIssues(issues);
+        };
         today='2026-11-28';
         setBirdingIssues(issues);
         var expired=snapshot();
@@ -177,6 +196,12 @@ test('자동 이슈는 기존 패널에 날짜와 이용 정보를 표시하고 
       assert.match(result.before.text, /출현종: 청둥오리, 까치/);
       assert.match(result.before.text, /탐조 지역: 시험 지역 0/);
       assert.match(result.before.text, /실제 관찰일: 청둥오리 2026-11-21/);
+      assert.match(result.before.text, /최종 갱신일: 2026-11-27/);
+      assert.match(result.before.text, /Orthornis novus 2026-11-27 · 동정 상태 추정 · 국내 공식 목록 미등재 · 출처 관리자가 확인한 외부 공개 자료/);
+      assert.match(result.before.text, /Orthornis novus 2026-11-22/);
+      assert.match(result.before.text, /미동정 조류 2026-11-27 · 동정 상태 미확인/);
+      assert.equal(result.before.links, 0);
+      assert.equal(result.before.overflow, false);
       assert.match(result.before.text, /대중교통: 미확인\s+주차정보: 미확인\s+주의정보: 미확인/);
       assert.doesNotMatch(result.expired.text, /청둥오리/);
       assert.match(result.expired.text, /까치 2026-11-22/);
@@ -186,6 +211,10 @@ test('자동 이슈는 기존 패널에 날짜와 이용 정보를 표시하고 
       assert.match(result.toggle, /지금 볼 만한 탐조 이슈\s+0/);
       assert.equal(result.panel, 'block');
       assert.equal(result.close, '닫기');
+      if (process.env.BIRDING_ISSUE_SCREEN_DIR) {
+        await page.evaluate('captureBirdingIssuesForTest()');
+        await page.capture(join(process.env.BIRDING_ISSUE_SCREEN_DIR, viewport.mobile ? 'birding-issues-mobile.png' : 'birding-issues-pc.png'));
+      }
     } finally { await page.close(); }
   }
 });

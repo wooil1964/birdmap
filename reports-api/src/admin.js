@@ -24,6 +24,7 @@ import { applicationDb, first } from "./canonical/data.js";
 import { locationEvidenceColumns } from "./location-evidence.js";
 import { AUTO_DECISION_SQL, holdReasonsOf, unverifiedState } from "./autopublic.js";
 import { identificationStatus, verifiedTaxonSql } from "./birding-issues.js";
+import { ISSUE_SOURCE_ID, storeIssueSource, withdrawIssueSource } from "./birding-issue-sources.js";
 
 // link  : 이 제보의 이력을 다른 지점에 붙인다(종 목록은 읽을 때 합치므로 원본을 고쳐 쓰지 않는다).
 // unlink: 연결을 끊어 다시 자기 점을 갖게 한다.
@@ -191,6 +192,31 @@ export async function handleRequest(request, env) {
     }
     if (request.method === "GET" && url.pathname === "/admin/api/usage") {
       return jsonResponse(request, env, await adminUsage({ EVENTS_DB: env.EVENTS_DB, REPORTS_DB: database(env) }), 200, { "Cache-Control": "no-store" });
+    }
+    if (request.method === 'GET' && url.pathname === '/admin/api/birding-issues/runs') {
+      const result = await database(env).prepare(`SELECT run_day,finished_at,status,new_count,updated_count,
+        ended_count,failed_count,error_code FROM birding_issue_runs ORDER BY finished_at DESC,id DESC LIMIT 50`).all();
+      return jsonResponse(request, env, { ok: true, runs: result.results }, 200, { 'Cache-Control': 'no-store' });
+    }
+    const sourceId = url.pathname.startsWith('/admin/api/birding-issues/sources/')
+      ? url.pathname.slice('/admin/api/birding-issues/sources/'.length) : '';
+    if (request.method === 'GET' && ISSUE_SOURCE_ID.test(sourceId)) {
+      const source = await database(env).prepare(`SELECT id,region,species,identification,series_id,source,
+        source_url,observed_on,reviewed_at,withdrawn_at FROM birding_issue_sources WHERE id=?`).bind(sourceId).first();
+      if (!source) throw new WorkerError('NOT_FOUND', '등록된 이슈 자료를 찾을 수 없습니다.', 404);
+      return jsonResponse(request, env, { ok: true, source }, 200, { 'Cache-Control': 'no-store' });
+    }
+    if (ISSUE_SOURCE_ID.test(sourceId) && ['PUT', 'DELETE'].includes(request.method)) {
+      const origin = request.headers.get('Origin');
+      if (origin && origin !== url.origin) throw new WorkerError('ORIGIN_NOT_ALLOWED', '허용되지 않은 요청 출처입니다.', 403);
+      if (!await assertWriteGate(env, 'admin')) {
+        throw new WorkerError('ISSUE_SOURCE_UNAVAILABLE', '탐조 이슈 자료는 정본 쓰기 모드에서만 저장합니다.', 503);
+      }
+      const db = applicationDb(database(env)), now = new Date();
+      const result = request.method === 'PUT'
+        ? await storeIssueSource(db, sourceId, await readJson(request), admin.email, now)
+        : await withdrawIssueSource(db, sourceId, now);
+      return jsonResponse(request, env, result, 200, { 'Cache-Control': 'no-store' });
     }
     if(request.method==='GET' && url.pathname==='/admin/api/reporter-identities/candidates' && identityEnabled(env)) {
       const db=database(env);checkIdentityGuards(await identityGuardStatement(db).all());

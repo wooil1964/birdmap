@@ -1,14 +1,17 @@
 import { BIRD_NAME_TABLE } from './official-bird-aliases.js';
 import { OFFICIAL_BIRD_NAMES } from './official-bird-names.js';
 import { identifyBird } from './bird-names.js';
+import { editorialSighting } from './birding-issue-sources.js';
 import {
   MAX_SPECIES, isLocationHidden, isLocationRestricted, isProtectedSpeciesReport,
-  reportBreedingStatus, parseSpeciesItems, kstDateString,
+  reportBreedingStatus, parseSpeciesItems,
 } from './shared.js';
 
 export const BIRDING_ISSUE_CRON = '0 22 * * *';
 const DAY_MS = 86400000;
 const SIGHTING_WINDOW_DAYS = 7;
+const ISSUE_ACTIVE_DAYS = 30;
+const MAX_DISPLAY_OBSERVATIONS = 5;
 const MAX_CANDIDATES = 500;
 const MAX_REGIONS = 3;
 const MAX_CARD_SPECIES = 5;
@@ -160,7 +163,9 @@ function eligibleSightings(row) {
     // Only a separately reviewed lower bound or exact count is a flock signal.
     const flock = sighting.countSource === 'reviewed' && ['exact', 'minimum'].includes(sighting.countAccuracy) &&
       Number.isSafeInteger(sighting.count) && sighting.count >= FLOCK_MIN;
-    identified.set(name, { name, priority: (rare ? 4 : 0) + (seasonal ? 2 : 0) + (flock ? 1 : 0) });
+    const confirmed = sighting.verifiedTaxon === name + '\t' + scientificNames.get(name);
+    identified.set(name, { name, identification: confirmed ? 'confirmed' : 'reported',
+      priority: (rare ? 4 : 0) + (seasonal ? 2 : 0) + (flock ? 1 : 0) });
   }
   return [...identified.values()];
 }
@@ -178,96 +183,202 @@ function candidateStatement(db, today) {
     ORDER BY reports.observed_on DESC, reports.id LIMIT ?3`).bind(dayFrom(today, 1 - SIGHTING_WINDOW_DAYS), today, MAX_CANDIDATES + 1);
 }
 
-// One report can contribute several species to its first card, but it cannot
-// later supply another card. A second report cannot repeat the same site,
-// species and day. A new observation must be at least seven KST days later
-// than every previously published observation of that species at that site.
+// Keep the report/species and region/species/day deduplication keys, including
+// expired observations. A distinct day can supplement an existing card.
 const NEW_OBSERVATION = `
   NOT EXISTS (SELECT 1 FROM birding_issue_entries e
     WHERE e.report_id=json_extract(c.value,'$.reportId'))
   AND NOT EXISTS (SELECT 1 FROM birding_issue_entries e
     WHERE e.site_id=json_extract(c.value,'$.siteId') AND e.species=json_extract(c.value,'$.species')
-      AND e.observed_on>date(json_extract(c.value,'$.observedOn'), '-${SIGHTING_WINDOW_DAYS} days'))`;
+      AND e.observed_on=json_extract(c.value,'$.observedOn'))`;
 
 function compareSightings(a, b) {
   return b.priority - a.priority || b.observedOn.localeCompare(a.observedOn) ||
     a.species.localeCompare(b.species, 'ko') || a.reportId.localeCompare(b.reportId);
 }
 
-export async function publishBirdingIssues(db, today, authority) {
-  const candidates = checkResults(await candidateStatement(db, today).all());
-  if (candidates.length > MAX_CANDIDATES) throw new Error('BIRDING_ISSUES_CANDIDATE_LIMIT');
-  const eligible = candidates.flatMap(row => eligibleSightings(row).map(({ name, priority }) => ({
-    reportId: row.report_id, siteId: row.site_id, species: name, observedOn: row.observed_on, priority,
-  })));
-  if (!eligible.length) return 0;
+const cardKey = (siteId, startedOn) => JSON.stringify([siteId, startedOn]);
+const speciesKey = (siteId, species) => JSON.stringify([siteId, species]);
+const expiration = observedOn => dayFrom(observedOn, ISSUE_ACTIVE_DAYS - 1);
 
-  // Read only matching ledger keys. One bind parameter keeps the query within
-  // D1's bound-variable limit, including busy days with many species.
-  const fresh = checkResults(await db.prepare(`SELECT c.value FROM json_each(?1) c WHERE ${NEW_OBSERVATION}`)
-    .bind(JSON.stringify(eligible)).all()).map(row => JSON.parse(row.value));
+function planObservations(fresh, activeCards, today) {
+  const existing = new Map();
+  for (const card of activeCards.values()) {
+    for (const item of card.rows) {
+      const key = speciesKey(item.siteId, item.speciesKey);
+      if (!existing.has(key) || existing.get(key) < card.publishedOn) existing.set(key, card.publishedOn);
+    }
+  }
   const selectedSpecies = new Set();
   const regions = new Map();
   for (const entry of fresh.sort(compareSightings)) {
-    const key = JSON.stringify([entry.siteId, entry.species]);
-    if (selectedSpecies.has(key)) continue;
-    selectedSpecies.add(key);
+    const key = speciesKey(entry.siteId, entry.species);
+    const dayKey = JSON.stringify([key, entry.observedOn]);
+    if (selectedSpecies.has(dayKey)) continue;
+    selectedSpecies.add(dayKey);
     if (!regions.has(entry.siteId)) regions.set(entry.siteId, []);
-    const entries = regions.get(entry.siteId);
-    if (entries.length < MAX_CARD_SPECIES) entries.push(entry);
+    regions.get(entry.siteId).push({ ...entry, startedOn: existing.get(key) || today });
   }
-  const planned = [...regions.values()].sort((a, b) =>
+  return [...regions.values()].sort((a, b) =>
     b[0].priority - a[0].priority || b.length - a.length || compareSightings(a[0], b[0]) ||
     a[0].siteId.localeCompare(b[0].siteId)
-  ).slice(0, MAX_REGIONS).flatMap((entries, regionOrder) => entries.map((e, speciesOrder) => ({
-    ...e, regionOrder, speciesOrder, expiresOn: dayFrom(e.observedOn, SIGHTING_WINDOW_DAYS - 1),
-  })));
-  if (!planned.length) return 0;
+  ).slice(0, MAX_REGIONS).flatMap((entries, regionOrder) => {
+    const species = new Set();
+    return entries.filter(entry => {
+      if (species.has(entry.species)) return true;
+      if (species.size >= MAX_CARD_SPECIES) return false;
+      species.add(entry.species);
+      return true;
+    }).map((entry, speciesOrder) => ({ ...entry, regionOrder, speciesOrder, expiresOn: expiration(entry.observedOn) }));
+  });
+}
 
-  // Single atomic statement: a same-day retry, concurrent writer or changed
-  // publication revision cannot append a second set from the old snapshot.
-  const inserted = await db.prepare(`INSERT INTO birding_issue_entries
-    (site_id, species, report_id, observed_on, published_on, expires_on, region_order, species_order)
+export async function publishBirdingIssues(db, today, authority, runId = crypto.randomUUID()) {
+  const previous = await db.prepare(`SELECT run_day,active_keys FROM birding_issue_runs
+    WHERE status='success' AND run_day<=?1 ORDER BY run_day DESC LIMIT 1`).bind(today).first();
+  if (previous?.run_day === today) return 0;
+  const candidateStart = dayFrom(today, 1 - SIGHTING_WINDOW_DAYS);
+  const sets = await db.batch([
+    candidateStatement(db, today),
+    db.prepare(`SELECT * FROM birding_issue_sources WHERE withdrawn_at IS NULL
+      AND observed_on BETWEEN ?1 AND ?2 ORDER BY observed_on DESC,id LIMIT ?3`).bind(candidateStart, today, MAX_CANDIDATES + 1),
+    birdingIssueStatement(db, today),
+  ]);
+  const [candidates, editorial, ledger] = sets.map(checkResults);
+  if (candidates.length + editorial.length > MAX_CANDIDATES) throw new Error('BIRDING_ISSUES_CANDIDATE_LIMIT');
+  const eligible = candidates.flatMap(row => eligibleSightings(row).map(({ name, priority }) => ({
+    reportId: row.report_id, siteId: row.site_id, species: name, observedOn: row.observed_on, priority,
+  })));
+  for (const row of editorial) {
+    const sighting = editorialSighting(row);
+    if (sighting) eligible.push({ reportId: 'editorial:' + row.id, siteId: 'region:' + row.region,
+      species: sighting.key, observedOn: row.observed_on, priority: 4 });
+  }
+  const rows = publicObservations(ledger);
+  const active = activeCards(rows, today);
+  const fresh = eligible.length ? checkResults(await db.prepare(`SELECT c.value FROM json_each(?1) c WHERE ${NEW_OBSERVATION}`)
+    .bind(JSON.stringify(eligible)).all()).map(row => JSON.parse(row.value)) : [];
+  const planned = planObservations(fresh, active, today);
+  const keys = new Set(active.keys());
+  const added = new Set(), updated = new Set();
+  for (const entry of planned) {
+    const key = cardKey(entry.siteId, entry.startedOn);
+    (active.has(key) ? updated : added).add(key);
+    keys.add(key);
+  }
+  const priorKeys = previous ? JSON.parse(previous.active_keys) : [...activeCards(rows, dayFrom(today, -1)).keys()];
+  const ended = priorKeys.filter(key => !keys.has(key)).length;
+  // The comparison and history commit are in the same transaction. An
+  // authority change aborts the run, and a concurrent same-day success wins.
+  const currentAuthority = `EXISTS (SELECT 1 FROM public_publication_state WHERE id=1 AND epoch=?3
+    AND CAST(revision AS TEXT)=?4 AND write_frozen=0) AND NOT EXISTS (SELECT 1 FROM publication_writer_claim)
+    AND NOT EXISTS (SELECT 1 FROM birding_issue_runs WHERE run_day=?1 AND status='success')`;
+  const [inserted, recorded] = await db.batch([
+    db.prepare(`INSERT INTO birding_issue_entries
+    (site_id, species, report_id, observed_on, published_on, expires_on, region_order, species_order, issue_started_on)
     SELECT json_extract(value,'$.siteId'), json_extract(value,'$.species'), json_extract(value,'$.reportId'),
       json_extract(value,'$.observedOn'), ?1, json_extract(value,'$.expiresOn'),
-      json_extract(value,'$.regionOrder'), json_extract(value,'$.speciesOrder')
+      json_extract(value,'$.regionOrder'), json_extract(value,'$.speciesOrder'), json_extract(value,'$.startedOn')
     FROM json_each(?2)
-    WHERE EXISTS (SELECT 1 FROM public_publication_state WHERE id=1 AND epoch=?3
-      AND CAST(revision AS TEXT)=?4 AND write_frozen=0)
-      AND NOT EXISTS (SELECT 1 FROM publication_writer_claim)
-      AND NOT EXISTS (SELECT 1 FROM birding_issue_entries WHERE published_on=?1)
-      AND NOT EXISTS (SELECT 1 FROM json_each(?2) c WHERE NOT (${NEW_OBSERVATION}))
-    `).bind(today, JSON.stringify(planned), authority.epoch, authority.revision).run();
-  if (!inserted?.success) throw new Error('BIRDING_ISSUES_WRITE_FAILED');
+    WHERE ${currentAuthority}`).bind(today, JSON.stringify(planned), authority.epoch, authority.revision),
+    db.prepare(`INSERT INTO birding_issue_runs
+      (id,run_day,finished_at,status,new_count,updated_count,ended_count,active_keys)
+      SELECT ?2,?1,?5,'success',?6,?7,?8,?9 WHERE ${currentAuthority}`)
+      .bind(today, runId, authority.epoch, authority.revision, new Date().toISOString(),
+        added.size, updated.size, ended, JSON.stringify([...keys])),
+  ]);
+  if (!inserted?.success || !recorded?.success) throw new Error('BIRDING_ISSUES_WRITE_FAILED');
+  if (recorded.meta.changes === 0) {
+    const completed = await db.prepare("SELECT 1 FROM birding_issue_runs WHERE run_day=? AND status='success'").bind(today).first();
+    if (!completed) throw new Error('BIRDING_ISSUES_AUTHORITY_CHANGED');
+  }
   return inserted.meta.changes;
+}
+
+export async function recordBirdingIssueFailure(db, today, runId, code) {
+  const result = await db.prepare(`INSERT INTO birding_issue_runs (id,run_day,finished_at,status,failed_count,error_code)
+    VALUES (?,?,?,'failed',1,?) ON CONFLICT(id) DO NOTHING`).bind(runId, today, new Date().toISOString(), code).run();
+  if (!result?.success) throw new Error('BIRDING_ISSUES_LOG_FAILED');
 }
 
 export function birdingIssueStatement(db, today) {
   // Recheck the entire source, with the current approval and privacy policy,
   // in the same snapshot as the public permission and recommendation reads.
-  return db.prepare(`SELECT ${SOURCE_FIELDS}, e.species AS published_species, e.published_on, e.expires_on
-    FROM birding_issue_entries e JOIN reports ON reports.id=e.report_id AND reports.site_id=e.site_id
-      AND reports.observed_on=e.observed_on ${SOURCE_JOINS}
-    WHERE e.expires_on>=?1 AND e.published_on<=?1 AND ${ELIGIBLE_SOURCE}
-    ORDER BY e.published_on DESC, e.region_order, e.site_id, e.species_order`).bind(today);
+  const ledger = `e.site_id AS ledger_site, e.species AS published_species, e.observed_on AS observation_day,
+    e.published_on, COALESCE(e.issue_started_on,e.published_on) AS started_on, e.region_order, e.species_order`;
+  return db.prepare(`SELECT ${ledger}, ${SOURCE_FIELDS}, NULL AS editorial
+      FROM birding_issue_entries e JOIN reports ON reports.id=e.report_id AND reports.site_id=e.site_id
+        AND reports.observed_on=e.observed_on ${SOURCE_JOINS}
+      WHERE e.observed_on BETWEEN ?2 AND ?1 AND e.published_on<=?1 AND ${ELIGIBLE_SOURCE}
+    UNION ALL
+    SELECT ${ledger}, NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,
+      json_object('region',s.region,'species',s.species,'identification',s.identification,'series_id',s.series_id,
+        'source',s.source,'source_url',s.source_url)
+      FROM birding_issue_entries e JOIN birding_issue_sources s ON e.report_id='editorial:'||s.id
+        AND e.site_id='region:'||s.region AND s.observed_on=e.observed_on
+      WHERE e.observed_on BETWEEN ?2 AND ?1 AND e.published_on<=?1 AND s.withdrawn_at IS NULL
+    ORDER BY started_on DESC, region_order, ledger_site, species_order, observation_day DESC`)
+    .bind(today, dayFrom(today, -90));
+}
+
+function publicObservations(ledger) {
+  return ledger.flatMap(row => {
+    const base = { siteId: row.ledger_site, speciesKey: row.published_species, startedOn: row.started_on,
+      publishedOn: row.published_on, observedOn: row.observation_day };
+    if (row.editorial !== null) {
+      const item = editorialSighting(JSON.parse(row.editorial));
+      if (!item || item.key !== row.published_species) return [];
+      const { area, species, source, identification, taxonomyStatus } = item;
+      return [{ ...base, area, species, source, identification, taxonomyStatus }];
+    }
+    const sighting = eligibleSightings(row).find(item => item.name === row.published_species);
+    if (!sighting) return [];
+    return [{ ...base, area: row.site_name, species: sighting.name, source: '전국탐조지도 공개 승인 제보',
+      identification: sighting.identification, taxonomyStatus: 'listed' }];
+  });
+}
+
+function activeCards(rows, today) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (row.publishedOn > today || row.observedOn > today) continue;
+    const key = cardKey(row.siteId, row.startedOn);
+    if (!groups.has(key)) {
+      groups.set(key, { area: row.area, publishedOn: row.startedOn, siteId: row.siteId, rows: [] });
+    }
+    groups.get(key).rows.push(row);
+  }
+  for (const [key, group] of groups) {
+    if (!group.rows.some(row => expiration(row.observedOn) >= today)) groups.delete(key);
+  }
+  return groups;
 }
 
 export function birdingIssuePayload(result, today) {
-  const groups = new Map();
-  for (const row of checkResults(result)) {
-    if (!eligibleSightings(row).some(sighting => sighting.name === row.published_species)) continue;
-    const key = JSON.stringify([row.published_on, row.site_id]);
-    if (!groups.has(key)) {
-      const access = verifiedAccess.get(row.site_id);
-      const info = {};
-      if (access?.area === row.site_name && access.checkedOn <= today && today <= dayFrom(access.checkedOn, 180)) {
-        for (const field of ['transit', 'parking', 'caution']) {
-          if (access[field]) info[field] = access[field];
-        }
+  const groups = activeCards(publicObservations(checkResults(result)), today);
+  return [...groups.values()].map(group => {
+    const access = verifiedAccess.get(group.siteId);
+    const info = {};
+    if (access?.area === group.area && access.checkedOn <= today && today <= dayFrom(access.checkedOn, 180)) {
+      for (const field of ['transit', 'parking', 'caution']) {
+        if (access[field]) info[field] = access[field];
       }
-      groups.set(key, { area: row.site_name, publishedOn: row.published_on, sightings: [], ...info });
     }
-    groups.get(key).sightings.push({ species: row.published_species, observedOn: row.observed_on, expiresOn: row.expires_on });
-  }
-  return [...groups.values()];
+    const species = new Map();
+    let updatedOn = group.publishedOn, latestObservation = '';
+    for (const row of group.rows) {
+      if (!species.has(row.speciesKey)) species.set(row.speciesKey, { species: row.species, observations: [] });
+      species.get(row.speciesKey).observations.push({
+        observedOn: row.observedOn, source: row.source, identification: row.identification, taxonomyStatus: row.taxonomyStatus,
+      });
+      if (row.publishedOn > updatedOn) updatedOn = row.publishedOn;
+      if (row.observedOn > latestObservation) latestObservation = row.observedOn;
+    }
+    const expiresOn = expiration(latestObservation);
+    const sightings = [...species.values()].map(({ species, observations }) => {
+      observations.sort((a, b) => b.observedOn.localeCompare(a.observedOn));
+      return { species, observedOn: observations[0].observedOn, expiresOn, observations: observations.slice(0, MAX_DISPLAY_OBSERVATIONS) };
+    });
+    return { area: group.area, publishedOn: group.publishedOn, updatedOn, sightings, ...info };
+  }).sort((a, b) => b.updatedOn.localeCompare(a.updatedOn) || b.publishedOn.localeCompare(a.publishedOn));
 }
