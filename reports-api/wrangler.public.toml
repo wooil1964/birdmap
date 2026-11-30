@@ -17,7 +17,10 @@ crons = ["0 22 * * *"] # every day at 07:00 KST
 # NORMAL(legacy, Turnstile redemption guard 없음)로 되돌리는 배포를 하지 않는다.
 [vars]
 FIELD_NEWS_RETIRED = "true"
-BIRDING_ISSUES_ENABLED = "false"
+BIRDING_ISSUES_ENABLED = "false" # display of existing issue cards
+# BIRDING_ISSUES_UPDATES_ENABLED: daily 07:00 KST ledger update. Unset follows BIRDING_ISSUES_ENABLED
+# (0011 behaviour); set "false" to stop updates while existing cards stay visible.
+BIRDING_ISSUES_DISCOVERY_ENABLED = "false" # iNaturalist discovery inside that update
 # Strict publication contract. Deploy only after local migration and approved coordinated rollout.
 REPORTS_PUBLICATION_REQUIRED = "true"
 # 긴급 공개 읽기 차단. "true"면 위치·이력·검색·통계와 공개 권한 확인까지 503(no-store)으로 닫고

@@ -176,6 +176,8 @@ jobs:
           # 같은 날·같은 종·200 m 이내 동시 접수: 자동 공개 최대 1건(실제 D1 11개 시나리오, 약 23초)
           node docs/report-autopublish-20261108/duplicate-native.mjs "$PWD/.ci-toolchain/node_modules" "$PWD/reports-api"
           node docs/issue84/isolated-d1.mjs "$PWD/.ci-toolchain/node_modules" .ci-results/issue84-isolated-d1.json
+          # 탐조 이슈 0012·정정·외부 발굴 SQL을 실제 D1에서 확인(합성 자료, 외부 요청 없음)
+          node docs/reviews/birding-issues-cumulative/native-d1.mjs "$PWD/.ci-toolchain/node_modules" .ci-results/birding-issues-native.json
       - name: Prepare protective Pages rollback artifact
         run: node .github/scripts/package_protected_pages.mjs .ci-results/protected-pages
       - name: Upload protective standby artifact (no deployment)

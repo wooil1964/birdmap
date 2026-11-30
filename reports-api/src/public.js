@@ -40,7 +40,8 @@ import { notifyNewReport } from "./notify.js";
 import { handleFieldUpdates } from "./field-updates.js";
 import { assertFieldServiceActive } from './field-retirement.js';
 import { handlePublicationRead, publicationAnchor } from "./publication.js";
-import { BIRDING_ISSUE_CRON, birdingIssuesEnabled, publishBirdingIssues } from "./birding-issues.js";
+import { BIRDING_ISSUE_CRON, birdingIssueDiscoveryEnabled, birdingIssueUpdatesEnabled, publishBirdingIssues, recordBirdingIssueFailure } from "./birding-issues.js";
+import { discoverBirdingIssues } from "./birding-issue-discovery.js";
 import { locationEvidenceColumns } from "./location-evidence.js";
 import { siteHistoryStatement, boundedSiteHistoryPayload } from "./site-history.js";
 import { AUTO_DECISION_SQL, HOLD_REASONS, autoPublicEnabled, capGuard, classifySubmission, submissionReview, unverifiedPayload, unverifiedReadsEnabled, unverifiedStatement } from "./autopublic.js";
@@ -522,15 +523,27 @@ export async function handleRequest(request,env,ctx) {
 }
 
 export async function handleScheduled(controller, env) {
-  if (!birdingIssuesEnabled(env) || controller.cron !== BIRDING_ISSUE_CRON) return;
+  // Updates and display are separate switches: stopping updates keeps the cards.
+  if (!birdingIssueUpdatesEnabled(env) || controller.cron !== BIRDING_ISSUE_CRON) return;
   const today = kstDateString();
   if (kstDateString(new Date(controller.scheduledTime)) !== today) return;
+  const runId = crypto.randomUUID(), startedAt = new Date().toISOString();
+  let db, sourceResults;
   try {
-    const db = env.REPORTS_DB.withSession("first-primary");
+    db = env.REPORTS_DB.withSession("first-primary");
+    // External discovery never throws; its failure is recorded and the run continues.
+    sourceResults = [await discoverBirdingIssues(db, today, { enabled: birdingIssueDiscoveryEnabled(env) })];
     const authority = await publicationAnchor(env.REPORTS_DB, { nonce: crypto.randomUUID().replaceAll("-", "") });
-    await publishBirdingIssues(db, today, authority);
-  } catch {
-    // Cron failures surface without exposing source values or SQL binds.
+    await publishBirdingIssues(db, today, authority, runId, { startedAt, sourceResults });
+  } catch (error) {
+    const code = ['BIRDING_ISSUES_AUTHORITY_CHANGED', 'BIRDING_ISSUES_CANDIDATE_LIMIT'].includes(error?.message)
+      ? error.message : 'BIRDING_ISSUES_SCHEDULE_FAILED';
+    try {
+      await recordBirdingIssueFailure(db, today, runId, code, { startedAt, sourceResults });
+    } catch {
+      // Cloudflare scheduled-event logs remain available when D1 is down.
+      console.error('BIRDING_ISSUES_D1_HISTORY_UNAVAILABLE', today, code);
+    }
     throw new Error("BIRDING_ISSUES_SCHEDULE_FAILED");
   }
 }
