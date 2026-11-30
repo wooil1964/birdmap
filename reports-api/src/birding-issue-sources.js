@@ -74,7 +74,7 @@ export function editorialSighting(row) {
   return { area, species: name, key: name, scientificName: scientificName ?? (official ? null : name),
     identification: source.automatic && identification === 'confirmed' ? 'community' : identification,
     taxonomyStatus: official ? 'listed' : 'unlisted', source: source.label,
-    kind: kind ?? (identification === 'tentative' ? 'identification' : 'rare') };
+    kind: kind ?? (identification === 'tentative' ? 'identification' : 'notable') };
 }
 
 const SOURCE_COLUMNS = ['region', 'species', 'identification', 'series_id', 'source', 'source_url', 'observed_on',

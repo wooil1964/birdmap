@@ -82,9 +82,11 @@ function dayFrom(day, offset) {
   return new Date(Date.parse(day + 'T00:00:00Z') + offset * DAY_MS).toISOString().slice(0, 10);
 }
 
-export function issueKind({ identification, rare, seasonal, month }) {
+// Being outside the familiar list is not rarity evidence: such a sighting is a
+// notable observation (관리자 운영 방침 2026-12-01). 'rare' needs a reviewed source.
+export function issueKind({ identification, notable, seasonal, month }) {
   if (!['confirmed', 'reported'].includes(identification)) return 'identification';
-  if (rare) return 'rare';
+  if (notable) return 'notable';
   if (seasonal) return 'wintering';
   return MIGRATION_MONTHS.has(month) ? 'migration' : 'seasonal';
 }
@@ -197,7 +199,7 @@ function eligibleSightings(row) {
       : uncertain ? 'tentative' : official ? 'reported' : 'reviewing';
     const detailed = !!official && ['confirmed', 'reported'].includes(identification);
     if (!detailed && !region) continue;
-    const rare = !ROUTINE_SPECIES.has(key);
+    const notable = !ROUTINE_SPECIES.has(key);
     const seasonal = winterSpecies.has(key) && (month >= 11 || month <= 2);
     // Only a separately reviewed lower bound or exact count is a flock signal.
     const flock = sighting.countSource === 'reviewed' && ['exact', 'minimum'].includes(sighting.countAccuracy) &&
@@ -206,8 +208,8 @@ function eligibleSightings(row) {
       key, region, identification, scientificName, taxonomyStatus: official ? 'listed' : 'unlisted',
       siteId: detailed ? row.site_id : 'region:' + region,
       area: detailed ? row.site_name : ISSUE_REGIONS.get(region),
-      kind: issueKind({ identification, rare, seasonal, month }),
-      priority: (rare ? 4 : 0) + (seasonal ? 2 : 0) + (flock ? 1 : 0),
+      kind: issueKind({ identification, notable, seasonal, month }),
+      priority: (notable ? 4 : 0) + (seasonal ? 2 : 0) + (flock ? 1 : 0),
     });
   }
   return [...identified.values()];
@@ -439,7 +441,9 @@ function publicObservations(ledger) {
     if (!sighting) return [];
     return [{ ...base, area: regional ? ISSUE_REGIONS.get(sighting.region) : row.site_name, species: sighting.key,
       source: '전국탐조지도 공개 승인 제보', identification: sighting.identification,
-      taxonomyStatus: sighting.taxonomyStatus, scientificName: sighting.scientificName }];
+      taxonomyStatus: sighting.taxonomyStatus, scientificName: sighting.scientificName,
+      // Report rows stored as 'rare' before 2026-12-01 had no rarity evidence (same 14-day expiry).
+      ...(row.ledger_kind === 'rare' ? { kind: 'notable' } : {}) }];
   });
 }
 

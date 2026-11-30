@@ -151,7 +151,11 @@ test('자동 이슈는 기존 패널에 출처, 관찰 이력, 동정 상태와 
         reportsConfigured=function(){return true;};
         publicationDataAllowed=function(){return true;};
         var issues=Array.from({length:6},function(_,i){
-          return {area:'시험 지역 '+i,publishedOn:today,sightings:[
+          // 0: 미확인 이용 정보, 1: 확인된 대중교통 + 빈 값·정보 없음, 같은 최초·최종 관찰일
+          var extra=i===0?{transit:'미확인',parking:'',caution:'정보 없음'}
+            :i===1?{transit:'시험역 2번 출구에서 도보 10분',parking:'  ',caution:'미확인',firstObservedOn:'2026-11-22',lastObservedOn:'2026-11-22'}:{};
+          return {area:'시험 지역 '+i,publishedOn:today,transit:extra.transit,parking:extra.parking,caution:extra.caution,
+            firstObservedOn:extra.firstObservedOn,lastObservedOn:extra.lastObservedOn,sightings:[
             {species:'청둥오리',observedOn:'2026-11-21',expiresOn:today},
             {species:'까치',observedOn:'2026-11-22',expiresOn:'2026-11-28'}
           ]};
@@ -204,28 +208,30 @@ test('자동 이슈는 기존 패널에 출처, 관찰 이력, 동정 상태와 
       assert.equal(result.before.count, 8);
       assert.equal(result.before.cards, 8);
       // Recency is explicit so a past record is not read as a bird present now.
-      assert.match(result.before.text, /최초 관찰일: 2026-11-20 · 최종 관찰일: 2026-11-24 \(3일 전 관찰, 현재 출현 여부 미확인\)/);
+      assert.match(result.before.text, /관찰일: 2026-11-20 ~ 2026-11-24 \(3일 전 관찰, 현재 출현 여부 미확인\)/);
       assert.match(result.before.text, /이슈 유형: 주목 관찰 기록, 철새 이동·도래/);
       assert.doesNotMatch(result.before.text, /unknown-kind/);
-      assert.match(result.before.text, /출현종: 대륙솔새, 노랑지빠귀 \(Turdus naumanni\), Orthornis novus/);
-      assert.match(result.before.text, /대륙솔새 2026-11-24 · 동정 상태 추정 · 국내 공식 목록 미등재 · 출처 전국탐조지도 공개 승인 제보/);
-      assert.match(result.before.text, /노랑지빠귀 2026-11-20 · 동정 상태 커뮤니티 동정 확인 · 출처 iNaturalist 공개 관찰/);
+      // Identification status sits next to each species name; confirmed needs no tag; no scientific name is invented.
+      // One species per line, each with its own day only when the days differ.
+      assert.match(result.before.text, /출현종:\s*· 대륙솔새 \[추정 · 국내 공식 목록 미등재\] · 2026-11-24\s*· 노랑지빠귀 \(Turdus naumanni\) \[커뮤니티 동정 확인\] · 2026-11-20\s*· Orthornis novus \[검토 중 · 국내 공식 목록 미등재\] · 2026-11-23\s*관찰일: 2026-11-20 ~ 2026-11-24/);
+      assert.match(result.before.text, /출처: 전국탐조지도 공개 승인 제보 · iNaturalist 공개 관찰/);
       assert.doesNotMatch(result.before.text, /희귀조 출현/);
-      assert.match(result.before.text, /Orthornis novus 2026-11-23 · 동정 상태 검토 중 · 국내 공식 목록 미등재/);
-      assert.match(result.before.text, /최초 관찰일: 2026-11-22 · 최종 관찰일: 2026-11-27 \(오늘 관찰\)\s*이슈 유형: 동정 관련/);
-      assert.match(result.before.text, /최종 관찰일: 2026-11-22 \(5일 전 관찰, 현재 출현 여부 미확인\)\s*이슈 유형: 탐조 소식/);
-      assert.match(result.before.text, /출현종: 청둥오리, 까치/);
-      assert.match(result.before.text, /탐조 지역: 시험 지역 0/);
-      assert.match(result.before.text, /실제 관찰일: 청둥오리 2026-11-21/);
-      assert.match(result.before.text, /최종 갱신일: 2026-11-27/);
-      assert.match(result.before.text, /Orthornis novus 2026-11-27 · 동정 상태 추정 · 국내 공식 목록 미등재 · 출처 관리자가 확인한 외부 공개 자료/);
-      assert.match(result.before.text, /Orthornis novus 2026-11-22/);
-      assert.match(result.before.text, /미동정 조류 2026-11-27 · 동정 상태 미확인/);
+      assert.match(result.before.text, /출현종:\s*· Orthornis novus \[추정 · 국내 공식 목록 미등재\] · 2026-11-27, 2026-11-22\s*· 미동정 조류 \[미확인\] · 2026-11-27\s*관찰일: 2026-11-22 ~ 2026-11-27 \(오늘 관찰\)\s*이슈 유형: 동정 관련\s*출처: 관리자가 확인한 외부 공개 자료\s*최종 갱신일: 2026-11-27/);
+      // No kind, no update and one source: no filler lines.
+      assert.match(result.before.text, /출현종:\s*· 청둥오리 \[제보 종명\] · 2026-11-21\s*· 까치 \[제보 종명\] · 2026-11-22\s*관찰일: 2026-11-22 \(5일 전 관찰, 현재 출현 여부 미확인\)\s*출처: 전국탐조지도 공개 승인 제보\s*(?:시험 지역|$)/);
+      assert.doesNotMatch(result.before.text, /관찰 기록:/);
+      // Same first and last day: one date only.
+      assert.doesNotMatch(result.before.text, /2026-11-22 ~ 2026-11-22/);
+      // Only confirmed access information is shown; unknown, '정보 없음' and blank hide the whole line.
+      assert.match(result.before.text, /출처: 전국탐조지도 공개 승인 제보\s*대중교통: 시험역 2번 출구에서 도보 10분/);
+      assert.equal((result.before.text.match(/대중교통:/g) || []).length, 1);
+      assert.doesNotMatch(result.before.text, /주차정보|주의사항|주의정보|정보 없음|대중교통: 미확인/);
+      // Area and date already sit in the card title and date line.
+      assert.doesNotMatch(result.before.text, /탐조 지역:|실제 관찰일|최초 관찰일|최종 관찰일|동정 상태 확정|이슈 유형: 탐조 소식/);
       assert.equal(result.before.links, 0);
       assert.equal(result.before.overflow, false);
-      assert.match(result.before.text, /대중교통: 미확인\s+주차정보: 미확인\s+주의정보: 미확인/);
       assert.doesNotMatch(result.expired.text, /청둥오리/);
-      assert.match(result.expired.text, /까치 2026-11-22/);
+      assert.match(result.expired.text, /출현종: 까치 \[제보 종명\]\s*관찰일: 2026-11-22 \(6일 전 관찰/);
       assert.match(result.expired.text, /Orthornis novus/);
       assert.equal(result.cleared.count, 0);
       assert.equal(result.cleared.cards, 0);

@@ -646,6 +646,10 @@ test('미확정·미등재·미동정 제보도 게시하고, 보호종 가능�
   assert.doesNotMatch(text, /시험 도시공원|시험 지역 3|시험 지역 4|을숙도|하단역|report_id|reporter|latitude/);
   assert.equal(list.find(card => card.area === '시흥갯골생태공원').sightings[0].scientificName, 'Turdus naumanni');
   assert.deepEqual(list.find(card => card.area === '수도권').kinds, ['identification']);
+  // No scientific name is made up for an unlisted or unidentified name.
+  const unlisted = list.flatMap(card => card.sightings).filter(s => ['대륙솔새', '솔새류', 'Orthornis novus'].includes(s.species));
+  assert.equal(unlisted.length, 3);
+  assert.ok(unlisted.every(s => !('scientificName' in s)));
   // Raw names are preserved in the report; the official taxa stay untouched.
   assert.equal(f.db.count("SELECT COUNT(*) AS n FROM reports WHERE species='대륙솔새' AND note='대륙솔새 추정 개체'"), 1);
   assert.equal(f.db.count('SELECT COUNT(*) AS n FROM sightings WHERE taxon_id IS NOT NULL'), 0);
@@ -653,16 +657,21 @@ test('미확정·미등재·미동정 제보도 게시하고, 보호종 가능�
 
 test('이슈 성격별 유효기간을 적용하고 최초·최종 관찰일을 내려주며, 신규 0건에도 기존 카드를 유지한다', async t => {
   const f = fixture(t);
-  await f.submit({ name: '노랑지빠귀', site: '2' });        // rare: 14 days
+  await f.submit({ name: '노랑지빠귀', site: '2' });        // not in the familiar list → notable, not rare: 14 days
   await f.submit({ name: '까치', site: '3' });              // seasonal: 30 days
   await f.submit({ name: '청둥오리', site: '4' });          // wintering (Nov–Feb): 60 days
   await f.run();
   const byArea = new Map((await cards(f)).map(card => [card.area, card]));
-  assert.deepEqual([...byArea].map(([area, card]) => [area, card.kinds, card.activeThrough]).sort(), [
-    ['시험 지역 2', ['rare'], '2026-12-10'],
+  const expected = [
+    ['시험 지역 2', ['notable'], '2026-12-10'],
     ['시험 지역 3', ['seasonal'], '2026-12-26'],
     ['시험 지역 4', ['wintering'], '2027-01-25'],
-  ]);
+  ];
+  assert.deepEqual([...byArea].map(([area, card]) => [area, card.kinds, card.activeThrough]).sort(), expected);
+  // A report row stored as 'rare' by the 2026-11-30 Worker is shown as notable; the ledger row is left as it is.
+  f.db.sqlite.prepare("UPDATE birding_issue_entries SET issue_kind='rare' WHERE site_id='2'").run();
+  assert.deepEqual((await cards(f)).map(card => [card.area, card.kinds, card.activeThrough]).sort(), expected);
+  assert.equal(f.db.count("SELECT COUNT(*) AS n FROM birding_issue_entries WHERE site_id='2' AND issue_kind='rare'"), 1);
   assert.deepEqual([byArea.get('시험 지역 2').firstObservedOn, byArea.get('시험 지역 2').lastObservedOn], [today, today]);
   f.advance(5);
   await f.submit({ name: '노랑지빠귀', site: '2' });
