@@ -24,7 +24,7 @@ import { applicationDb, first } from "./canonical/data.js";
 import { locationEvidenceColumns } from "./location-evidence.js";
 import { AUTO_DECISION_SQL, holdReasonsOf, unverifiedState } from "./autopublic.js";
 import { identificationStatus, verifiedTaxonSql } from "./birding-issues.js";
-import { ISSUE_SOURCE_ID, storeIssueSource, withdrawIssueSource } from "./birding-issue-sources.js";
+import { DISCOVERED_SOURCE_ID, ISSUE_SOURCE_ID, storeIssueSource, withdrawIssueSource } from "./birding-issue-sources.js";
 
 // link  : 이 제보의 이력을 다른 지점에 붙인다(종 목록은 읽을 때 합치므로 원본을 고쳐 쓰지 않는다).
 // unlink: 연결을 끊어 다시 자기 점을 갖게 한다.
@@ -194,19 +194,34 @@ export async function handleRequest(request, env) {
       return jsonResponse(request, env, await adminUsage({ EVENTS_DB: env.EVENTS_DB, REPORTS_DB: database(env) }), 200, { "Cache-Control": "no-store" });
     }
     if (request.method === 'GET' && url.pathname === '/admin/api/birding-issues/runs') {
-      const result = await database(env).prepare(`SELECT run_day,finished_at,status,new_count,updated_count,
-        ended_count,failed_count,error_code FROM birding_issue_runs ORDER BY finished_at DESC,id DESC LIMIT 50`).all();
-      return jsonResponse(request, env, { ok: true, runs: result.results }, 200, { 'Cache-Control': 'no-store' });
+      const result = await database(env).prepare(`SELECT id,run_day,started_at,finished_at,status,candidate_count,
+        new_count,updated_count,corrected_count,ended_count,duplicate_count,failed_count,error_code,source_results
+        FROM birding_issue_runs ORDER BY finished_at DESC,id DESC LIMIT 50`).all();
+      const runs = result.results.map(({ source_results, ...run }) => {
+        let sources = null;
+        try { sources = JSON.parse(source_results); } catch {}
+        return { ...run, sources };
+      });
+      return jsonResponse(request, env, { ok: true, runs }, 200, { 'Cache-Control': 'no-store' });
+    }
+    const SOURCE_COLUMNS = `id,external_id,region,species,scientific_name,original_name,identification,series_id,source,
+      source_url,observed_on,source_published_at,source_updated_at,issue_kind,corrects_id,reviewed_at,reviewed_by,withdrawn_at`;
+    if (request.method === 'GET' && url.pathname === '/admin/api/birding-issues/sources') {
+      // Latest 100 records (reviewed and discovered), withdrawn ones included, for review and correction.
+      const result = await database(env).prepare(`SELECT ${SOURCE_COLUMNS} FROM birding_issue_sources
+        ORDER BY reviewed_at DESC,id DESC LIMIT 100`).all();
+      return jsonResponse(request, env, { ok: true, sources: result.results }, 200, { 'Cache-Control': 'no-store' });
     }
     const sourceId = url.pathname.startsWith('/admin/api/birding-issues/sources/')
       ? url.pathname.slice('/admin/api/birding-issues/sources/'.length) : '';
-    if (request.method === 'GET' && ISSUE_SOURCE_ID.test(sourceId)) {
-      const source = await database(env).prepare(`SELECT id,region,species,identification,series_id,source,
-        source_url,observed_on,reviewed_at,withdrawn_at FROM birding_issue_sources WHERE id=?`).bind(sourceId).first();
+    const knownSource = ISSUE_SOURCE_ID.test(sourceId) || DISCOVERED_SOURCE_ID.test(sourceId);
+    if (request.method === 'GET' && knownSource) {
+      const source = await database(env).prepare(`SELECT ${SOURCE_COLUMNS} FROM birding_issue_sources WHERE id=?`).bind(sourceId).first();
       if (!source) throw new WorkerError('NOT_FOUND', '등록된 이슈 자료를 찾을 수 없습니다.', 404);
       return jsonResponse(request, env, { ok: true, source }, 200, { 'Cache-Control': 'no-store' });
     }
-    if (ISSUE_SOURCE_ID.test(sourceId) && ['PUT', 'DELETE'].includes(request.method)) {
+    // PUT registers or corrects a reviewed record; DELETE also withdraws a discovered one.
+    if ((request.method === 'PUT' && ISSUE_SOURCE_ID.test(sourceId)) || (request.method === 'DELETE' && knownSource)) {
       const origin = request.headers.get('Origin');
       if (origin && origin !== url.origin) throw new WorkerError('ORIGIN_NOT_ALLOWED', '허용되지 않은 요청 출처입니다.', 403);
       if (!await assertWriteGate(env, 'admin')) {

@@ -4156,7 +4156,11 @@ function renderNoticeItems(items){
 
 var birdingIssueExpiryTimer=0;
 var birdingIdentificationLabels={
-  confirmed:'동정 확인',reported:'제보 종명',tentative:'추정',unidentified:'미확인'
+  confirmed:'확정',reported:'제보 종명',reviewing:'검토 중',tentative:'추정',unidentified:'미확인'
+};
+var birdingIssueKindLabels={
+  rare:'희귀조 출현',migration:'철새 이동·도래',wintering:'월동 개체군',seasonal:'계절 탐조 정보',
+  identification:'동정 관련',research:'조류 연구·생태 소식'
 };
 function setBirdingIssues(issues){
   clearTimeout(birdingIssueExpiryTimer);
@@ -4174,6 +4178,15 @@ function setBirdingIssues(issues){
     var updatedOn=dayPattern.test(issue.updatedOn)&&issue.updatedOn>=issue.publishedOn&&issue.updatedOn<=today
       ?issue.updatedOn:issue.publishedOn;
     var names=sightings.map(function(row){return row.species;});
+    var labels=sightings.map(function(row){
+      return row.species+(typeof row.scientificName==='string'&&row.scientificName?' ('+row.scientificName+')':'');
+    });
+    var lastSeen=sightings.reduce(function(day,row){return row.observedOn>day?row.observedOn:day;},'');
+    if(dayPattern.test(issue.lastObservedOn)&&issue.lastObservedOn<=today&&issue.lastObservedOn>lastSeen)lastSeen=issue.lastObservedOn;
+    var firstSeen=dayPattern.test(issue.firstObservedOn)&&issue.firstObservedOn<=lastSeen?issue.firstObservedOn:null;
+    var ago=Math.round((Date.parse(today+'T00:00:00Z')-Date.parse(lastSeen+'T00:00:00Z'))/86400000);
+    var kinds=Array.isArray(issue.kinds)?issue.kinds.filter(function(kind){return Object.hasOwn(birdingIssueKindLabels,kind);})
+      .map(function(kind){return birdingIssueKindLabels[kind];}):[];
     var observations=sightings.flatMap(function(row){
       var fallback={observedOn:row.observedOn,source:'전국탐조지도 공개 승인 제보',identification:'reported'};
       var records=Array.isArray(row.observations)?row.observations.filter(function(record){
@@ -4193,7 +4206,9 @@ function setBirdingIssues(issues){
     return [{
       title:issue.area+' · '+names.slice(0,2).join(', ')+(names.length>2?' 외 '+(names.length-2)+'종':''),
       start:issue.publishedOn,
-      content:['출현종: '+names.join(', '),'탐조 지역: '+issue.area,'최종 갱신일: '+updatedOn,
+      content:['출현종: '+labels.join(', '),'탐조 지역: '+issue.area,'최종 갱신일: '+updatedOn,
+        (firstSeen?'최초 관찰일: '+firstSeen+' · ':'')+'최종 관찰일: '+lastSeen+(ago>0?' ('+ago+'일 전 관찰, 현재 출현 여부 미확인)':' (오늘 관찰)'),
+        '이슈 유형: '+(kinds.length?kinds.join(', '):'탐조 소식'),
         '실제 관찰일: '+observations.join('\n'),
         '대중교통: '+(typeof issue.transit==='string'?issue.transit:'미확인'),
         '주차정보: '+(typeof issue.parking==='string'?issue.parking:'미확인'),

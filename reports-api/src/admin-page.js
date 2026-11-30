@@ -296,12 +296,12 @@ function sightingsHtml(r){
 function identificationHtml(r){
   var list=r.identification||[];
   if(!list.length)return '';
-  return '<div class="identification"><label>종별 동정 확인 (탐조 이슈 게시 기준)</label>'+list.map(function(x){
+  return '<div class="identification"><label>종별 동정 확인 (탐조 이슈 ‘확정’ 표시용 · 게시 조건 아님)</label>'+list.map(function(x){
     var state=x.protected?'<span class="badge pending">보호종 · 이슈 비공개</span>'
       :!x.official?''
       :!x.required?'<span class="badge approved">동정 확인 불필요(일반종)</span>'
       :x.verified?'<span class="badge approved">동정 확인됨</span>'
-      :'<span class="badge pending">동정 확인 필요</span>';
+      :'<span class="badge pending">동정 확인 전 · 이슈에는 제보 종명으로 게시</span>';
     var box=x.required&&x.single&&x.sightingId&&x.taxonId
       ?'<label class="idRow"><input type="checkbox" class="f-ident" data-sighting="'+esc(x.sightingId)+'" data-taxon="'+esc(x.taxonId)+'" data-was="'+(x.verified?'1':'0')+'"'+(x.verified?' checked':'')+'> 실제 개체 동정 확인</label>':'';
     return '<div class="idItem"><b>'+esc(x.name)+'</b>'
