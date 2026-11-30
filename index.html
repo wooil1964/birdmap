@@ -4160,22 +4160,24 @@ var birdingIdentificationLabels={
 };
 function setBirdingIssues(issues){
   clearTimeout(birdingIssueExpiryTimer);
-  var today=todayString(),nextExpiry=null;
+  var today=todayString(),nextExpiry=null,dayPattern=/^\d{4}-\d{2}-\d{2}$/;
   loadedNotices=issues.flatMap(function(issue){
     if(!issue||typeof issue.area!=='string'||!issue.area.trim()||!Array.isArray(issue.sightings)||
-      !/^\d{4}-\d{2}-\d{2}$/.test(issue.publishedOn)||issue.publishedOn>today)return [];
+      !dayPattern.test(issue.publishedOn)||issue.publishedOn>today)return [];
+    var activeThrough=dayPattern.test(issue.activeThrough)?issue.activeThrough:null;
     var sightings=issue.sightings.filter(function(row){
-      return row&&typeof row.species==='string'&&row.species&&/^\d{4}-\d{2}-\d{2}$/.test(row.observedOn)&&
-        row.observedOn<=today&&/^\d{4}-\d{2}-\d{2}$/.test(row.expiresOn)&&row.expiresOn>=today;
+      if(!row||typeof row.species!=='string'||!row.species||!dayPattern.test(row.observedOn)||row.observedOn>today)return false;
+      var expiry=activeThrough||row.expiresOn;
+      return dayPattern.test(expiry)&&expiry>=today;
     });
     if(!sightings.length)return [];
-    var updatedOn=/^\d{4}-\d{2}-\d{2}$/.test(issue.updatedOn)&&issue.updatedOn>=issue.publishedOn&&issue.updatedOn<=today
+    var updatedOn=dayPattern.test(issue.updatedOn)&&issue.updatedOn>=issue.publishedOn&&issue.updatedOn<=today
       ?issue.updatedOn:issue.publishedOn;
     var names=sightings.map(function(row){return row.species;});
     var observations=sightings.flatMap(function(row){
       var fallback={observedOn:row.observedOn,source:'전국탐조지도 공개 승인 제보',identification:'reported'};
       var records=Array.isArray(row.observations)?row.observations.filter(function(record){
-        return record&&/^\d{4}-\d{2}-\d{2}$/.test(record.observedOn)&&record.observedOn<=today&&
+        return record&&dayPattern.test(record.observedOn)&&record.observedOn<=today&&
           typeof record.source==='string'&&record.source&&Object.hasOwn(birdingIdentificationLabels,record.identification);
       }):[];
       return (records.length?records:[fallback]).map(function(record){
@@ -4184,7 +4186,10 @@ function setBirdingIssues(issues){
         return row.species+' '+record.observedOn+' · 동정 상태 '+status+' · 출처 '+record.source;
       });
     });
-    sightings.forEach(function(row){if(!nextExpiry||row.expiresOn<nextExpiry)nextExpiry=row.expiresOn;});
+    sightings.forEach(function(row){
+      var expiry=activeThrough||row.expiresOn;
+      if(!nextExpiry||expiry<nextExpiry)nextExpiry=expiry;
+    });
     return [{
       title:issue.area+' · '+names.slice(0,2).join(', ')+(names.length>2?' 외 '+(names.length-2)+'종':''),
       start:issue.publishedOn,

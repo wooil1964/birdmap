@@ -23,6 +23,8 @@ const nonce = '1'.repeat(32);
 const migration = readFileSync(new URL('../migrations/0009_birding_issues.sql', import.meta.url), 'utf8');
 const taxaMigration = readFileSync(new URL('../migrations/0010_official_taxa.sql', import.meta.url), 'utf8');
 const updatesMigration = readFileSync(new URL('../migrations/0011_birding_issue_updates.sql', import.meta.url), 'utf8');
+const withoutLegacyDeadlines = cards => cards.map(card => ({ ...card,
+  sightings: card.sightings.map(({ expiresOn, ...row }) => row) }));
 
 function fixture(t, { migrate = true, enabled = true, taxa = false } = {}) {
   t.mock.timers.enable({ apis: ['Date'], now });
@@ -186,7 +188,7 @@ test('계절종, 검토된 무리, 별도 검증 희귀종을 우선하고 당�
 
   t.mock.timers.setTime(now.getTime() + 86400000);
   const nextDay = await (await f.read()).json();
-  assert.deepEqual(nextDay.birdingIssues, body.birdingIssues);
+  assert.deepEqual(withoutLegacyDeadlines(nextDay.birdingIssues), withoutLegacyDeadlines(body.birdingIssues));
 });
 
 test('중복은 막고 후속 관찰은 기존 카드에 누적하며 새 관찰이 없으면 유지한다', async t => {
@@ -198,6 +200,11 @@ test('중복은 막고 후속 관찰은 기존 카드에 누적하며 새 관찰
   const post = (await (await f.read()).json()).birdingIssues[0];
   assert.equal(post.sightings.length, 1);
   assert.equal(post.sightings[0].species, '까치');
+  assert.equal(post.activeThrough, '2026-12-26');
+  const legacyDelay = Date.parse(post.sightings[0].expiresOn + 'T00:00:00+09:00') + 86400000
+    - Date.parse(today + 'T00:00:00+09:00');
+  assert.ok(legacyDelay > 0 && legacyDelay < 2147483647);
+  assert.equal(f.db.sqlite.prepare('SELECT expires_on FROM birding_issue_entries').get().expires_on, '2026-12-03');
   assert.match(post.transit, /하단역/);
   assert.match(post.parking, /공영주차장/);
   assert.match(post.caution, /지정 관찰로/);
@@ -207,7 +214,7 @@ test('중복은 막고 후속 관찰은 기존 카드에 누적하며 새 관찰
   await f.submit({ name: '까치', date: today });
   await f.run();
   assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 1);
-  assert.deepEqual((await (await f.read()).json()).birdingIssues, [post]);
+  assert.deepEqual(withoutLegacyDeadlines((await (await f.read()).json()).birdingIssues), withoutLegacyDeadlines([post]));
 
   f.advance(6);
   await f.submit({ name: '까치' });
@@ -224,7 +231,7 @@ test('중복은 막고 후속 관찰은 기존 카드에 누적하며 새 관찰
 
   f.advance(7);
   await f.run();
-  assert.deepEqual((await (await f.read()).json()).birdingIssues, supplemented);
+  assert.deepEqual(withoutLegacyDeadlines((await (await f.read()).json()).birdingIssues), withoutLegacyDeadlines(supplemented));
 
   f.advance(36);
   await f.run();
@@ -276,7 +283,7 @@ test('실행 기록 저장까지 성공해야 발행하며 실패 시 기존 카
   await f.submit();
   f.db.sqlite.exec("CREATE TRIGGER fail_issue_success BEFORE INSERT ON birding_issue_runs WHEN NEW.status='success' BEGIN SELECT RAISE(ABORT,'fixture'); END;");
   await assert.rejects(f.run(), /BIRDING_ISSUES_SCHEDULE_FAILED/);
-  assert.deepEqual((await (await f.read()).json()).birdingIssues, before);
+  assert.deepEqual(withoutLegacyDeadlines((await (await f.read()).json()).birdingIssues), withoutLegacyDeadlines(before));
   assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 1);
   assert.equal(f.db.count("SELECT COUNT(*) AS n FROM birding_issue_runs WHERE status='failed' AND failed_count=1"), 1);
   f.db.sqlite.exec('DROP TRIGGER fail_issue_success');
@@ -370,7 +377,7 @@ test('공식 확인 필드만 표시하고, 안내 확인 기한을 넘기면 �
   await f.submit({ site: '116' });
   await f.run();
   const after = (await (await f.read()).json()).birdingIssues;
-  assert.deepEqual(Object.keys(after[0]).sort(), ['area', 'publishedOn', 'sightings', 'updatedOn']);
+  assert.deepEqual(Object.keys(after[0]).sort(), ['activeThrough', 'area', 'publishedOn', 'sightings', 'updatedOn']);
 });
 
 test('승인 철회와 위치 보호를 재검증하고 운영 긴급 차단을 따른다', async t => {

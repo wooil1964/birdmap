@@ -229,7 +229,9 @@ function planObservations(fresh, activeCards, today) {
       if (species.size >= MAX_CARD_SPECIES) return false;
       species.add(entry.species);
       return true;
-    }).map((entry, speciesOrder) => ({ ...entry, regionOrder, speciesOrder, expiresOn: expiration(entry.observedOn) }));
+    // The persisted expires_on belongs to the 0009 reader used on rollback.
+    }).map((entry, speciesOrder) => ({ ...entry, regionOrder, speciesOrder,
+      expiresOn: dayFrom(entry.observedOn, SIGHTING_WINDOW_DAYS - 1) }));
   });
 }
 
@@ -374,11 +376,16 @@ export function birdingIssuePayload(result, today) {
       if (row.publishedOn > updatedOn) updatedOn = row.publishedOn;
       if (row.observedOn > latestObservation) latestObservation = row.observedOn;
     }
-    const expiresOn = expiration(latestObservation);
+    const activeThrough = expiration(latestObservation);
+    // Cached Pages clients schedule directly from expiresOn with a signed
+    // 32-bit timer. Keep that field within 24 KST days of a fresh response.
+    // The existing publication refresh re-reads the list at each KST midnight.
+    const legacyLimit = dayFrom(today, 23);
+    const expiresOn = activeThrough < legacyLimit ? activeThrough : legacyLimit;
     const sightings = [...species.values()].map(({ species, observations }) => {
       observations.sort((a, b) => b.observedOn.localeCompare(a.observedOn));
       return { species, observedOn: observations[0].observedOn, expiresOn, observations: observations.slice(0, MAX_DISPLAY_OBSERVATIONS) };
     });
-    return { area: group.area, publishedOn: group.publishedOn, updatedOn, sightings, ...info };
+    return { area: group.area, publishedOn: group.publishedOn, updatedOn, activeThrough, sightings, ...info };
   }).sort((a, b) => b.updatedOn.localeCompare(a.updatedOn) || b.publishedOn.localeCompare(a.publishedOn));
 }

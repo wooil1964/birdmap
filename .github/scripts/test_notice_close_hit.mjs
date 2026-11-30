@@ -156,12 +156,12 @@ test('자동 이슈는 기존 패널에 출처, 관찰 이력, 동정 상태와 
             {species:'까치',observedOn:'2026-11-22',expiresOn:'2026-11-28'}
           ]};
         });
-        issues.unshift({area:'수도권',publishedOn:'2026-11-21',updatedOn:today,sightings:[
-          {species:'Orthornis novus',observedOn:today,expiresOn:'2026-12-26',observations:[
+        issues.unshift({area:'수도권',publishedOn:'2026-11-21',updatedOn:today,activeThrough:'2026-12-26',sightings:[
+          {species:'Orthornis novus',observedOn:today,expiresOn:today,observations:[
             {observedOn:today,identification:'tentative',taxonomyStatus:'unlisted',source:'관리자가 확인한 외부 공개 자료'},
             {observedOn:'2026-11-22',identification:'tentative',taxonomyStatus:'unlisted',source:'관리자가 확인한 외부 공개 자료'}
           ]},
-          {species:'미동정 조류',observedOn:today,expiresOn:'2026-12-26',observations:[
+          {species:'미동정 조류',observedOn:today,expiresOn:today,observations:[
             {observedOn:today,identification:'unidentified',taxonomyStatus:'unidentified',source:'관리자가 확인한 외부 공개 자료'}
           ]}
         ]});
@@ -205,6 +205,7 @@ test('자동 이슈는 기존 패널에 출처, 관찰 이력, 동정 상태와 
       assert.match(result.before.text, /대중교통: 미확인\s+주차정보: 미확인\s+주의정보: 미확인/);
       assert.doesNotMatch(result.expired.text, /청둥오리/);
       assert.match(result.expired.text, /까치 2026-11-22/);
+      assert.match(result.expired.text, /Orthornis novus/);
       assert.equal(result.cleared.count, 0);
       assert.equal(result.cleared.cards, 0);
       assert.match(result.cleared.text, /현재 게시 중인 탐조 이슈가 없습니다/);
