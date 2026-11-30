@@ -177,6 +177,11 @@ test('자동 이슈는 기존 패널에 출처, 관찰 이력, 동정 상태와 
           ]},
           {species:'미동정 조류',observedOn:today,expiresOn:today,observations:[
             {observedOn:today,identification:'unidentified',taxonomyStatus:'unidentified',source:'관리자가 확인한 외부 공개 자료'}
+          ]},
+          // 같은 종의 관찰일마다 동정 상태가 다르다(최신순으로 내려온다).
+          {species:'노랑눈썹솔새',observedOn:today,expiresOn:today,observations:[
+            {observedOn:today,identification:'confirmed',taxonomyStatus:'listed',source:'관리자가 확인한 외부 공개 자료'},
+            {observedOn:'2026-11-26',identification:'tentative',taxonomyStatus:'listed',source:'관리자가 확인한 외부 공개 자료'}
           ]}
         ]});
         publicationFetch=function(path){request=path;return Promise.resolve({ok:true,sites:[],birdingIssues:issues});};
@@ -216,7 +221,9 @@ test('자동 이슈는 기존 패널에 출처, 관찰 이력, 동정 상태와 
       assert.match(result.before.text, /출현종:\s*· 대륙솔새 \[추정 · 국내 공식 목록 미등재\] · 2026-11-24\s*· 노랑지빠귀 \(Turdus naumanni\) \[커뮤니티 동정 확인\] · 2026-11-20\s*· Orthornis novus \[검토 중 · 국내 공식 목록 미등재\] · 2026-11-23\s*관찰일: 2026-11-20 ~ 2026-11-24/);
       assert.match(result.before.text, /출처: 전국탐조지도 공개 승인 제보 · iNaturalist 공개 관찰/);
       assert.doesNotMatch(result.before.text, /희귀조 출현/);
-      assert.match(result.before.text, /출현종:\s*· Orthornis novus \[추정 · 국내 공식 목록 미등재\] · 2026-11-27, 2026-11-22\s*· 미동정 조류 \[미확인\] · 2026-11-27\s*관찰일: 2026-11-22 ~ 2026-11-27 \(오늘 관찰\)\s*이슈 유형: 동정 관련\s*출처: 관리자가 확인한 외부 공개 자료\s*최종 갱신일: 2026-11-27/);
+      // A later confirmation does not overwrite an earlier observation's status: each day keeps its own.
+      assert.match(result.before.text, /출현종:\s*· Orthornis novus \[추정 · 국내 공식 목록 미등재\] · 2026-11-22, 2026-11-27\s*· 미동정 조류 \[미확인\] · 2026-11-27\s*· 노랑눈썹솔새 · 2026-11-26\(추정\), 2026-11-27\(확정\)\s*관찰일: 2026-11-22 ~ 2026-11-27 \(오늘 관찰\)\s*이슈 유형: 동정 관련\s*출처: 관리자가 확인한 외부 공개 자료\s*최종 갱신일: 2026-11-27/);
+      assert.doesNotMatch(result.before.text, /노랑눈썹솔새 \[/);
       // No kind, no update and one source: no filler lines.
       assert.match(result.before.text, /출현종:\s*· 청둥오리 \[제보 종명\] · 2026-11-21\s*· 까치 \[제보 종명\] · 2026-11-22\s*관찰일: 2026-11-22 \(5일 전 관찰, 현재 출현 여부 미확인\)\s*출처: 전국탐조지도 공개 승인 제보\s*(?:시험 지역|$)/);
       assert.doesNotMatch(result.before.text, /관찰 기록:/);

@@ -3,7 +3,7 @@ import { OFFICIAL_BIRD_NAMES } from './official-bird-names.js';
 import { identifyBird } from './bird-names.js';
 import { ISSUE_KIND_DAYS, ISSUE_REGIONS, editorialSighting, regionOfSido, scientificSpecies } from './birding-issue-sources.js';
 import {
-  MAX_SPECIES, isLocationHidden, isLocationRestricted, isProtectedSpeciesReport,
+  MAX_SPECIES, containsProtectedName, isLocationHidden, isLocationRestricted, isProtectedSpeciesReport,
   reportBreedingStatus, parseSpeciesItems,
 } from './shared.js';
 
@@ -167,7 +167,8 @@ function eligibleSightings(row) {
   // Treat the whole report as sensitive if it contains a protected or
   // breeding-related co-sighting, even if another species would qualify.
   const raw = JSON.parse(row.location_input);
-  const consent = raw?.birdingIssuesConsent === true ||
+  const explicit = raw?.birdingIssuesConsent === true;
+  const consent = explicit ||
     (raw?.birdingIssuesConsent === undefined && typeof row.submitted_at === 'string' && row.submitted_at < ISSUE_OPTION_SINCE);
   const text = [row.species, row.note, raw?.species, raw?.note].join(' ');
   if (!consent || raw.hideLocation === true || isLocationHidden(row) ||
@@ -190,7 +191,8 @@ function eligibleSightings(row) {
     if (sighting.state !== 'single' || typeof sighting.name !== 'string') return [];
     const official = catalogName(sighting.name);
     const key = official ?? sighting.name;
-    if (!names.includes(key) || identified.has(key)) return [];
+    // Like a protected co-sighting, an unlisted name containing a protected one hides the whole report.
+    if (!names.includes(key) || identified.has(key) || (!official && containsProtectedName(key))) return [];
     const scientificName = official ? scientificNames.get(official)
       : scientificSpecies.test(sighting.name) ? sighting.name : null;
     const confirmed = !!official && sighting.verifiedTaxon === official + '\t' + scientificName;
@@ -198,7 +200,9 @@ function eligibleSightings(row) {
       : !official && unidentifiedName.test(key) ? 'unidentified'
       : uncertain ? 'tentative' : official ? 'reported' : 'reviewing';
     const detailed = !!official && ['confirmed', 'reported'].includes(identification);
-    if (!detailed && !region) continue;
+    // A report from before the opt-in existed reuses only what the map already
+    // published: an official name at its registered site and the day (README).
+    if (!detailed && (!explicit || !region)) continue;
     const notable = !ROUTINE_SPECIES.has(key);
     const seasonal = winterSpecies.has(key) && (month >= 11 || month <= 2);
     // Only a separately reviewed lower bound or exact count is a flock signal.
@@ -423,15 +427,22 @@ export function birdingIssueStatement(db, today) {
     .bind(today, dayFrom(today, -LEDGER_DAYS));
 }
 
+// 'rare' is shown only when an admin designated it on a reviewed source. A ledger
+// 'rare' written as a default (reports before 2026-12-01, or a source saved
+// without a kind) is shown as notable; the ledger row and its 14-day expiry stay.
+const shownKind = (ledgerKind, designated) => ledgerKind === 'rare' && designated !== 'rare' ? 'notable' : ledgerKind;
+
 function publicObservations(ledger) {
   return ledger.flatMap(row => {
     const base = { siteId: row.ledger_site, speciesKey: row.published_species, startedOn: row.started_on,
-      publishedOn: row.published_on, observedOn: row.observation_day, kind: row.ledger_kind };
+      publishedOn: row.published_on, observedOn: row.observation_day, kind: shownKind(row.ledger_kind, null) };
     if (row.editorial !== null) {
-      const item = editorialSighting(JSON.parse(row.editorial));
+      const editorial = JSON.parse(row.editorial);
+      const item = editorialSighting(editorial);
       if (!item || item.key !== row.published_species) return [];
       const { area, species, source, identification, taxonomyStatus, scientificName } = item;
-      return [{ ...base, area, species, source, identification, taxonomyStatus, scientificName }];
+      return [{ ...base, kind: shownKind(row.ledger_kind, editorial.issue_kind), area, species, source, identification,
+        taxonomyStatus, scientificName }];
     }
     // A regional row stays regional even if the sighting is now confirmed; a
     // site row is hidden once the sighting must be regional.
@@ -441,9 +452,7 @@ function publicObservations(ledger) {
     if (!sighting) return [];
     return [{ ...base, area: regional ? ISSUE_REGIONS.get(sighting.region) : row.site_name, species: sighting.key,
       source: '전국탐조지도 공개 승인 제보', identification: sighting.identification,
-      taxonomyStatus: sighting.taxonomyStatus, scientificName: sighting.scientificName,
-      // Report rows stored as 'rare' before 2026-12-01 had no rarity evidence (same 14-day expiry).
-      ...(row.ledger_kind === 'rare' ? { kind: 'notable' } : {}) }];
+      taxonomyStatus: sighting.taxonomyStatus, scientificName: sighting.scientificName }];
   });
 }
 

@@ -1,6 +1,7 @@
 import { identifyBird } from './bird-names.js';
+import { BIRD_NAME_TABLE } from './official-bird-aliases.js';
 import { OFFICIAL_BIRD_NAMES } from './official-bird-names.js';
-import { WorkerError, isProtectedSpeciesReport, kstDateString } from './shared.js';
+import { WorkerError, containsProtectedName, isProtectedSpeciesReport, kstDateString } from './shared.js';
 
 // This list is the entire public location vocabulary for reviewed external leads.
 export const ISSUE_REGIONS = new Map([
@@ -35,7 +36,10 @@ export const ISSUE_SOURCE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 // inat-<observation>-<taxon>-<quality grade>-<observed yyyymmdd>: one row per identification version.
 export const DISCOVERED_SOURCE_ID = /^inat-\d{1,12}-\d{1,12}-(?:research|needs_id)-\d{8}$/;
 export const scientificSpecies = /^[A-Z][a-z]{1,23} [a-z][a-z-]{1,26}$/;
+// A Korean name outside the official list (for example 대륙솔새), kept as written.
+const unlistedKoreanName = /^[가-힣]{2,20}$/;
 const officialNames = new Set(OFFICIAL_BIRD_NAMES);
+const kosScientific = new Map(BIRD_NAME_TABLE.map(([name, scientific]) => [name, scientific]));
 // The KOS 2025 Korean name for a name or synonym, or null. AviList-only keys
 // (for example "pica pica") are not Korean list names.
 export function officialKey(name) {
@@ -68,10 +72,15 @@ export function editorialSighting(row) {
   if (row.series_id !== null || !['confirmed', 'tentative'].includes(identification)) return null;
   const official = officialKey(name);
   if (official && name !== official) return null; // store the canonical Korean spelling when available
-  if (!official && !scientificSpecies.test(name)) return null;
+  if (!official && ((!scientificSpecies.test(name) && !unlistedKoreanName.test(name)) || containsProtectedName(name))) return null;
   if (isProtectedSpeciesReport({ species: [name, ...(scientificName ? [scientificName] : [])] })) return null;
+  // An official name shows only its KOS scientific name, and only when the source
+  // gave that same name; a different one (wrong or another taxonomy) is omitted.
+  // An unlisted name keeps the reviewed one unless it is an official species'.
+  const shownScientific = official ? (scientificName === kosScientific.get(official) ? scientificName : null)
+    : scientificSpecies.test(name) ? name : scientificName && !officialKey(scientificName) ? scientificName : null;
   // A discovered research-grade record is a community identification, not a confirmed one.
-  return { area, species: name, key: name, scientificName: scientificName ?? (official ? null : name),
+  return { area, species: name, key: name, scientificName: shownScientific,
     identification: source.automatic && identification === 'confirmed' ? 'community' : identification,
     taxonomyStatus: official ? 'listed' : 'unlisted', source: source.label,
     kind: kind ?? (identification === 'tentative' ? 'identification' : 'notable') };
