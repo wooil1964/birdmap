@@ -157,11 +157,11 @@ test('자동 이슈는 기존 패널에 출처, 관찰 이력, 동정 상태와 
           ]};
         });
         issues.unshift({area:'경상권',publishedOn:today,updatedOn:today,firstObservedOn:'2026-11-20',lastObservedOn:'2026-11-24',
-          activeThrough:'2026-12-07',kinds:['rare','migration','unknown-kind'],sightings:[
+          activeThrough:'2026-12-07',kinds:['notable','migration','unknown-kind'],sightings:[
           {species:'대륙솔새',observedOn:'2026-11-24',expiresOn:'2026-12-07',observations:[
             {observedOn:'2026-11-24',identification:'tentative',taxonomyStatus:'unlisted',source:'전국탐조지도 공개 승인 제보'}]},
           {species:'노랑지빠귀',scientificName:'Turdus naumanni',observedOn:'2026-11-20',expiresOn:'2026-12-07',observations:[
-            {observedOn:'2026-11-20',identification:'confirmed',taxonomyStatus:'listed',source:'iNaturalist 공개 관찰'}]},
+            {observedOn:'2026-11-20',identification:'community',taxonomyStatus:'listed',source:'iNaturalist 공개 관찰'}]},
           {species:'Orthornis novus',observedOn:'2026-11-23',expiresOn:'2026-12-07',observations:[
             {observedOn:'2026-11-23',identification:'reviewing',taxonomyStatus:'unlisted',source:'전국탐조지도 공개 승인 제보'}]}
         ]});
@@ -205,11 +205,12 @@ test('자동 이슈는 기존 패널에 출처, 관찰 이력, 동정 상태와 
       assert.equal(result.before.cards, 8);
       // Recency is explicit so a past record is not read as a bird present now.
       assert.match(result.before.text, /최초 관찰일: 2026-11-20 · 최종 관찰일: 2026-11-24 \(3일 전 관찰, 현재 출현 여부 미확인\)/);
-      assert.match(result.before.text, /이슈 유형: 희귀조 출현, 철새 이동·도래/);
+      assert.match(result.before.text, /이슈 유형: 주목 관찰 기록, 철새 이동·도래/);
       assert.doesNotMatch(result.before.text, /unknown-kind/);
       assert.match(result.before.text, /출현종: 대륙솔새, 노랑지빠귀 \(Turdus naumanni\), Orthornis novus/);
       assert.match(result.before.text, /대륙솔새 2026-11-24 · 동정 상태 추정 · 국내 공식 목록 미등재 · 출처 전국탐조지도 공개 승인 제보/);
-      assert.match(result.before.text, /노랑지빠귀 2026-11-20 · 동정 상태 확정 · 출처 iNaturalist 공개 관찰/);
+      assert.match(result.before.text, /노랑지빠귀 2026-11-20 · 동정 상태 커뮤니티 동정 확인 · 출처 iNaturalist 공개 관찰/);
+      assert.doesNotMatch(result.before.text, /희귀조 출현/);
       assert.match(result.before.text, /Orthornis novus 2026-11-23 · 동정 상태 검토 중 · 국내 공식 목록 미등재/);
       assert.match(result.before.text, /최초 관찰일: 2026-11-22 · 최종 관찰일: 2026-11-27 \(오늘 관찰\)\s*이슈 유형: 동정 관련/);
       assert.match(result.before.text, /최종 관찰일: 2026-11-22 \(5일 전 관찰, 현재 출현 여부 미확인\)\s*이슈 유형: 탐조 소식/);

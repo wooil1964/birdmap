@@ -22,7 +22,7 @@ export function regionOfSido(sido) {
 }
 // Days an observation keeps a card open, by issue kind (README "게시 유효기간").
 export const ISSUE_KIND_DAYS = Object.freeze({
-  rare: 14, migration: 14, identification: 14, seasonal: 30, wintering: 60, research: 90,
+  rare: 14, migration: 14, identification: 14, notable: 14, seasonal: 30, wintering: 60, research: 90,
 });
 const sources = new Map([
   ['nibr', { label: '국립생물자원관', hosts: ['www.nibr.go.kr', 'species.nibr.go.kr'] }],
@@ -70,7 +70,9 @@ export function editorialSighting(row) {
   if (official && name !== official) return null; // store the canonical Korean spelling when available
   if (!official && !scientificSpecies.test(name)) return null;
   if (isProtectedSpeciesReport({ species: [name, ...(scientificName ? [scientificName] : [])] })) return null;
-  return { area, species: name, key: name, scientificName: scientificName ?? (official ? null : name), identification,
+  // A discovered research-grade record is a community identification, not a confirmed one.
+  return { area, species: name, key: name, scientificName: scientificName ?? (official ? null : name),
+    identification: source.automatic && identification === 'confirmed' ? 'community' : identification,
     taxonomyStatus: official ? 'listed' : 'unlisted', source: source.label,
     kind: kind ?? (identification === 'tentative' ? 'identification' : 'rare') };
 }

@@ -772,13 +772,16 @@ test('외부 정보원(iNaturalist)을 매일 조사해 공개 안전 기준을 
   assert.deepEqual([stored.region, stored.species, stored.identification, stored.scientific_name, stored.original_name,
     stored.observed_on, stored.source_published_at, stored.source_updated_at, stored.reviewed_by, stored.issue_kind],
   ['capital', 'Orthornis novus', 'confirmed', 'Orthornis novus', 'Synthetic Warbler', today,
-    '2026-11-26T16:00:00.000Z', '2026-11-26T17:00:00.000Z', 'system:inaturalist', 'rare']);
+    '2026-11-26T16:00:00.000Z', '2026-11-26T17:00:00.000Z', 'system:inaturalist', 'notable']);
   const list = await cards(f);
+  // Research grade is stored as 'confirmed' but shown as a community identification, and
+  // a record seen rarely this week is a notable observation, not a rare bird.
   assert.deepEqual(flat(list).sort(), [
     ['경상권', '노랑지빠귀', 'tentative', 'listed'],
-    ['수도권', 'Orthornis novus', 'confirmed', 'unlisted'],
-    ['수도권', '촉새', 'confirmed', 'listed'],
+    ['수도권', 'Orthornis novus', 'community', 'unlisted'],
+    ['수도권', '촉새', 'community', 'listed'],
   ]);
+  assert.deepEqual(list.map(card => card.kinds).sort(), [['identification'], ['notable']]);
   assert.deepEqual(list.flatMap(card => card.sightings.map(s => s.observations[0].source)), Array(3).fill('iNaturalist 공개 관찰'));
   assert.equal(list.find(card => card.area === '수도권').sightings.find(s => s.species === '촉새').scientificName, 'Schoeniclus spodocephalus');
   assert.doesNotMatch(JSON.stringify(list), /inaturalist\.org|observations\/|Synthetic Warbler|900001|6891/);
@@ -799,9 +802,9 @@ test('외부 정보원(iNaturalist)을 매일 조사해 공개 안전 기준을 
   results = [inat(1), inat(2, { place_ids: [6891, INAT.busan] }, { name: 'Turdus naumanni' })];
   await f.run();
   assert.deepEqual(flat(await cards(f)).sort(), [
-    ['경상권', '노랑지빠귀', 'confirmed', 'listed'],
-    ['수도권', 'Orthornis novus', 'confirmed', 'unlisted'],
-    ['수도권', '촉새', 'confirmed', 'listed'],
+    ['경상권', '노랑지빠귀', 'community', 'listed'],
+    ['수도권', 'Orthornis novus', 'community', 'unlisted'],
+    ['수도권', '촉새', 'community', 'listed'],
   ]);
   assert.equal(f.db.count("SELECT COUNT(*) AS n FROM birding_issue_sources WHERE external_id='inaturalist:2'"), 2);
   assert.equal(f.db.count("SELECT COUNT(*) AS n FROM birding_issue_sources WHERE external_id='inaturalist:2' AND withdrawn_at IS NULL AND corrects_id IS NOT NULL"), 1);

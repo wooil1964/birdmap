@@ -140,6 +140,7 @@ var REPORTS_TURNSTILE_SITE_KEY='<Turnstile 사이트키>';
   | `rare` 희귀조 출현 | 일반종 외·미등재 종(확정·제보 종명) | 14 |
   | `migration` 철새 이동·도래 | 3~5월, 8~10월의 그 밖의 종 | 14 |
   | `identification` 동정 관련 | 추정·검토 중·미확인 | 14 |
+  | `notable` 주목 관찰 기록 | 외부 자동 발굴의 커뮤니티 동정 확인 기록(기록 수가 적다는 것만으로 희귀조라 하지 않는다) | 14 |
   | `seasonal` 계절 탐조 정보 | 그 밖의 종 | 30 |
   | `wintering` 월동 개체군 | 11~2월 계절 관심종 | 60 |
   | `research` 조류 연구·생태 소식 | 관리자 검토 자료에서 `kind: "research"`로 지정 | 90 |
@@ -152,11 +153,11 @@ var REPORTS_TURNSTILE_SITE_KEY='<Turnstile 사이트키>';
 `src/birding-issue-discovery.js`가 07:00 예약 실행 안에서 [iNaturalist API v1](https://api.inaturalist.org/v1/docs/)의 관찰 검색을 하루 1~2회(200건씩 최대 2쪽) 호출한다. 키와 비용이 없고 응답의 모든 필드를 다시 검증한다.
 
 - 조건: 대한민국(place 6891), 조류, 최근 7일, `research`·`needs_id` 등급, 이용 허락 표시가 있는 기록, 야생, 좌표 가림 없음(`geoprivacy`·`taxon_geoprivacy` open, `obscured=false`, `threatened` 아님), 종 단위, 시·도 하나로 특정되는 기록. 알려진 보호종, 설명에 번식·둥지·민감 위치 표현이 있는 기록, 일반종 20종과 이번 주 3건 이상 기록된 공식 종은 제외한다. 하루 최대 20건을 저장한다.
-- 저장: `birding_issue_sources`(`source='inaturalist'`, `reviewed_by='system:inaturalist'`)에 광역권, 종명(공식 국명 또는 학명), 학명, 원문 이름, 관찰일, 자료 게시 시각(`source_published_at`), 자료 최종 갱신 시각(`source_updated_at`), 수집 시각(`reviewed_at`)과 원문 주소를 둔다. 좌표·관찰자·설명·사진은 저장하지 않는다. `research`는 확정, `needs_id`는 추정이다.
+- 저장: `birding_issue_sources`(`source='inaturalist'`, `reviewed_by='system:inaturalist'`)에 광역권, 종명(공식 국명 또는 학명), 학명, 원문 이름, 관찰일, 자료 게시 시각(`source_published_at`), 자료 최종 갱신 시각(`source_updated_at`), 수집 시각(`reviewed_at`)과 원문 주소를 둔다. 좌표·관찰자·설명·사진은 저장하지 않는다. `research`(Research Grade)는 학술적 동정 확정이 아니므로 카드에 ‘커뮤니티 동정 확인’(`community`)으로, `needs_id`는 ‘추정’으로 표시한다. 유형은 ‘주목 관찰 기록’(`notable`) 또는 ‘동정 관련’이다.
 - 동정 변경: 같은 관찰(`external_id`)의 종·등급·관찰일이 바뀌면 새 버전을 `corrects_id`로 연결해 저장하고 이전 버전을 같은 트랜잭션에서 철회한다. 관리자가 철회한 기록은 다시 수집하지 않는다(관리자 `DELETE /admin/api/birding-issues/sources/<id>`).
 - 카드에는 광역권과 ‘iNaturalist 공개 관찰’만 표시한다. 원문 주소·관찰 번호는 관리자 `GET /admin/api/birding-issues/sources`(최근 100건)와 `.../sources/<id>`에서만 본다. 공식 출현종·통계·추천 가점에 들어가지 않는다.
 - 장애: 응답 오류·시간 초과(10초)·형식 오류·D1 쓰기 실패는 정보원 결과에 기록하고 아무것도 쓰지 않는다. 기존 원장·카드와 나머지 정보원의 발행은 그대로 진행한다.
-- 확인하지 못한 점: iNaturalist 이용 약관·API 권장 사용 페이지는 자동 조회가 거부(HTTP 403)되어 이번 작업에서 원문을 확인하지 못했다. 활성화 전 관리자가 비상업 표시·출처 표기 조건을 직접 확인한다.
+- 확인하지 못한 점: iNaturalist 이용 약관·API 권장 사용 페이지는 자동 조회가 거부되고 API 문서(`api.inaturalist.org/v1/docs`)는 본문 없는 스크립트 화면이라 원문을 확인하지 못했다. 2026-11-30 실제 응답의 기록 라이선스는 모두 `cc-by-nc`(비상업·저작자 표시)였다. **이용 조건과 표시 방식(관찰자 표기 필요 여부 포함)을 관리자가 확인하기 전까지 `BIRDING_ISSUES_DISCOVERY_ENABLED`는 `false`로 둔다.**
 - 자동 수집하지 않는 정보원: 국립생물자원관·국립생태원 소식(공개 API 없음, HTML 수집 이용 조건 미확인), eBird(API 키 발급과 계정 생성이 필요해 관리자 승인 대상), GBIF(iNaturalist·eBird 기록을 수 주 늦게 재배포해 중복), 네이처링·한국의 새 관련 커뮤니티(공개 API 없음·이용 조건 미확인). 이 자료는 기존 관리자 검토 등록(아래)으로 넣는다.
 
 ### 외부 공개 자료 검토

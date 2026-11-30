@@ -60,7 +60,7 @@ const uncertainty = /[?？]|추정|미동정|미확인|아마|같음|비슷|동�
 const unidentifiedName = /^(?:미동정|미확인)|(?:류|sp{1,2}\.?)$/i;
 export const SENSITIVE_TEXT = /유조|새끼|이소|번식지|집단번식|비공개|(?:공개|노출)\s*금지|민감\s*위치|출입\s*제한|\b(?:juvenile|fledgling|roost|colony|private|sensitive)\b/i;
 // Editorial priority of an automatically discovered record, by issue kind.
-const DISCOVERED_PRIORITY = { rare: 4, identification: 3, wintering: 2, research: 2, migration: 1, seasonal: 1 };
+const DISCOVERED_PRIORITY = { notable: 4, rare: 4, identification: 3, wintering: 2, research: 2, migration: 1, seasonal: 1 };
 
 const baseEnabled = env => env.REPORTS_PUBLICATION_REQUIRED === 'true' &&
   env.REPORTS_WRITE_MODE === 'CANONICAL_DUAL_WRITE' && env.REPORTS_PUBLIC_READS_CLOSED !== 'true';

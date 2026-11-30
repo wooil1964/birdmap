@@ -75,8 +75,8 @@ try {
     await n('SELECT COUNT(*) n FROM birding_issue_entries') === 3 && await n('SELECT COUNT(*) n FROM birding_issue_entry_changes') === 2,
     { corrected: run.corrected_count, duplicates: run.duplicate_count });
   const day1 = (await cards(day(today, 1))).flatMap(card => card.sightings.map(s => [card.area, s.species, s.observations[0].identification]));
-  check('정정본만 표시(추정 → 확정)', JSON.stringify(day1.sort()) === JSON.stringify([
-    ['경상권', 'Orthornis novus', 'confirmed'], ['경상권', '노랑지빠귀', 'confirmed'], ['수도권', '노랑지빠귀', 'confirmed']].sort()), day1);
+  check('정정본만 표시(추정 → 확정·커뮤니티 동정 확인)', JSON.stringify(day1.sort()) === JSON.stringify([
+    ['경상권', 'Orthornis novus', 'community'], ['경상권', '노랑지빠귀', 'community'], ['수도권', '노랑지빠귀', 'confirmed']].sort()), day1);
   check('실행 이력 JSON 열', JSON.parse(run.source_results).some(item => item.source === 'inaturalist' && item.corrected === 1));
 
   // Manual rollback SQL then re-apply on native D1.

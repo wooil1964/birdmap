@@ -18,7 +18,6 @@ const PROVINCES = new Map([
 ]);
 // MAX_STORED keeps a week of discovered rows (7 x 20) well under the 500-candidate run guard.
 const WINDOW_DAYS = 7, PER_PAGE = 200, PAGES = 2, MAX_STORED = 20, SCARCE = 2, TIMEOUT_MS = 10000;
-const MIGRATION_MONTHS = new Set([3, 4, 5, 8, 9, 10]);
 const open = value => value === null || value === undefined || value === 'open';
 const dayFrom = (day, offset) => new Date(Date.parse(day + 'T00:00:00Z') + offset * 86400000).toISOString().slice(0, 10);
 
@@ -50,8 +49,8 @@ export function inaturalistRecord(obs, start, today) {
     scientific_name: taxon.name, original_name: typeof taxon.preferred_common_name === 'string'
       ? taxon.preferred_common_name.slice(0, 100) : taxon.name,
     source_published_at: time(obs.created_at), source_updated_at: time(obs.updated_at),
-    issue_kind: identification === 'tentative' ? 'identification'
-      : !official || !MIGRATION_MONTHS.has(+day.slice(5, 7)) ? 'rare' : 'migration',
+    // Few records this week is not rarity: a discovered record is only a notable observation.
+    issue_kind: identification === 'tentative' ? 'identification' : 'notable',
     listed: !!official,
   };
   return DISCOVERED_SOURCE_ID.test(row.id) && editorialSighting(row) ? row : null;
