@@ -508,7 +508,7 @@ test('공식 종명 검증과 실제 동정 확인 대상을 구분한다', () =
   assert.deepEqual(identificationStatus('까지'), { official: null, taxonId: null, required: false, protected: false });
 });
 
-test('승인된 제보는 확인한 종만 확정으로 바뀌고, 개체수와 승인 시각은 그대로이며, 취소·종명 정정이 확인을 무효로 하고 정정 종은 새로 게시한다', async t => {
+test('승인된 제보는 확인한 종만 확정으로 바뀌고, 개체수와 승인 시각은 그대로이며, 취소는 제보 종명으로 되돌리고, 종명 정정은 비번식 확인을 무효로 해 이슈에서 내린다', async t => {
   const f = fixture(t, { taxa: true });
   const id = await f.submit({ consent: null, name: '노랑지빠귀 3, 흰배지빠귀', site: '2' });
   const first = `sighting:${id}:1`, second = `sighting:${id}:2`;
