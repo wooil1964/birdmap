@@ -323,7 +323,7 @@ test('외부 자료는 관리자 공개 검토를 거쳐 이슈에만 실리고 
   for (const change of [
     { nonSensitive: false }, { protectedSpeciesExcluded: false }, { nonBreeding: false }, { sourceVerified: false },
     { species: '매' }, { species: 'Falco peregrinus' }, { region: 'exact-place' }, { lat: 35 },
-    { species: '매 추정' }, { sourceUrl: 'https://www.nie.re.kr.example.test/fixture' }, { observedOn: '2026-11-31' },
+    { species: '매 추정' }, { species: '매추정' }, { species: '큰고니류' }, { species: '대륙솔새 추정' }, { sourceUrl: 'https://www.nie.re.kr.example.test/fixture' }, { observedOn: '2026-11-31' },
   ]) assert.equal((await put(unlistedId, { ...lead, ...change })).status, 400, JSON.stringify(change));
 
   const stats = async () => {
@@ -646,6 +646,10 @@ test('미확정·미등재·미동정 제보도 게시하고, 보호종 가능�
   assert.doesNotMatch(text, /시험 도시공원|시험 지역 3|시험 지역 4|을숙도|하단역|report_id|reporter|latitude/);
   assert.equal(list.find(card => card.area === '시흥갯골생태공원').sightings[0].scientificName, 'Turdus naumanni');
   assert.deepEqual(list.find(card => card.area === '수도권').kinds, ['identification']);
+  // No scientific name is made up for an unlisted or unidentified name.
+  const unlisted = list.flatMap(card => card.sightings).filter(s => ['대륙솔새', '솔새류', 'Orthornis novus'].includes(s.species));
+  assert.equal(unlisted.length, 3);
+  assert.ok(unlisted.every(s => !('scientificName' in s)));
   // Raw names are preserved in the report; the official taxa stay untouched.
   assert.equal(f.db.count("SELECT COUNT(*) AS n FROM reports WHERE species='대륙솔새' AND note='대륙솔새 추정 개체'"), 1);
   assert.equal(f.db.count('SELECT COUNT(*) AS n FROM sightings WHERE taxon_id IS NOT NULL'), 0);
@@ -653,16 +657,21 @@ test('미확정·미등재·미동정 제보도 게시하고, 보호종 가능�
 
 test('이슈 성격별 유효기간을 적용하고 최초·최종 관찰일을 내려주며, 신규 0건에도 기존 카드를 유지한다', async t => {
   const f = fixture(t);
-  await f.submit({ name: '노랑지빠귀', site: '2' });        // rare: 14 days
+  await f.submit({ name: '노랑지빠귀', site: '2' });        // not in the familiar list → notable, not rare: 14 days
   await f.submit({ name: '까치', site: '3' });              // seasonal: 30 days
   await f.submit({ name: '청둥오리', site: '4' });          // wintering (Nov–Feb): 60 days
   await f.run();
   const byArea = new Map((await cards(f)).map(card => [card.area, card]));
-  assert.deepEqual([...byArea].map(([area, card]) => [area, card.kinds, card.activeThrough]).sort(), [
-    ['시험 지역 2', ['rare'], '2026-12-10'],
+  const expected = [
+    ['시험 지역 2', ['notable'], '2026-12-10'],
     ['시험 지역 3', ['seasonal'], '2026-12-26'],
     ['시험 지역 4', ['wintering'], '2027-01-25'],
-  ]);
+  ];
+  assert.deepEqual([...byArea].map(([area, card]) => [area, card.kinds, card.activeThrough]).sort(), expected);
+  // A report row stored as 'rare' by the 2026-11-30 Worker is shown as notable; the ledger row is left as it is.
+  f.db.sqlite.prepare("UPDATE birding_issue_entries SET issue_kind='rare' WHERE site_id='2'").run();
+  assert.deepEqual((await cards(f)).map(card => [card.area, card.kinds, card.activeThrough]).sort(), expected);
+  assert.equal(f.db.count("SELECT COUNT(*) AS n FROM birding_issue_entries WHERE site_id='2' AND issue_kind='rare'"), 1);
   assert.deepEqual([byArea.get('시험 지역 2').firstObservedOn, byArea.get('시험 지역 2').lastObservedOn], [today, today]);
   f.advance(5);
   await f.submit({ name: '노랑지빠귀', site: '2' });
@@ -783,7 +792,8 @@ test('외부 정보원(iNaturalist)을 매일 조사해 공개 안전 기준을 
   ]);
   assert.deepEqual(list.map(card => card.kinds).sort(), [['identification'], ['notable']]);
   assert.deepEqual(list.flatMap(card => card.sightings.map(s => s.observations[0].source)), Array(3).fill('iNaturalist 공개 관찰'));
-  assert.equal(list.find(card => card.area === '수도권').sightings.find(s => s.species === '촉새').scientificName, 'Schoeniclus spodocephalus');
+  // The AviList name differs from the KOS 촉새 (Emberiza spodocephala): shown with its Korean name, no mismatched scientific name.
+  assert.ok(!('scientificName' in list.find(card => card.area === '수도권').sightings.find(s => s.species === '촉새')));
   assert.doesNotMatch(JSON.stringify(list), /inaturalist\.org|observations\/|Synthetic Warbler|900001|6891/);
   // Discovered records never enter official reports, sightings or statistics.
   assert.equal(f.db.count('SELECT COUNT(*) AS n FROM reports'), 0);
@@ -900,4 +910,45 @@ test('0012는 기존 원장·자료·실행 이력을 그대로 두는 추가 �
   assert.equal(f.db.count("SELECT COUNT(*) AS n FROM sqlite_master WHERE name='birding_issue_entry_changes'"), 0);
   f.db.sqlite.exec(curationMigration); // re-apply after rollback
   assert.deepEqual(rows(), rows0);
+});
+
+test('선택란 이전 제보는 이미 공개된 공식 종명·등록 탐조지만 다시 쓰고, 미등재·추정 관찰은 명시적 동의 제보만 게시한다', async t => {
+  const f = fixture(t); // 2026-11-27 07:00 KST, before the opt-in reached reporters
+  await f.submit({ consent: null, name: '대륙솔새', note: '대륙솔새 추정 개체', site: 'park' });
+  await f.submit({ consent: null, name: '노랑지빠귀', note: '동정 불확실', site: '2' });
+  await f.submit({ consent: null, name: '물닭', site: '3' });
+  await f.run();
+  assert.deepEqual(flat(await cards(f)), [['시험 지역 3', '물닭', 'reported', 'listed']]);
+  f.advance(1);
+  await f.submit({ name: '대륙솔새', note: '대륙솔새 추정 개체', site: 'park' }); // explicit opt-in
+  await f.submit({ name: '큰고니류', site: '4' }); // an unlisted name containing a protected one (큰고니)
+  await f.run();
+  assert.deepEqual(flat(await cards(f)).sort(), [['수도권', '대륙솔새', 'tentative', 'unlisted'], ['시험 지역 3', '물닭', 'reported', 'listed']]);
+});
+
+test('학명은 공식 국명과 일치할 때만 내려주고, 미등재 한글 종명도 관리자 자료로 게시하며, 기본값 rare는 주목 관찰 기록으로 표시한다', async t => {
+  const f = fixture(t);
+  const admin = await adminClient(t, f);
+  const url = n => 'https://www.nie.re.kr/fixture/scientific-' + n;
+  const matched = crypto.randomUUID();
+  const put = async (id, input) => assert.equal((await admin.put(id, lead(input))).status, 200);
+  await put(matched, { identification: 'confirmed', scientificName: 'Turdus naumanni', sourceUrl: url(1) });
+  await put(crypto.randomUUID(), { region: 'gangwon', identification: 'confirmed', scientificName: 'Turdus eunomus', sourceUrl: url(2) }); // 개똥지빠귀
+  await put(crypto.randomUUID(), { region: 'chungcheong', species: '대륙솔새', scientificName: 'Orthornis novus', sourceUrl: url(3) });
+  await put(crypto.randomUUID(), { region: 'jeolla', species: '대륙솔새', scientificName: 'Turdus naumanni', sourceUrl: url(4) });
+  await put(crypto.randomUUID(), { region: 'gyeongsang', identification: 'confirmed', kind: 'rare', sourceUrl: url(5) });
+  await f.run();
+  f.advance(1);
+  await f.run(); // three regions per day
+  // A ledger 'rare' written as the former default (no kind on the source) is shown as notable.
+  f.db.sqlite.prepare("UPDATE birding_issue_entries SET issue_kind='rare' WHERE report_id=?").run('editorial:' + matched);
+  const byArea = new Map((await cards(f)).map(card => [card.area, card]));
+  const view = area => { const card = byArea.get(area), s = card.sightings[0];
+    return [card.kinds, s.species, s.scientificName ?? null, s.observations[0].identification, s.observations[0].taxonomyStatus]; };
+  assert.deepEqual(view('수도권'), [['notable'], '노랑지빠귀', 'Turdus naumanni', 'confirmed', 'listed']);
+  assert.deepEqual(view('강원권'), [['notable'], '노랑지빠귀', null, 'confirmed', 'listed']); // another species' name: omitted
+  assert.deepEqual(view('충청권'), [['identification'], '대륙솔새', 'Orthornis novus', 'tentative', 'unlisted']);
+  assert.deepEqual(view('전라권'), [['identification'], '대륙솔새', null, 'tentative', 'unlisted']); // an official species' name: omitted
+  assert.deepEqual(view('경상권'), [['rare'], '노랑지빠귀', null, 'confirmed', 'listed']); // designated by the admin
+  assert.equal(f.db.count("SELECT COUNT(*) AS n FROM birding_issue_entries WHERE issue_kind='rare'"), 2);
 });

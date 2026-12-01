@@ -393,6 +393,12 @@ export function isProtectedSpeciesReport(report) {
     }));
 }
 
+// An unlisted name ('큰고니류', '매추정') can still point at a protected species.
+// ponytail: substring scan of ~100 names; also blocks harmless names that contain one ('매').
+export function containsProtectedName(name) {
+  return typeof name === 'string' && [...protectedNames].some(protectedName => name.includes(protectedName));
+}
+
 export function hasBreedingEvidence(report) {
   // A literal non-breeding statement is not positive breeding evidence, and never confirms by itself.
   const haystack = [report?.note || '', report?.speciesText || report?.species || ''].join(' ').normalize('NFC')

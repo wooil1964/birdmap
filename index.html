@@ -4178,41 +4178,63 @@ function setBirdingIssues(issues){
     var updatedOn=dayPattern.test(issue.updatedOn)&&issue.updatedOn>=issue.publishedOn&&issue.updatedOn<=today
       ?issue.updatedOn:issue.publishedOn;
     var names=sightings.map(function(row){return row.species;});
+    var sources=[],dates=[],perDay=[],days={};
     var labels=sightings.map(function(row){
-      return row.species+(typeof row.scientificName==='string'&&row.scientificName?' ('+row.scientificName+')':'');
-    });
-    var lastSeen=sightings.reduce(function(day,row){return row.observedOn>day?row.observedOn:day;},'');
-    if(dayPattern.test(issue.lastObservedOn)&&issue.lastObservedOn<=today&&issue.lastObservedOn>lastSeen)lastSeen=issue.lastObservedOn;
-    var firstSeen=dayPattern.test(issue.firstObservedOn)&&issue.firstObservedOn<=lastSeen?issue.firstObservedOn:null;
-    var ago=Math.round((Date.parse(today+'T00:00:00Z')-Date.parse(lastSeen+'T00:00:00Z'))/86400000);
-    var kinds=Array.isArray(issue.kinds)?issue.kinds.filter(function(kind){return Object.hasOwn(birdingIssueKindLabels,kind);})
-      .map(function(kind){return birdingIssueKindLabels[kind];}):[];
-    var observations=sightings.flatMap(function(row){
       var fallback={observedOn:row.observedOn,source:'전국탐조지도 공개 승인 제보',identification:'reported'};
       var records=Array.isArray(row.observations)?row.observations.filter(function(record){
         return record&&dayPattern.test(record.observedOn)&&record.observedOn<=today&&
           typeof record.source==='string'&&record.source&&Object.hasOwn(birdingIdentificationLabels,record.identification);
       }):[];
-      return (records.length?records:[fallback]).map(function(record){
-        var status=birdingIdentificationLabels[record.identification];
-        if(record.taxonomyStatus==='unlisted')status+=' · 국내 공식 목록 미등재';
-        return row.species+' '+record.observedOn+' · 동정 상태 '+status+' · 출처 '+record.source;
+      if(!records.length)records=[fallback];
+      records=records.slice().sort(function(a,b){return a.observedOn<b.observedOn?-1:a.observedOn>b.observedOn?1:0;});
+      var seenOn=[],states=[],pairs=[];
+      records.forEach(function(record){
+        var state=birdingIdentificationLabels[record.identification],pair=record.observedOn+'('+state+')';
+        if(sources.indexOf(record.source)<0)sources.push(record.source);
+        days[record.observedOn]=true;
+        if(seenOn.indexOf(record.observedOn)<0)seenOn.push(record.observedOn);
+        if(states.indexOf(state)<0)states.push(state);
+        if(pairs.indexOf(pair)<0)pairs.push(pair);
       });
+      dates.push(seenOn.join(', '));
+      // 관찰마다 동정 상태가 다르면 관찰일마다 상태를 붙인다. 최신 상태가 과거 관찰을 덮어쓰지 않는다.
+      perDay.push(states.length>1?pairs.join(', '):'');
+      // 상태가 하나뿐이면 종명 옆에 한 번만 적고, 확정은 따로 적지 않는다.
+      var status=states.length===1&&records[0].identification!=='confirmed'?[states[0]]:[];
+      if(records.some(function(record){return record.taxonomyStatus==='unlisted';}))status.push('국내 공식 목록 미등재');
+      return row.species+(typeof row.scientificName==='string'&&row.scientificName&&row.scientificName!==row.species
+        ?' ('+row.scientificName+')':'')+(status.length?' ['+status.join(' · ')+']':'');
     });
+    var lastSeen=sightings.reduce(function(day,row){return row.observedOn>day?row.observedOn:day;},'');
+    if(dayPattern.test(issue.lastObservedOn)&&issue.lastObservedOn<=today&&issue.lastObservedOn>lastSeen)lastSeen=issue.lastObservedOn;
+    var firstSeen=dayPattern.test(issue.firstObservedOn)&&issue.firstObservedOn<lastSeen?issue.firstObservedOn:null;
+    var ago=Math.round((Date.parse(today+'T00:00:00Z')-Date.parse(lastSeen+'T00:00:00Z'))/86400000);
+    var kinds=Array.isArray(issue.kinds)?issue.kinds.filter(function(kind){return Object.hasOwn(birdingIssueKindLabels,kind);})
+      .map(function(kind){return birdingIssueKindLabels[kind];}):[];
     sightings.forEach(function(row){
       var expiry=activeThrough||row.expiresOn;
       if(!nextExpiry||expiry<nextExpiry)nextExpiry=expiry;
     });
+    // 지역·날짜는 제목과 게시일에 이미 있으므로 본문에는 다시 적지 않는다.
+    // 관찰일이 서로 다를 때만 종마다 관찰일을 붙인다. 종이 여럿이면 한 줄에 한 종씩 적는다.
+    var multiDay=Object.keys(days).length>1;
+    labels=labels.map(function(label,index){
+      return label+(perDay[index]?' · '+perDay[index]:multiDay?' · '+dates[index]:'');
+    });
+    var content=[labels.length>1?'출현종:\n'+labels.map(function(label){return '· '+label;}).join('\n'):'출현종: '+labels[0],
+      '관찰일: '+(firstSeen?firstSeen+' ~ ':'')+lastSeen+(ago>0?' ('+ago+'일 전 관찰, 현재 출현 여부 미확인)':' (오늘 관찰)')];
+    if(kinds.length)content.push('이슈 유형: '+kinds.join(', '));
+    content.push('출처: '+sources.join(' · '));
+    if(updatedOn!==issue.publishedOn)content.push('최종 갱신일: '+updatedOn);
+    // 확인된 이용 정보만 적는다. 미확인·정보 없음·빈 값이면 항목 자체를 숨긴다.
+    [['대중교통',issue.transit],['주차정보',issue.parking],['주의사항',issue.caution]].forEach(function(item){
+      var value=typeof item[1]==='string'?item[1].trim():'';
+      if(value&&!/^(?:미확인|정보\s*없음|없음|확인\s*필요|-)$/.test(value))content.push(item[0]+': '+value);
+    });
     return [{
       title:issue.area+' · '+names.slice(0,2).join(', ')+(names.length>2?' 외 '+(names.length-2)+'종':''),
       start:issue.publishedOn,
-      content:['출현종: '+labels.join(', '),'탐조 지역: '+issue.area,'최종 갱신일: '+updatedOn,
-        (firstSeen?'최초 관찰일: '+firstSeen+' · ':'')+'최종 관찰일: '+lastSeen+(ago>0?' ('+ago+'일 전 관찰, 현재 출현 여부 미확인)':' (오늘 관찰)'),
-        '이슈 유형: '+(kinds.length?kinds.join(', '):'탐조 소식'),
-        '실제 관찰일: '+observations.join('\n'),
-        '대중교통: '+(typeof issue.transit==='string'?issue.transit:'미확인'),
-        '주차정보: '+(typeof issue.parking==='string'?issue.parking:'미확인'),
-        '주의정보: '+(typeof issue.caution==='string'?issue.caution:'미확인')].join('\n')
+      content:content.join('\n')
     }];
   });
   renderNoticeItems(PINNED_BIRDING_ISSUES.concat(loadedNotices));
