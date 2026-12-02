@@ -205,8 +205,8 @@ async function scenario(page, label, touch) {
   check(hint === '제보하신 내용은 접수 즉시 지도에 표시될 수 있습니다. 확인이 필요한 제보는 관리자 검토 후 공개됩니다. 둥지·번식 관련 제보는 접수할 수 없습니다.', label + ' 제보 입력창 안내 문구', hint);
   const id = '10000000-0000-4000-8000-000000000100';
   await page.evaluate(async id => {
-    reportWithdrawalReceipts = [id+'.'+'a'.repeat(64)];
-    saveReportWithdrawalReceipts();
+    rememberReportWithdrawal(id+'.'+'a'.repeat(64));
+    loadReportWithdrawalReceipts();
     __mock.approved = [__mock.spot({id, history: [{id,species:['까치'],date:__day(1)}]}),
       __mock.spot({id:'preserved', history: [{id:'preserved',species:['박새'],date:__day(2)}]})];
     __mock.revision = String(BigInt(__mock.revision) + 1n);

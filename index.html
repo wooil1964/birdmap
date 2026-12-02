@@ -5587,9 +5587,20 @@ var reportTurnstileId=null;
 var reportTurnstileToken='';
 var reportSubmissionAttempt=null,reportSubmitting=false;
 var reportWithdrawalAvailable=false, reportWithdrawalReceipts=[];
-try{var savedWithdrawalReceipts=JSON.parse(localStorage.getItem('birdmap.reportWithdrawal')||'[]');
-  if(Array.isArray(savedWithdrawalReceipts))reportWithdrawalReceipts=savedWithdrawalReceipts.filter(function(code){return typeof code==='string'&&/^[0-9a-f-]{36}\.[0-9a-f]{64}$/.test(code);});
-}catch(e){}
+var reportWithdrawalStoragePrefix='birdmap.reportWithdrawal.';
+function loadReportWithdrawalReceipts(){
+  try{
+    var saved=[];
+    for(var i=0;i<localStorage.length;i++){
+      var key=localStorage.key(i);
+      if(!key||!key.startsWith(reportWithdrawalStoragePrefix))continue;
+      var code=localStorage.getItem(key);
+      if(/^[0-9a-f-]{36}\.[0-9a-f]{64}$/.test(code)&&key===reportWithdrawalStoragePrefix+code.slice(0,36))saved.push(code);
+    }
+    reportWithdrawalReceipts=saved;
+  }catch(e){}
+}
+loadReportWithdrawalReceipts();
 var REPORTS_REFRESH_MS=10*60*1000;
 
 function reportsConfigured(){
@@ -5930,16 +5941,30 @@ function applyReportCanonicalUi(){
 function showReportWithdrawalButton(){
   document.getElementById('reportWithdrawalOpen').hidden=!(reportWithdrawalAvailable||reportWithdrawalReceipts.length);
 }
-function saveReportWithdrawalReceipts(){
-  try{localStorage.setItem('birdmap.reportWithdrawal',JSON.stringify(reportWithdrawalReceipts));}catch(e){}
+function rememberReportWithdrawal(code){
+  if(!reportWithdrawalReceipts.includes(code))reportWithdrawalReceipts.unshift(code);
+  try{localStorage.setItem(reportWithdrawalStoragePrefix+code.slice(0,36),code);}catch(e){}
   showReportWithdrawalButton();
 }
+function forgetReportWithdrawal(code){
+  reportWithdrawalReceipts=reportWithdrawalReceipts.filter(function(saved){return saved!==code;});
+  try{
+    var key=reportWithdrawalStoragePrefix+code.slice(0,36);
+    if(localStorage.getItem(key)===code)localStorage.removeItem(key);
+  }catch(e){}
+  showReportWithdrawalButton();
+}
+window.addEventListener('storage',function(event){
+  if(event.key===null||event.key.startsWith(reportWithdrawalStoragePrefix)){
+    loadReportWithdrawalReceipts();showReportWithdrawalButton();
+  }
+});
 function openReportWithdrawal(){
   var list=document.getElementById('reportWithdrawalList'),input=document.getElementById('reportWithdrawalCode');
   list.replaceChildren();input.value='';
   document.getElementById('reportWithdrawalMessage').textContent='';
   reportWithdrawalReceipts.forEach(function(code){
-    var button=document.createElement('button');button.type='button';button.textContent=code.split('.')[0];
+    var button=document.createElement('button');button.type='button';button.textContent=code.slice(0,36);button.dataset.receipt=button.textContent;
     button.addEventListener('click',function(){input.value=code;input.focus();input.select();});list.appendChild(button);
   });
   document.getElementById('reportWithdrawalDialog').showModal();
@@ -5960,7 +5985,7 @@ async function submitReportWithdrawal(event){
     var body=await response.json();
     if(!response.ok||body.ok!==true||body.id!==match[1]||body.status!=='withdrawn')throw new Error(body.error&&body.error.message||'제보를 철회하지 못했습니다.');
     var index=reportWithdrawalReceipts.indexOf(code);
-    if(index!==-1){reportWithdrawalReceipts.splice(index,1);document.getElementById('reportWithdrawalList').children[index]?.remove();saveReportWithdrawalReceipts();}
+    if(index!==-1){forgetReportWithdrawal(code);document.getElementById('reportWithdrawalList').querySelector('[data-receipt="'+match[1]+'"]')?.remove();}
     input.value='';message.textContent='제보를 철회했습니다.';
     publicationInvalidate('report withdrawn');publicationRecheck();
   }catch(error){message.textContent=error.message||'제보를 철회하지 못했습니다. 다시 시도해 주세요.';}
@@ -6127,6 +6152,9 @@ function submitReport(event){
   reportSubmitting=true;
   button.disabled=true;
   setReportMessage('전송 중입니다...','');
+  // Keep the proof if a report was accepted but its response never reached this tab.
+  var savedCode=payload.withdrawalCode&&payload.request_id+'.'+payload.withdrawalCode;
+  if(savedCode)rememberReportWithdrawal(savedCode);
 
   fetch(REPORTS_API_URL+'/reports',{
     method:'POST',
@@ -6134,11 +6162,12 @@ function submitReport(event){
     body:JSON.stringify(payload)
   }).then(function(response){
     return response.json().catch(function(){return null;}).then(function(body){
-      return {ok:response.ok,body:body};
+      return {ok:response.ok,status:response.status,body:body};
     });
   }).then(function(result){
     // 서버가 저장했다고 답한 경우에만 접수 완료로 처리한다.
     if(!result.ok||!result.body||result.body.ok!==true){
+      if(savedCode&&result.body?.error&&result.status>=400&&result.status<500)forgetReportWithdrawal(savedCode);
       var message=result.body&&result.body.error&&result.body.error.message;
       // 창을 연 뒤 서버가 새 형식으로 바뀌었다면 확인란을 다시 띄운다.
       if(result.body&&result.body.error&&result.body.error.code==='NON_BREEDING_CONFIRMATION_REQUIRED')refreshReportCapabilities();
@@ -6146,11 +6175,7 @@ function submitReport(event){
     }
     setReportMessage(reportReceiptMessage(result.body,document.getElementById('reportHideLocation').checked),'ok');
     if(result.body.publicVisibility==='public_unverified')loadPendingReports();
-    if(payload.withdrawalCode&&result.body.id===payload.request_id&&result.body.ownerWithdrawal===true){
-      var code=result.body.id+'.'+payload.withdrawalCode;
-      if(!reportWithdrawalReceipts.includes(code))reportWithdrawalReceipts.unshift(code);
-      saveReportWithdrawalReceipts();
-    }
+    if(savedCode&&(result.body.id!==payload.request_id||result.body.ownerWithdrawal!==true))forgetReportWithdrawal(savedCode);
     reportSubmissionAttempt=null;
     document.getElementById('reportForm').reset();
     resetReportCaptcha();
