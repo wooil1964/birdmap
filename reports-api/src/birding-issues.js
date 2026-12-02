@@ -472,8 +472,51 @@ function activeCards(rows, today) {
   return groups;
 }
 
-export function birdingIssuePayload(result, today) {
-  const groups = activeCards(publicObservations(checkResults(result)), today);
+// Re-project only published slots that lost an owner's report. The daily writer
+// can later persist a validated replacement using its existing ledger workflow.
+export function birdingIssueWithdrawalAlternatives(db, today) {
+  return db.prepare(`SELECT e.site_id AS ledger_site,e.species AS published_species,e.observed_on AS observation_day,
+    e.published_on,COALESCE(e.issue_started_on,e.published_on) AS started_on,e.region_order,e.species_order,
+    ${SOURCE_FIELDS}
+    FROM report_owner_withdrawals w JOIN birding_issue_entries e ON e.report_id=w.report_id
+    JOIN reports ON reports.observed_on=e.observed_on AND (reports.site_id=e.site_id OR e.site_id GLOB 'region:*')
+    ${SOURCE_JOINS}
+    WHERE e.observed_on BETWEEN ?2 AND ?1 AND e.published_on<=?1 AND ${ELIGIBLE_SOURCE}
+      AND NOT EXISTS(SELECT 1 FROM report_owner_restorations r WHERE r.report_id=w.report_id)
+      AND NOT EXISTS(SELECT 1 FROM birding_issue_entries occupied WHERE occupied.report_id=reports.id)
+    ORDER BY started_on DESC,e.region_order,e.site_id,e.species_order,reports.id LIMIT ?3`)
+    .bind(today,dayFrom(today,1-Math.max(ISSUE_ACTIVE_DAYS,...Object.values(ISSUE_KIND_DAYS))),MAX_CANDIDATES+1);
+}
+
+function replacementObservations(result) {
+  if (!result?.success || !Array.isArray(result.results) || result.results.length > MAX_CANDIDATES) return [];
+  const slots = new Map();
+  for (const row of result.results) {
+    const match = eligibleSightings(row).find(item => item.siteId === row.ledger_site && item.key === row.published_species);
+    if (!match) continue;
+    const key = slotKey(row.ledger_site, row.published_species, row.observation_day);
+    if (!slots.has(key)) slots.set(key, []);
+    slots.get(key).push({ row, match });
+  }
+  const used = new Set();
+  const replacements = [];
+  for (const candidates of slots.values()) {
+    const candidate = candidates.sort((a,b) => b.match.priority-a.match.priority).find(({row}) => !used.has(row.report_id));
+    if (!candidate) continue;
+    const {row,match} = candidate;
+    used.add(row.report_id);
+    replacements.push({ ...row, ledger_kind: match.kind, editorial: null });
+  }
+  return publicObservations(replacements);
+}
+
+export function birdingIssuePayload(result, today, alternatives = null) {
+  const records = publicObservations(checkResults(result));
+  // Preserve original display ordering across valid and re-projected slots.
+  let substitutes = [];
+  try { substitutes = replacementObservations(alternatives); } catch {}
+  const groups = activeCards(records.concat(substitutes).sort((a,b) =>
+    b.startedOn.localeCompare(a.startedOn)), today);
   return [...groups.values()].map(group => {
     const access = verifiedAccess.get(group.siteId);
     const info = {};

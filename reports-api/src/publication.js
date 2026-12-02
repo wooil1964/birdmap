@@ -8,7 +8,8 @@ import {assertFieldServiceActive} from './field-retirement.js';
 import {reportSearchPlan} from './report-search.js';
 import {locationEvidenceColumns} from './location-evidence.js';
 import {siteHistoryStatement,boundedSiteHistoryPayload} from './site-history.js';
-import {birdingIssuesEnabled,birdingIssueStatement,birdingIssuePayload} from './birding-issues.js';
+import { reportWithdrawalEnabled, withdrawnAnchorColumn, keepDependentMapReports } from './report-withdrawal.js';
+import {birdingIssuesEnabled,birdingIssueStatement,birdingIssuePayload,birdingIssueWithdrawalAlternatives} from './birding-issues.js';
 export const PUBLICATION_CONTRACT='publication-v1';
 export const PUBLICATION_PROJECTION='nonbreeding-location-v2-autopublic-v1';
 export const PUBLICATION_GUARDS=[...WRITER_FENCE_GUARDS,'publication_state_permanent','publication_state_transition',...['reports','field_updates'].flatMap(t=>['insert','update','delete'].map(a=>`publication_${t}_${a}${t==='field_updates'&&a==='insert'?'_scoped':''}`)),'field_deleted_terminal','field_revision_valid','field_revision_advance','field_event_live','field_confirmation_live','field_visibility_immutable',...['field_updates','field_update_events','field_update_confirmations'].flatMap(t=>['insert','update','delete'].map(a=>`field_freeze_${t}_${a}`))];
@@ -176,7 +177,7 @@ function readPlan(db,url,now,fieldInput={viewer:null},env={}) {
  if(path==='/reports/reporter-stats')return reporterStatsPlan(db,url,env);
  if(path==='/reports/reporter-species')return reporterSpeciesPlan(db,url,env);
  if(path==='/contributors/all')return contributorsAllPlan(db,url,env);
- if(path==='/reports/approved')return {statements:[db.prepare(`SELECT id,species,note,lat,lon,public_lat,public_lon,observed_on,reporter,name_public,spot_key,${evidence},${identifiedSpeciesSql(env, true)} FROM reports WHERE status='approved' ORDER BY observed_on DESC,received_at DESC`)],build:s=>({ok:true,generatedAt:now.toISOString(),...publicPayload(s[0].results||[])})};
+ if(path==='/reports/approved')return {statements:[db.prepare(`SELECT id,species,note,lat,lon,public_lat,public_lon,observed_on,reporter,name_public,spot_key,${withdrawnAnchorColumn(env)},${evidence},${identifiedSpeciesSql(env, true)} FROM reports WHERE status='approved' ORDER BY observed_on DESC,received_at DESC`)],build:s=>({ok:true,generatedAt:now.toISOString(),...publicPayload(keepDependentMapReports(s[0].results||[]))})};
   if(path==='/reports/pending')return {statements:unverifiedReadsEnabled(env)?[unverifiedStatement(db,evidence)]:[],build:s=>({ok:true,generatedAt:now.toISOString(),spots:unverifiedPayload(s[0]?.results||[],env,now)})};
  if(path==='/reports/recent-sites') {
   const days=Math.min(30,Math.max(1,Math.floor(Number(url.searchParams.get('days'))||14))),today=kstDateString(now),since=kstDateString(new Date(now.getTime()-days*86400000));
@@ -216,9 +217,12 @@ export async function handlePublicationRead(request,env,url) {
    let plan=readPlan(connection,url,now,fieldInput,env);
    if(withIssues){
     const base=plan;
-    plan={statements:[...base.statements,birdingIssueStatement(connection,kstDateString(now))],build:sets=>{
-     const payload=base.build(sets.slice(0,-1));
-     try{payload.birdingIssues=birdingIssuePayload(sets.at(-1),kstDateString(now));}
+    const today=kstDateString(now), useAlternatives=reportWithdrawalEnabled(env);
+    const issueStatements=[birdingIssueStatement(connection,today)];
+    if(useAlternatives)issueStatements.push(birdingIssueWithdrawalAlternatives(connection,today));
+    plan={statements:[...base.statements,...issueStatements],build:sets=>{
+     const payload=base.build(sets.slice(0,-issueStatements.length));
+     try{payload.birdingIssues=birdingIssuePayload(sets[base.statements.length],today,useAlternatives?sets.at(-1):null);}
      catch{payload.birdingIssues=[];}
      return payload;
     }};

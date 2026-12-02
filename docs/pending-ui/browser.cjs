@@ -44,6 +44,14 @@ function seed() {
   const fixtureFetch = window.fetch;
   window.fetch = (input, options) => {
     const u = new URL(String(input), location.href);
+    if (u.hostname.endsWith('workers.dev') && u.pathname.endsWith('/withdraw')) {
+      const id = u.pathname.split('/')[2];
+      if (options?.method !== 'POST' || JSON.parse(options.body).withdrawalCode !== 'a'.repeat(64)) throw Error('Invalid withdrawal request');
+      window.__withdrawals = (window.__withdrawals || 0) + 1;
+      __mock.approved = __mock.approved.filter(spot => spot.id !== id);
+      __mock.revision = String(BigInt(__mock.revision) + 1n);
+      return Promise.resolve(Response.json({ok: true, id, status: 'withdrawn', publicVisibility: 'not_published'}));
+    }
     if (u.hostname.endsWith('workers.dev') && u.pathname === '/reports/search') {
       return Promise.resolve(new Response(JSON.stringify({ ok: true, serverTime: new Date().toISOString(), offset: Number(u.searchParams.get('offset') || 0), limit: 20, total: __mock.approved.length, hasMore: false, reports: Number(u.searchParams.get('offset') || 0) ? [] : __mock.approved.map(sp => Object.assign({}, sp.history[0], { locationHidden: false, target: { kind: 'spot', spotId: sp.id } })),
         publication: { contract: 'publication-v1', epoch: __mock.epoch, revision: __mock.revision, projection: 'nonbreeding-location-v2-autopublic-v1', nonce: u.searchParams.get('nonce') } }),
@@ -58,7 +66,7 @@ async function openPage(browser, origin, width, height, touch) {
   const label = width + 'x' + height;
   const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
   page.on('pageerror', error => errors.push(label + ': ' + error.message));
-  await page.addInitScript({ content: '(' + fixture + ')();(' + seed.toString() + ')();' });
+  await page.addInitScript({ content: 'window.__nativeConfirm = window.confirm.bind(window);(' + fixture + ')();(' + seed.toString() + ')();' });
   await page.route('**/*', async route => {
     const request = route.request(), u = new URL(request.url());
     if (request.method() !== 'GET') return route.abort();
@@ -195,6 +203,26 @@ async function scenario(page, label, touch) {
   // 8) 제보 입력창 안내: 번식 관련 제보는 접수할 수 없음을 알리고 관리자 검토 대기로 설명하지 않는다.
   const hint = await page.evaluate(() => document.querySelector('.reportHint').textContent.trim());
   check(hint === '제보하신 내용은 접수 즉시 지도에 표시될 수 있습니다. 확인이 필요한 제보는 관리자 검토 후 공개됩니다. 둥지·번식 관련 제보는 접수할 수 없습니다.', label + ' 제보 입력창 안내 문구', hint);
+  const id = '10000000-0000-4000-8000-000000000100';
+  await page.evaluate(async id => {
+    reportWithdrawalReceipts = [id+'.'+'a'.repeat(64)];
+    saveReportWithdrawalReceipts();
+    __mock.approved = [__mock.spot({id, history: [{id,species:['까치'],date:__day(1)}]}),
+      __mock.spot({id:'preserved', history: [{id:'preserved',species:['박새'],date:__day(2)}]})];
+    __mock.revision = String(BigInt(__mock.revision) + 1n);
+    await publicationRecheck();
+  }, id);
+  await page.evaluate(() => { window.confirm = window.__nativeConfirm; });
+  await press(page, '#reportWithdrawalOpen', touch);
+  await page.locator('#reportWithdrawalList button').click();
+  page.once('dialog', dialog => dialog.dismiss());
+  await page.locator('#reportWithdrawalSubmit').click();
+  check(await page.evaluate(() => !window.__withdrawals), label + ' 확인 취소 시 철회 요청을 보내지 않는다');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#reportWithdrawalSubmit').click();
+  await page.waitForFunction(id => document.getElementById('reportWithdrawalMessage').textContent==='제보를 철회했습니다.' &&
+    publicationAllowed() && reportSpotLayers.preserved && !reportSpotLayers[id], id);
+  check(await page.evaluate(() => window.__withdrawals===1 && !reportWithdrawalReceipts.length), label + ' 확인 후 철회한 제보만 지도와 내 접수 목록에서 사라진다');
 }
 
 (async () => {
