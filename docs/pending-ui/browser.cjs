@@ -44,9 +44,15 @@ function seed() {
   const fixtureFetch = window.fetch;
   window.fetch = (input, options) => {
     const u = new URL(String(input), location.href);
+    if (u.hostname.endsWith('workers.dev') && u.pathname === '/reports/capabilities') {
+      return Promise.resolve(Response.json({ok:true,quickReport:{nonBreedingConfirmation:true,ownerWithdrawal:true}}));
+    }
     if (u.hostname.endsWith('workers.dev') && u.pathname.endsWith('/withdraw')) {
       const id = u.pathname.split('/')[2];
-      if (options?.method !== 'POST' || JSON.parse(options.body).withdrawalCode !== 'a'.repeat(64)) throw Error('Invalid withdrawal request');
+      if (options?.method !== 'POST' || u.search || options.cache !== 'no-store') throw Error('Invalid withdrawal request');
+      if (JSON.parse(options.body).withdrawalCode !== (window.__expectedWithdrawalCode || 'a'.repeat(64))) {
+        return Promise.resolve(Response.json({ok:false,error:{message:'접수 번호와 철회 코드를 확인해 주세요.'}},{status:403}));
+      }
       window.__withdrawals = (window.__withdrawals || 0) + 1;
       __mock.approved = __mock.approved.filter(spot => spot.id !== id);
       __mock.revision = String(BigInt(__mock.revision) + 1n);
@@ -225,6 +231,39 @@ async function scenario(page, label, touch) {
   check(await page.evaluate(() => window.__withdrawals===1 && !reportWithdrawalReceipts.length), label + ' 확인 후 철회한 제보만 지도와 내 접수 목록에서 사라진다');
 }
 
+async function crossDeviceWithdrawal(browser, origin) {
+  const id = '10000000-0000-4000-8000-000000000101';
+  const {page:desktop} = await openPage(browser, origin, 1366, 800, false);
+  const {page:phone} = await openPage(browser, origin, 375, 812, true);
+  try {
+    const code = await desktop.evaluate(id => {
+      const code = id+'.'+publicationNonce()+publicationNonce();
+      rememberReportWithdrawal(code);
+      return code;
+    }, id);
+    check(await phone.evaluate(() => !reportWithdrawalReceipts.length), '새 기기는 다른 브라우저의 철회 코드를 가져오지 않는다');
+    await phone.evaluate(async ([id, code]) => {
+      window.__expectedWithdrawalCode = code.split('.')[1];
+      window.confirm = window.__nativeConfirm;
+      __mock.approved.push(__mock.spot({id,history:[{id,species:['까치'],date:__day(1)}]}));
+      __mock.revision = String(BigInt(__mock.revision) + 1n);
+      await publicationRecheck();
+    }, [id, code]);
+    await phone.tap('#reportWithdrawalOpen');
+    check((await phone.locator('#reportWithdrawalHelp').textContent()).includes('지도 관리자에게 비공개로 철회를 요청'), '분실 안내에 관리자 비공개 요청 경로가 있다');
+    await phone.locator('#reportWithdrawalCode').fill(id+'.'+'0'.repeat(64));
+    phone.once('dialog', dialog => dialog.accept());
+    await phone.tap('#reportWithdrawalSubmit');
+    await phone.waitForFunction(() => document.getElementById('reportWithdrawalMessage').textContent.includes('철회 코드를 확인'));
+    check(await phone.evaluate(id => !!reportSpotLayers[id] && !window.__withdrawals,id), '새 기기에서 잘못 입력한 코드로 제보를 철회할 수 없다');
+    await phone.locator('#reportWithdrawalCode').fill(code);
+    phone.once('dialog', dialog => dialog.accept());
+    await phone.tap('#reportWithdrawalSubmit');
+    await phone.waitForFunction(id => window.__withdrawals===1 && publicationAllowed() && !reportSpotLayers[id],id);
+    check(await phone.evaluate(() => !reportWithdrawalReceipts.length && !location.search), '새 기기에서 복사한 코드로 철회하고 브라우저 저장·주소에 코드를 남기지 않는다');
+  } finally { await desktop.close(); await phone.close(); }
+}
+
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -235,6 +274,7 @@ async function scenario(page, label, touch) {
       await scenario(page, label, touch);
       await page.close();
     }
+    await crossDeviceWithdrawal(browser, origin);
     check(errors.length === 0, '페이지 오류 없음', errors);
   } finally { await browser.close(); server.close(); }
   fs.writeFileSync(path.join(OUT, 'pending-ui.json'), JSON.stringify({ pass: checks.length, checks }, null, 1));
