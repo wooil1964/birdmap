@@ -51,7 +51,7 @@ function seed() {
       const id = u.pathname.split('/')[2];
       if (options?.method !== 'POST' || u.search || options.cache !== 'no-store') throw Error('Invalid withdrawal request');
       if (JSON.parse(options.body).withdrawalCode !== (window.__expectedWithdrawalCode || 'a'.repeat(64))) {
-        return Promise.resolve(Response.json({ok:false,error:{message:'접수 번호와 철회 코드를 확인해 주세요.'}},{status:403}));
+        return Promise.resolve(Response.json({ok:false,error:{code:'REPORT_OWNERSHIP_REQUIRED',message:'접수 번호와 철회 코드를 확인해 주세요.'}},{status:403}));
       }
       window.__withdrawals = (window.__withdrawals || 0) + 1;
       __mock.approved = __mock.approved.filter(spot => spot.id !== id);
@@ -211,7 +211,7 @@ async function scenario(page, label, touch) {
   check(hint === '제보하신 내용은 접수 즉시 지도에 표시될 수 있습니다. 확인이 필요한 제보는 관리자 검토 후 공개됩니다. 둥지·번식 관련 제보는 접수할 수 없습니다.', label + ' 제보 입력창 안내 문구', hint);
   const id = '10000000-0000-4000-8000-000000000100';
   await page.evaluate(async id => {
-    rememberReportWithdrawal(id+'.'+'a'.repeat(64));
+    localStorage.setItem(BirdmapMyReports.legacyPrefix+id,id+'.'+'a'.repeat(64));
     loadReportWithdrawalReceipts();
     __mock.approved = [__mock.spot({id, history: [{id,species:['까치'],date:__day(1)}]}),
       __mock.spot({id:'preserved', history: [{id:'preserved',species:['박새'],date:__day(2)}]})];
@@ -220,15 +220,16 @@ async function scenario(page, label, touch) {
   }, id);
   await page.evaluate(() => { window.confirm = window.__nativeConfirm; });
   await press(page, '#reportWithdrawalOpen', touch);
-  await page.locator('#reportWithdrawalList button').first().click();
+  const withdraw = page.locator('#reportWithdrawalList').getByRole('button', {name:'철회', exact:true});
+  check((await page.locator('#reportWithdrawalList').textContent()).includes(id), label + ' 기존 저장 항목은 접수번호로 표시');
   page.once('dialog', dialog => dialog.dismiss());
-  await page.locator('#reportWithdrawalSubmit').click();
+  await withdraw.click();
   check(await page.evaluate(() => !window.__withdrawals), label + ' 확인 취소 시 철회 요청을 보내지 않는다');
   page.once('dialog', dialog => dialog.accept());
-  await page.locator('#reportWithdrawalSubmit').click();
+  await withdraw.click();
   await page.waitForFunction(id => document.getElementById('reportWithdrawalMessage').textContent==='제보를 철회했습니다.' &&
     publicationAllowed() && reportSpotLayers.preserved && !reportSpotLayers[id], id);
-  check(await page.evaluate(() => window.__withdrawals===1 && !reportWithdrawalReceipts.length), label + ' 확인 후 철회한 제보만 지도와 내 접수 목록에서 사라진다');
+  check(await page.evaluate(() => window.__withdrawals===1 && !reportWithdrawalReceipts.size), label + ' 확인 후 철회한 제보만 지도와 내 접수 목록에서 사라진다');
 }
 
 async function crossDeviceWithdrawal(browser, origin) {
@@ -236,12 +237,12 @@ async function crossDeviceWithdrawal(browser, origin) {
   const {page:desktop} = await openPage(browser, origin, 1366, 800, false);
   const {page:phone} = await openPage(browser, origin, 375, 812, true);
   try {
-    const code = await desktop.evaluate(id => {
+    const code = await desktop.evaluate(async id => {
       const code = id+'.'+publicationNonce()+publicationNonce();
-      rememberReportWithdrawal(code);
+      await rememberReportWithdrawal(code);
       return code;
     }, id);
-    check(await phone.evaluate(() => !reportWithdrawalReceipts.length), '새 기기는 다른 브라우저의 철회 코드를 가져오지 않는다');
+    check(await phone.evaluate(() => !reportWithdrawalReceipts.size), '새 기기는 다른 브라우저의 철회 코드를 가져오지 않는다');
     await phone.evaluate(async ([id, code]) => {
       window.__expectedWithdrawalCode = code.split('.')[1];
       window.confirm = window.__nativeConfirm;
@@ -253,6 +254,7 @@ async function crossDeviceWithdrawal(browser, origin) {
     await phone.waitForFunction(id => !!reportSpotLayers[id], id, {timeout: 15000});
     await phone.tap('#reportWithdrawalOpen');
     check((await phone.locator('#reportWithdrawalHelp').textContent()).includes('카페 쪽지로 관리자에게 비공개로 철회를 요청'), '분실 안내에 관리자 비공개 요청 경로가 있다');
+    await phone.tap('#reportWithdrawalTools summary');
     await phone.locator('#reportWithdrawalCode').fill(id+'.'+'0'.repeat(64));
     phone.once('dialog', dialog => dialog.accept());
     await phone.tap('#reportWithdrawalSubmit');
@@ -263,7 +265,7 @@ async function crossDeviceWithdrawal(browser, origin) {
     phone.once('dialog', dialog => dialog.accept());
     await phone.tap('#reportWithdrawalSubmit');
     await phone.waitForFunction(id => window.__withdrawals===1 && publicationAllowed() && !reportSpotLayers[id],id);
-    check(await phone.evaluate(() => !reportWithdrawalReceipts.length && !location.search), '새 기기에서 복사한 코드로 철회하고 브라우저 저장·주소에 코드를 남기지 않는다');
+    check(await phone.evaluate(() => !reportWithdrawalReceipts.size && !location.search), '새 기기에서 복사한 코드로 철회하고 브라우저 저장·주소에 코드를 남기지 않는다');
   } finally { await desktop.close(); await phone.close(); }
 }
 
@@ -273,7 +275,7 @@ async function withdrawalFollowups(browser, origin, width, height, touch) {
   try {
     const box = await page.locator('#reportWithdrawalOpen').boundingBox();
     check(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height && box.height >= 28,
-      label + ' 내 제보 철회 버튼이 첫 화면 안에 보인다', box);
+      label + ' 내 제보 관리 버튼이 첫 화면 안에 보인다', box);
     // F-1: 첫 전송이 거절되면 코드를 지우고, 앞선 전송의 결과를 모르는 재전송이 거절되면 코드를 남긴다.
     const retry = await page.evaluate(async () => {
       const calls = [], answers = [], fixtureFetch = window.fetch;
@@ -283,50 +285,79 @@ async function withdrawalFollowups(browser, origin, width, height, touch) {
         return fixtureFetch(input, options);
       };
       const refuse = (status, code) => () => Promise.resolve(Response.json({ok:false,error:{code,message:'합성 거절'}},{status}));
-      const send = async species => {
+      const registeredSite = siteData.find(site => Number(site.id) > 0);
+      REPORTS_HIDE_LOCATION_UI_ENABLED = true;
+      const send = async (species, hide = false) => {
         document.getElementById('reportSpecies').value = species;
         document.getElementById('reportObservedOn').value = __day(1);
         document.getElementById('reportNonBreedingConfirmed').checked = true;
-        reportPicked = {lat: 35.1, lon: 127.1}; reportTurnstileToken = 'synthetic-' + calls.length;
+        document.getElementById('reportHideLocation').checked = hide;
+        reportPicked = {lat: registeredSite.lat, lon: registeredSite.lon}; reportTurnstileToken = 'synthetic-' + calls.length;
         submitReport();
         await new Promise(resolve => { const t = setInterval(() => { if (!reportSubmitting) { clearInterval(t); resolve(); } }, 20); });
       };
-      const kept = id => localStorage.getItem(reportWithdrawalStoragePrefix + id) !== null;
+      const kept = id => BirdmapMyReports.readAll().has(id);
       reportSubmissionAttempt = null; answers.push(refuse(400, 'CAPTCHA_REQUIRED'));
       await send('까치');
       const first = {sent: calls.length, kept: kept(calls[0].request_id)};
       reportSubmissionAttempt = null; answers.push(() => Promise.reject(new TypeError('Failed to fetch')), refuse(429, 'RATE_LIMITED'));
       await send('박새'); await send('박새');
       const [lost, again] = calls.slice(1);
+      function accept(visibility) {
+        return () => Promise.resolve(Response.json({
+          ok:true, id:calls.at(-1).request_id, status:'pending', ownerWithdrawal:true, publicVisibility:visibility
+        }, {status:201}));
+      }
+      answers.push(accept('public_unverified'), accept('withheld'), accept('public_unverified'));
+      await send('까치');
+      await send('합성 보호종');
+      await send('박새',true);
+      answers.push(async () => {
+        const payload = calls.at(-1);
+        await forgetReportWithdrawal(payload.request_id+'.'+payload.withdrawalCode);
+        return accept('public_unverified')();
+      });
+      await send('직박구리');
       window.fetch = fixtureFetch;
+      const deletedWhileSending = !BirdmapMyReports.readAll().has(calls.at(-1).request_id);
+      const stored = calls.slice(3,6).map(payload => BirdmapMyReports.readAll().get(payload.request_id));
       return {first, sameAttempt: lost.request_id === again.request_id && lost.withdrawalCode === again.withdrawalCode,
-        kept: kept(lost.request_id), listed: reportWithdrawalReceipts.includes(lost.request_id + '.' + lost.withdrawalCode)};
+        kept: kept(lost.request_id), listed: reportWithdrawalReceipts.get(lost.request_id)?.code === lost.request_id + '.' + lost.withdrawalCode,
+        deletedWhileSending,
+        storedSpecies: stored.every((entry,index) => entry?.species === calls[index+3].species && entry.observedOn === calls[index+3].observedOn),
+        safeLocation: stored[0]?.siteId === Number(registeredSite.id) && stored[1]?.siteId === null && stored[2]?.siteId === null,
+        safeFields: stored.every(entry => entry && Object.keys(entry).sort().join(',') === 'code,observedOn,siteId,species')};
     });
     check(retry.first.sent === 1 && !retry.first.kept, label + ' 첫 전송이 거절되면 저장하지 않은 철회 코드를 지운다', retry);
     check(retry.sameAttempt && retry.kept && retry.listed, label + ' 응답을 못 받은 전송 뒤 재전송이 거절돼도 철회 코드를 남긴다', retry);
-    await page.evaluate(() => { reportWithdrawalReceipts.slice().forEach(forgetReportWithdrawal); });
+    check(retry.storedSpecies && retry.safeLocation && retry.safeFields, label + ' 접수 성공 시 목록 정보를 저장하고 비공개·가림 제보의 지점 정보와 정확 좌표는 제외한다', retry);
+    check(retry.deletedWhileSending, label + ' 늦게 온 접수 응답이 이미 지운 철회 코드를 되살리지 않는다');
+    await page.evaluate(() => Promise.all([...reportWithdrawalReceipts.values()].map(entry => forgetReportWithdrawal(entry.code))));
     // F-5: 코드 복사와 이 기기에서 지우기.
     const id = '10000000-0000-4000-8000-000000000102', code = id + '.' + 'a'.repeat(64);
-    await page.evaluate(code => {
+    await page.evaluate(async code => {
       Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: text => { window.__copied = text; return Promise.resolve(); }}});
-      window.confirm = window.__nativeConfirm; rememberReportWithdrawal(code);
+      window.confirm = window.__nativeConfirm; await rememberReportWithdrawal(code);
     }, code);
     await press(page, '#reportWithdrawalOpen', touch);
     const row = page.locator('#reportWithdrawalList .withdrawalReceipt');
     if (SHOTS) await page.screenshot({path: path.join(SHOTS, 'withdrawal-dialog-' + label + '.png')});
+    // 좁은 화면은 코드 복사·지우기를 '더보기' 안에 접어 둔다.
+    if (touch) await row.locator('.withdrawalMore').click();
     await row.getByRole('button', {name: '코드 복사'}).click();
     await page.waitForFunction(() => document.getElementById('reportWithdrawalMessage').textContent.includes('복사했습니다'));
     check(await page.evaluate(code => window.__copied === code, code), label + ' 코드 복사는 접수번호가 포함된 전체 코드를 복사한다');
     const hint = await page.locator('#reportWithdrawalDialog').textContent();
-    check(hint.includes('나만 보는 곳에 보관') && hint.includes('공용 컴퓨터') && hint.includes('들뫼생태연구회 카페 쪽지'), label + ' 보관·공용 기기·분실 안내가 보인다');
+    check(hint.includes('나만 보는 곳에 보관') && hint.includes('공용 기기') && hint.includes('들뫼생태연구회 카페 쪽지'), label + ' 보관·공용 기기·분실 안내가 보인다');
     check(await page.evaluate(() => { const a = document.querySelector('#reportWithdrawalHelp a');
       return !!a && a.href === 'https://cafe.naver.com/withbirds' && a.target === '_blank' && /noopener/.test(a.rel); }), label + ' 분실 안내의 카페 주소가 새 창으로 열린다');
     page.once('dialog', dialog => dialog.dismiss());
     await row.getByRole('button', {name: '이 기기에서 지우기'}).click();
-    check(await page.evaluate(id => localStorage.getItem(reportWithdrawalStoragePrefix + id) !== null, id), label + ' 지우기를 취소하면 코드를 남긴다');
+    check(await page.evaluate(id => BirdmapMyReports.readAll().has(id), id), label + ' 지우기를 취소하면 코드를 남긴다');
     page.once('dialog', dialog => dialog.accept());
     await row.getByRole('button', {name: '이 기기에서 지우기'}).click();
-    check(await page.evaluate(id => localStorage.getItem(reportWithdrawalStoragePrefix + id) === null && !reportWithdrawalReceipts.length
+    await page.waitForFunction(id => !BirdmapMyReports.readAll().has(id), id);
+    check(await page.evaluate(id => !BirdmapMyReports.readAll().has(id) && !reportWithdrawalReceipts.size
       && !document.querySelector('#reportWithdrawalList .withdrawalReceipt'), id), label + ' 이 기기에서 지우면 브라우저 저장소와 목록에서 사라진다');
     // 철회 뒤 올바른 종명·위치로 다시 제보하기.
     check(await page.locator('#reportWithdrawalAgain').isHidden(), label + ' 철회 전에는 다시 제보 버튼이 없다');
@@ -334,6 +365,7 @@ async function withdrawalFollowups(browser, origin, width, height, touch) {
       __mock.approved.push(__mock.spot({id, history: [{id, species: ['까치'], date: __day(1)}]}));
       __mock.revision = String(BigInt(__mock.revision) + 1n); await publicationRecheck();
     }, id);
+    await page.locator('#reportWithdrawalTools summary').click();
     await page.locator('#reportWithdrawalCode').fill(code);
     page.once('dialog', dialog => dialog.accept());
     await page.locator('#reportWithdrawalSubmit').click();
@@ -343,6 +375,163 @@ async function withdrawalFollowups(browser, origin, width, height, touch) {
       label + ' 철회 뒤 다시 제보를 누르면 위치 선택부터 새 제보를 시작한다');
     if (SHOTS) await page.screenshot({path: path.join(SHOTS, 'withdrawal-followups-' + label + '.png')});
   } finally { await page.close(); }
+}
+
+async function portableMyReports(browser, origin) {
+  const {page: desktop} = await openPage(browser, origin, 1366, 800, false);
+  const {page: phone} = await openPage(browser, origin, 375, 812, true);
+  const id = '10000000-0000-4000-8000-000000000201';
+  const legacyId = '10000000-0000-4000-8000-000000000202';
+  const existingId = '10000000-0000-4000-8000-000000000203';
+  const password = 'birdmap synthetic test passphrase';
+  const otherPassword = 'wrong synthetic passphrase';
+  const sourceCode = id + '.' + 'a'.repeat(64);
+  const legacyCode = legacyId + '.' + 'b'.repeat(64);
+  const existingCode = existingId + '.' + 'c'.repeat(64);
+  try {
+    const siteName = await desktop.evaluate(async ([sourceCode, legacyCode]) => {
+      const site = siteData.find(site => Number(site.id) > 0);
+      await rememberReportWithdrawal(sourceCode);
+      await rememberReportWithdrawal(sourceCode, {species: '합성 박새', observedOn: '2026-11-02', siteId: Number(site.id)});
+      const oldId = BirdmapMyReports.idOf(legacyCode);
+      localStorage.setItem(BirdmapMyReports.legacyPrefix + oldId, legacyCode);
+      return site.name;
+    }, [sourceCode, legacyCode]);
+    await desktop.locator('#reportWithdrawalOpen').click();
+    const rows = page => page.locator('#reportWithdrawalList .withdrawalReceipt');
+    check(await rows(desktop).count() === 2, 'PC에서 신규 정보와 기존 접수번호 항목을 함께 표시');
+    check((await rows(desktop).first().textContent()).includes(siteName), '등록 탐조지 인근 이름 표시');
+    await desktop.locator('#reportWithdrawalSearch').fill(siteName);
+    check(await rows(desktop).count() === 1, '탐조지명으로 검색');
+    await desktop.locator('#reportWithdrawalSearch').fill('2026-11-02');
+    check(await rows(desktop).count() === 1, '관찰일로 검색');
+    await desktop.locator('#reportWithdrawalSearch').fill(legacyId);
+    check((await rows(desktop).first().textContent()).includes('접수번호로 저장된 제보'), '접수번호로 기존 항목 검색');
+    await desktop.locator('#reportWithdrawalSearch').clear();
+    await desktop.locator('#reportWithdrawalTools summary').click();
+    await desktop.locator('#reportBackupExport').click();
+    await desktop.locator('#reportBackupPassword').fill(password);
+    await desktop.locator('#reportBackupConfirm').fill(password);
+    const incomingDownload = desktop.waitForEvent('download');
+    await desktop.locator('#reportBackupSubmit').click();
+    const download = await incomingDownload;
+    const encrypted = fs.readFileSync(await download.path(), 'utf8');
+    const envelope = JSON.parse(encrypted);
+    const expectedName = await desktop.evaluate(() => 'birdmap-my-reports-' + kstDateText() + '.birdmap');
+    check(download.suggestedFilename() === expectedName && /^birdmap-my-reports-\d{4}-\d{2}-\d{2}\.birdmap$/.test(expectedName) &&
+      Object.keys(envelope).sort().join(',') === 'ciphertext,format,iv,salt,version' &&
+      ![sourceCode, legacyCode, id, siteName, '합성 박새', '2026-11-02', password].some(value => encrypted.includes(value)),
+    '다운로드 파일에는 형식과 암호문만 들어간다');
+    const randomized = await desktop.evaluate(async password => {
+      const rows = [...BirdmapMyReports.readAll().values()];
+      const [a, b] = await Promise.all([BirdmapMyReports.encrypt(rows, password), BirdmapMyReports.encrypt(rows, password)]);
+      return JSON.parse(a).salt !== JSON.parse(b).salt && JSON.parse(a).iv !== JSON.parse(b).iv;
+    }, password);
+    check(randomized, '같은 제보와 암호로 저장해도 솔트와 IV는 매번 다르다');
+
+    await phone.evaluate(async code => {
+      await rememberReportWithdrawal(code);
+      await rememberReportWithdrawal(code, {species: '합성 참새', observedOn: '2026-10-01', siteId: null});
+    }, existingCode);
+    await phone.tap('#reportWithdrawalOpen');
+    await phone.tap('#reportWithdrawalTools summary');
+    await phone.tap('#reportBackupImport');
+    const setFile = text => phone.locator('#reportBackupFile').setInputFiles({
+      name: 'synthetic.birdmap', mimeType: 'application/json', buffer: Buffer.from(text)
+    });
+    const submitImport = async secret => {
+      await phone.locator('#reportBackupPassword').fill(secret);
+      await phone.tap('#reportBackupSubmit');
+    };
+    // 브라우저에 저장된 제보 키(코드·목록 정보) 전체를 그대로 비교한다.
+    const before = () => phone.evaluate(() => JSON.stringify(Object.entries(localStorage)
+      .filter(([key]) => key.startsWith(BirdmapMyReports.legacyPrefix) || key.startsWith(BirdmapMyReports.metaPrefix)).sort()));
+    const original = await before();
+    const waitUnreadable = () => phone.waitForFunction(() => document.getElementById('reportBackupStatus').textContent.includes('열지 못했습니다'));
+    await setFile(encrypted);
+    await submitImport(otherPassword);
+    await waitUnreadable();
+    check(await before() === original, '틀린 암호는 원래 저장 목록을 변경하지 않는다');
+    await setFile(JSON.stringify({...envelope, ciphertext: (envelope.ciphertext.startsWith('A')?'B':'A')+envelope.ciphertext.slice(1)}));
+    await submitImport(password);
+    await waitUnreadable();
+    check(await before() === original, '인증에 실패한 암호문은 원래 저장 목록을 변경하지 않는다');
+    await setFile('{"format":"birdmap-my-reports","version":99}');
+    await submitImport(password);
+    await waitUnreadable();
+    check(await before() === original, '지원하지 않는 형식은 원래 저장 목록을 변경하지 않는다');
+    await setFile(encrypted);
+    await phone.evaluate(() => {
+      const decrypt = BirdmapMyReports.decrypt;
+      window.__restoreDecrypt = () => { BirdmapMyReports.decrypt = decrypt; };
+      BirdmapMyReports.decrypt = async (...args) => {
+        await new Promise(resolve => {window.__resumeBackup = resolve;});
+        try {return await decrypt(...args);}
+        finally {window.__backupDecrypted = true;}
+      };
+    });
+    await submitImport(password);
+    await phone.tap('#reportBackupForm button:has-text("취소")');
+    await phone.evaluate(() => window.__resumeBackup());
+    await phone.waitForFunction(() => window.__backupDecrypted);
+    check(await before() === original && await rows(phone).count() === 1, '복호화 중 취소해도 저장 목록이 유지된다');
+
+    await phone.evaluate(() => window.__restoreDecrypt());
+    await phone.tap('#reportBackupImport');
+    await setFile(encrypted);
+    await phone.evaluate(() => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith(BirdmapMyReports.legacyPrefix)) throw new DOMException('synthetic quota', 'QuotaExceededError');
+        return original.call(this, key, value);
+      };
+      window.__restoreStorage = () => { Storage.prototype.setItem = original; };
+    });
+    await submitImport(password);
+    await phone.waitForFunction(() => document.getElementById('reportWithdrawalMessage').textContent.includes('2건은 저장하지 못했습니다'));
+    check(await before() === original && await rows(phone).count() === 1 &&
+      (await phone.locator('#reportWithdrawalMessage').textContent()).startsWith('백업을 일부만 불러왔습니다.'),
+      '저장 실패한 제보는 성공으로 세지 않고 실패 건수를 알리며 기존 목록을 바꾸지 않는다');
+    await phone.evaluate(() => window.__restoreStorage());
+    await phone.tap('#reportBackupImport');
+    await setFile(encrypted);
+    await submitImport(password);
+    await phone.waitForFunction(() => document.getElementById('reportBackupForm').hidden);
+    check(await rows(phone).count() === 3 && (await rows(phone).first().textContent()).includes('합성 박새'),
+      '다른 브라우저에서 백업을 열어 기존 제보와 합치고 관찰일 최신순으로 표시');
+    await phone.locator('#reportWithdrawalSort').selectOption('oldest');
+    check((await rows(phone).first().textContent()).includes('합성 참새'), '모바일 관찰일 오름차순 정렬');
+    await phone.locator('#reportWithdrawalSort').selectOption('species');
+    check((await rows(phone).first().textContent()).includes('합성 박새'), '모바일 종명 가나다순 정렬');
+    const imported = await before();
+    await phone.tap('#reportBackupImport');
+    await setFile(encrypted);
+    await submitImport(password);
+    await phone.waitForFunction(() => document.getElementById('reportBackupForm').hidden);
+    check(await before() === imported && await rows(phone).count() === 3, '같은 백업을 다시 열어도 중복 저장하지 않는다');
+    const conflict = await desktop.evaluate(([existingId,password]) => BirdmapMyReports.encrypt([{
+      code: existingId+'.'+'d'.repeat(64), species:'충돌 합성 항목', observedOn:'2026-12-01', siteId:null
+    }],password), [existingId,password]);
+    await phone.tap('#reportBackupImport');
+    await setFile(conflict);
+    await submitImport(password);
+    await phone.waitForFunction(() => document.getElementById('reportBackupForm').hidden);
+    check(await before() === imported && (await phone.locator('#reportWithdrawalMessage').textContent()).includes('기존 코드를 보존'),
+      '같은 접수번호로 다른 코드가 들어오면 기존 코드를 유지한다');
+    const mobileRow = phone.locator('[data-receipt="'+id+'"]');
+    if (SHOTS) await phone.screenshot({path: path.join(SHOTS, 'my-reports-mobile.png')});
+    await phone.evaluate(() => {window.confirm = window.__nativeConfirm;});
+    phone.once('dialog', dialog => dialog.accept());
+    await mobileRow.getByRole('button', {name:'철회',exact:true}).tap();
+    await phone.waitForFunction(() => window.__withdrawals === 1 && document.getElementById('reportWithdrawalMessage').textContent === '제보를 철회했습니다.');
+    // 철회한 행은 버튼 없이 결과 카드로 바뀌어 같은 자리에 남는다.
+    check(await phone.locator('#reportWithdrawalList .withdrawalReceipt:not(.done)').count() === 2 &&
+      await mobileRow.count() === 1 && await mobileRow.evaluate(row => row.classList.contains('done') && !row.querySelector('button.withdrawalWithdraw')) &&
+      (await mobileRow.textContent()).includes('제보를 철회했습니다.') &&
+      await phone.evaluate(id => !BirdmapMyReports.readAll().has(id) && !reportWithdrawalReceipts.has(id), id) && !(await phone.url()).includes(sourceCode),
+      '가져온 제보를 코드 입력 없이 한 건만 철회하고 결과를 그 행에 표시한다');
+    check(await phone.evaluate(() => !document.getElementById('reportWithdrawalCode').value), '자동 철회 경로는 수동 코드 입력란을 채우지 않는다');
+  } finally { await desktop.close(); await phone.close(); }
 }
 
 (async () => {
@@ -356,6 +545,7 @@ async function withdrawalFollowups(browser, origin, width, height, touch) {
       await page.close();
     }
     await crossDeviceWithdrawal(browser, origin);
+    await portableMyReports(browser, origin);
     for (const [w, h, touch] of [[1366, 800, false], [375, 812, true]]) await withdrawalFollowups(browser, origin, w, h, touch);
     check(errors.length === 0, '페이지 오류 없음', errors);
   } finally { await browser.close(); server.close(); }
