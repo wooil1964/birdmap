@@ -589,6 +589,7 @@ export function receiptPayload(body) {
     status: body.status,
     publicVisibility: body.status === 'pending' ? (body.publicVisibility === 'public_unverified' ? 'public_unverified' : 'withheld') : body.publicVisibility,
   };
+  if(body.ownerWithdrawal===true)out.ownerWithdrawal=true;
   const reasons = Array.isArray(body.holdReasons) ? body.holdReasons.filter(r => typeof r === 'string' && /^[a-z_]{1,32}$/.test(r)) : [];
   if (body.status === 'pending' && out.publicVisibility === 'withheld' && reasons.length) out.holdReasons = reasons;
   return out;

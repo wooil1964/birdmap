@@ -1,5 +1,6 @@
 import {readIdentityCandidates} from './reporter-candidates.js';
 import {identityEnabled,confirmedIdentityAction,identityGuardStatement,checkIdentityGuards} from './reporter-identity.js';
+import { ownerWithdrawalColumns, reportWithdrawalEnabled } from './report-withdrawal.js';
 import { strictWriterDb } from './writer-fence.js';
 // 관리자 승인 Worker. 이 Worker 의 workers.dev 주소에는 Cloudflare Access 를 건다.
 // Access 가 앞에서 로그인을 강제하고, 여기서 Access JWT 를 한 번 더 검증한다.
@@ -75,6 +76,7 @@ async function listReports(request, env, url) {
       // 종별 관찰(신규 구조화 자료만): 식별 국명·개체수·해석 상태와, 탐조 이슈와 같은 기준의 동정 확인 결과.
       +",(SELECT json_group_array(json_object('name',species_identified,'count',count_value,'state',interpretation,'id',sighting_id,'verified',verified)) FROM (SELECT s.species_identified,s.count_value,s.interpretation,s.sighting_id,"+verifiedTaxonSql('reports.id')+" AS verified FROM sightings s WHERE s.checklist_id=reports.id AND s.species_identified IS NOT NULL ORDER BY s.source_ordinal)) AS sightings_json":'reports.*,NULL AS revision';
   }
+  if(reportWithdrawalEnabled(env))selection=selection.replace(/^\*/, 'reports.*')+','+ownerWithdrawalColumns;
   const status = url.searchParams.get("status") || "pending";
   const species = (url.searchParams.get("species") || "").trim();
   const spotKey = (url.searchParams.get("spotKey") || "").trim();
@@ -122,6 +124,7 @@ async function listReports(request, env, url) {
 
 // 화면 표시 상태. DB 상태(pending/approved/rejected)와 섞지 않고 계산만 한다.
 function displayState(row,now) {
+  if(row.owner_withdrawn_at)return 'owner_withdrawn';
   if(row.status!=='pending')return row.status;
   const auto=unverifiedState(row,now);
   if(auto==='public')return 'unverified';
@@ -156,6 +159,10 @@ async function applyAction(request,env,id,admin,dual) {
     if(saved)return jsonResponse(request,env,saved);
   }
   const row=await loadReport(db,id),now=new Date().toISOString();
+  const ownerWithdrawn=reportWithdrawalEnabled(env)&&(await first(db,'SELECT '+ownerWithdrawalColumns+' FROM reports WHERE id=?',id))?.owner_withdrawn_at;
+  const restoring=body.action==='restore-owner-withdrawal';
+  if(ownerWithdrawn&&!restoring)throw new WorkerError('REPORT_OWNER_WITHDRAWN','제보자가 철회한 제보입니다. 비공개 복구를 먼저 진행해 주세요.',409);
+  if(restoring&&(!dual||!ownerWithdrawn))throw new WorkerError('REPORT_NOT_WITHDRAWN','복구할 철회 기록을 찾을 수 없습니다.',409);
   const plan=await planAction(db,body,row,admin,now);
   if(dual) {
     const result=await persistAdmin(binding,{id,body,actor:admin.email,identity,plan,before:row,now});

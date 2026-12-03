@@ -1,6 +1,6 @@
 // Pure action plan extracted from the existing admin handler. Both writers share it.
 import { WorkerError, approximateCoordinate, hiddenCoordinate, normalizeCoordinate, normalizeObservedOn, normalizeSpecies } from './shared.js';
-export const ACTIONS=['approve','reject','unpublish','link','unlink','consent','visibility','site','hide','identify'];
+export const ACTIONS=['approve','reject','unpublish','link','unlink','consent','visibility','site','hide','identify','restore-owner-withdrawal'];
 // 반려 사유. 감사 이력(reviews.reason_code)에 'reject:<코드>'로 남는다. 지정하지 않으면 예전과 같이 'reject'.
 export const REJECT_REASONS=['misidentification','location_error','duplicate','inappropriate','sensitive_location','other'];
 export async function loadReport(db,id) {
@@ -13,6 +13,15 @@ export async function planAction(db,body,row,admin,now) {
   if(!ACTIONS.includes(action))throw new WorkerError('ACTION_INVALID','알 수 없는 처리입니다.',400);
   const admin_note=body.adminNote===undefined?row.admin_note:String(body.adminNote||'').slice(0,1000);
   const base={ok:true,id};
+  if(action==='restore-owner-withdrawal') {
+    if(!String(body.adminNote||'').trim())throw new WorkerError('RESTORE_REASON_REQUIRED','관리자 메모에 복구 사유를 적어 주세요.',400);
+    // An admin rejection stays rejected; anything else goes back to private review.
+    // The original duplicate key comes back only if no later report holds it.
+    const w=await db.prepare(`SELECT previous_status,dedupe_hash,NOT EXISTS(SELECT 1 FROM reports o WHERE o.dedupe_hash=w.dedupe_hash AND o.id<>w.report_id) AS free
+      FROM report_owner_withdrawals w WHERE report_id=?1`).bind(id).first();
+    const status=w?.previous_status==='rejected'?'rejected':'pending';
+    return {patch:{status,pending_public:0,decided_at:now,admin_note,...(w?.free?{dedupe_hash:w.dedupe_hash}:{})},result:{...base,status},restoreOwnerWithdrawal:true};
+  }
   if(action==='reject'&&body.reasonCode!==undefined) {
     if(!REJECT_REASONS.includes(body.reasonCode))throw new WorkerError('REASON_INVALID','반려 사유를 선택해 주세요.',400);
     if(body.reasonCode==='other'&&!String(admin_note||'').trim())throw new WorkerError('REASON_NOTE_REQUIRED','기타 사유는 관리자 메모에 내용을 적어 주세요.',400);

@@ -1,5 +1,6 @@
 import { writerFenceReady } from '../writer-fence.js';
 import { WorkerError, jsonResponse } from '../shared.js';
+import { reportWithdrawalEnabled } from '../report-withdrawal.js';
 import { rows, fingerprint, SCHEMA_VERSION } from './data.js';
 
 export const BUILD_CAPABILITY='phase2c-dual-v4-writer-fence';
@@ -49,5 +50,5 @@ export async function assertWriteGate(env,role) {
 }
 export function publicCapability(request,env) {
   const enabled=writeMode(env)==='CANONICAL_DUAL_WRITE'&&env.REPORTS_CONFIRMATION_REQUIRED==='true';
-  return jsonResponse(request,env,{ok:true,quickReport:{nonBreedingConfirmation:enabled,requestId:enabled,hideLocation:enabled,birdingIssuesConsent:enabled},maintenance:writeMode(env)==='READ_ONLY_MAINTENANCE'},200,{'Cache-Control':'no-store'});
+  return jsonResponse(request,env,{ok:true,quickReport:{nonBreedingConfirmation:enabled,requestId:enabled,hideLocation:enabled,birdingIssuesConsent:enabled,...(enabled&&reportWithdrawalEnabled(env)?{ownerWithdrawal:true}:{})},maintenance:writeMode(env)==='READ_ONLY_MAINTENANCE'},200,{'Cache-Control':'no-store'});
 }

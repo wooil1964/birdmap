@@ -8,7 +8,7 @@ export const ISSUE_REGIONS = new Map([
   ['capital', '수도권'], ['gangwon', '강원권'], ['chungcheong', '충청권'],
   ['jeolla', '전라권'], ['gyeongsang', '경상권'], ['jeju', '제주권'],
 ]);
-const sidoRegions = new Map([
+export const sidoRegions = new Map([
   ['서울', 'capital'], ['인천', 'capital'], ['경기', 'capital'], ['강원', 'gangwon'],
   ['대전', 'chungcheong'], ['세종', 'chungcheong'], ['충북', 'chungcheong'], ['충남', 'chungcheong'],
   ['광주', 'jeolla'], ['전북', 'jeolla'], ['전남', 'jeolla'],

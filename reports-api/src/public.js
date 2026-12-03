@@ -1,3 +1,4 @@
+import { reportWithdrawalEnabled, submissionProof, withdrawReport, withdrawalBrake, withdrawnAnchorColumn, keepDependentMapReports } from './report-withdrawal.js';
 import { strictWriterDb } from './writer-fence.js';
 // 공개 제보 접수 Worker.
 // - POST /reports              로그인 없이 누구나 제보한다. 항상 status='pending' 으로만 들어간다.
@@ -51,7 +52,7 @@ import { AUTO_DECISION_SQL, HOLD_REASONS, autoPublicEnabled, capGuard, classifyS
 // peer check stay open. Open pages lose their permission and clear on the next check.
 export function assertPublicReadsOpen(env,request,url) {
  if(env.REPORTS_PUBLIC_READS_CLOSED!=='true')return;
- const p=url.pathname,open=(request.method==='POST'&&p==='/reports')||(request.method==='GET'&&(p==='/reports/capabilities'||/^\/reports\/[0-9a-f-]{36}\/status$/.test(p)));
+ const p=url.pathname,open=(request.method==='POST'&&(p==='/reports'||/^\/reports\/[0-9a-f-]{36}\/withdraw$/.test(p)))||(request.method==='GET'&&(p==='/reports/capabilities'||/^\/reports\/[0-9a-f-]{36}\/status$/.test(p)));
  if(open)return;
  const error=new WorkerError('PUBLIC_READS_CLOSED','공개 자료를 잠시 닫았습니다. 잠시 후 다시 시도해 주세요.',503);error.retryAfter=60;throw error;
 }
@@ -118,8 +119,9 @@ async function enforceRateLimit(db, hash, now) {
 async function handleCanonicalSubmit(request,env,ctx) {
   const binding=database(env),db=applicationDb(binding);
   const body=await readJsonBody(request),{report,input}=quickInput(body);
-  const saved=await replayQuick(db,body.request_id,input,env);
-  if(saved)return reportReceipt(request,env,saved,201);
+  const proofHash=await submissionProof(body,env);
+  const saved=await replayQuick(db,body.request_id,input,env,proofHash);
+  if(saved)return reportReceipt(request,env,{...saved,ownerWithdrawal:!!proofHash},201);
   const now=new Date(),ip=request.headers.get('CF-Connecting-IP')||'';
   const hash=await ipHash(ip,env.REPORT_IP_SALT);
   try {
@@ -127,8 +129,8 @@ async function handleCanonicalSubmit(request,env,ctx) {
     await verifyTurnstile(body.turnstileToken,ip,env.TURNSTILE_SECRET_KEY,(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(8000)}),body.request_id);
   } catch(error) {
     // A concurrent call may have committed while a single-use CAPTCHA was being verified.
-    const committed=await replayQuick(db,body.request_id,input,env);
-    if(committed)return reportReceipt(request,env,committed,201);
+    const committed=await replayQuick(db,body.request_id,input,env,proofHash);
+    if(committed)return reportReceipt(request,env,{...committed,ownerWithdrawal:!!proofHash},201);
     throw error;
   }
   // 승인 전 공개는 자동 판정(일반종 허용 목록 등)을 통과한 경우뿐이다. 스위치가 꺼져 있으면 현행과 같다(전부 비공개).
@@ -142,7 +144,7 @@ async function handleCanonicalSubmit(request,env,ctx) {
     const row={id,status:'pending',species:report.speciesText,lat:report.lat,lon:report.lon,public_lat:hide?approx.lat:null,public_lon:hide?approx.lon:null,
       approx_lat:approx.lat,approx_lon:approx.lon,pending_public:open?1:0,observed_on:report.observedOn,received_at:now.toISOString(),decided_at:null,
       bird_count:report.birdCount,reporter:report.reporter,note:report.note,admin_note:null,site_id:null,name_public:report.namePublic,spot_key:null,ip_hash:hash,dedupe_hash:dedupe};
-    return {accepted,row,options:{env,review:auto?submissionReview(id,row.received_at,auto):null,cap:open?capGuard(env,hash,now,report,id):null}};
+    return {accepted,row,options:{env,proofHash,review:auto?submissionReview(id,row.received_at,auto):null,cap:open?capGuard(env,hash,now,report,id):null}};
   };
   let auto=autoPublicEnabled(env)?await classifySubmission(db,env,report,hash,now):null;
   let {accepted,row,options}=build(auto),result;
@@ -164,7 +166,7 @@ async function handleCanonicalSubmit(request,env,ctx) {
     const job=notifyNewReport(row,env);
     if(ctx?.waitUntil)ctx.waitUntil(job);else await job;
   }
-  return reportReceipt(request,env,result,201);
+  return reportReceipt(request,env,{...result,ownerWithdrawal:!!proofHash},201);
 }
 
 async function handleSubmit(request, env, dual=false, ctx) {
@@ -288,6 +290,8 @@ async function handleStatus(request, env, id) {
     {
       ok: true,
       id,
+      // An owner withdrawal reads as an ordinary rejection: the receipt ID alone
+      // (public for approved reports) must not reveal that the reporter withdrew.
       status: row.status,
       publicVisibility: visibility,
       receivedAt: row.received_at,
@@ -304,7 +308,7 @@ async function handleApproved(request, env) {
     .prepare(
       // spot_key 가 있는 행은 다른 지점의 이력으로만 붙고 자기 점을 갖지 않는다.
       `SELECT id, species, note, lat, lon, public_lat, public_lon, ${locationEvidenceColumns(env)},
-              observed_on, reporter, name_public, spot_key
+              observed_on, reporter, name_public, spot_key, ${withdrawnAnchorColumn(env)}
          FROM reports WHERE status = 'approved'
         ORDER BY observed_on DESC, received_at DESC`,
     )
@@ -312,7 +316,7 @@ async function handleApproved(request, env) {
   return jsonResponse(
     request,
     env,
-    { ok: true, generatedAt: new Date().toISOString(), ...publicPayload(results) },
+    { ok: true, generatedAt: new Date().toISOString(), ...publicPayload(keepDependentMapReports(results||[])) },
     200,
     { "Cache-Control": "no-store" },
   );
@@ -468,6 +472,19 @@ export async function handleLegacyRequest(request, env, ctx) {
         );
       }
       return await handleSiteHistory(request, env, siteId, url);
+    }
+    const withdrawal = /^\/reports\/([0-9a-f-]{36})\/withdraw$/.exec(url.pathname);
+    if (withdrawal && request.method === 'POST' && reportWithdrawalEnabled(env)) {
+      if (!await assertWriteGate(env, 'public')) throw new WorkerError('WITHDRAWAL_UNAVAILABLE','제보 철회를 잠시 이용할 수 없습니다.',503);
+      const settle = await withdrawalBrake(request, env);
+      let failed = false;
+      try {
+        const body = await readJsonBody(request);
+        return jsonResponse(request, env, await withdrawReport(database(env), withdrawal[1], body?.withdrawalCode), 200, {'Cache-Control':'no-store'});
+      } catch (error) {
+        failed = error?.status === 401 || error?.status === 403;
+        throw error;
+      } finally { settle(failed); }
     }
     const status = /^\/reports\/([0-9a-f-]{36})\/status$/.exec(url.pathname);
     if (status) {
