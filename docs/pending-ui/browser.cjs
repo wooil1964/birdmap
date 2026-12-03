@@ -249,13 +249,16 @@ async function crossDeviceWithdrawal(browser, origin) {
       __mock.revision = String(BigInt(__mock.revision) + 1n);
       await publicationRecheck();
     }, [id, code]);
+    // 철회 대상 지점이 지도에 그려진 뒤에 시험한다(느린 러너에서 앞선 갱신이 늦게 끝나는 경우).
+    await phone.waitForFunction(id => !!reportSpotLayers[id], id, {timeout: 15000});
     await phone.tap('#reportWithdrawalOpen');
-    check((await phone.locator('#reportWithdrawalHelp').textContent()).includes('지도 관리자에게 비공개로 철회를 요청'), '분실 안내에 관리자 비공개 요청 경로가 있다');
+    check((await phone.locator('#reportWithdrawalHelp').textContent()).includes('카페 쪽지로 관리자에게 비공개로 철회를 요청'), '분실 안내에 관리자 비공개 요청 경로가 있다');
     await phone.locator('#reportWithdrawalCode').fill(id+'.'+'0'.repeat(64));
     phone.once('dialog', dialog => dialog.accept());
     await phone.tap('#reportWithdrawalSubmit');
     await phone.waitForFunction(() => document.getElementById('reportWithdrawalMessage').textContent.includes('철회 코드를 확인'));
-    check(await phone.evaluate(id => !!reportSpotLayers[id] && !window.__withdrawals,id), '새 기기에서 잘못 입력한 코드로 제보를 철회할 수 없다');
+    const wrong = await phone.evaluate(id => ({layer: !!reportSpotLayers[id], withdrawals: window.__withdrawals || 0}), id);
+    check(wrong.layer && !wrong.withdrawals, '새 기기에서 잘못 입력한 코드로 제보를 철회할 수 없다', wrong);
     await phone.locator('#reportWithdrawalCode').fill(code);
     phone.once('dialog', dialog => dialog.accept());
     await phone.tap('#reportWithdrawalSubmit');
@@ -315,7 +318,9 @@ async function withdrawalFollowups(browser, origin, width, height, touch) {
     await page.waitForFunction(() => document.getElementById('reportWithdrawalMessage').textContent.includes('복사했습니다'));
     check(await page.evaluate(code => window.__copied === code, code), label + ' 코드 복사는 접수번호가 포함된 전체 코드를 복사한다');
     const hint = await page.locator('#reportWithdrawalDialog').textContent();
-    check(hint.includes('나만 보는 곳에 보관') && hint.includes('공용 컴퓨터') && hint.includes('지도 관리자에게 비공개로'), label + ' 보관·공용 기기·분실 안내가 보인다');
+    check(hint.includes('나만 보는 곳에 보관') && hint.includes('공용 컴퓨터') && hint.includes('들뫼생태연구회 카페 쪽지'), label + ' 보관·공용 기기·분실 안내가 보인다');
+    check(await page.evaluate(() => { const a = document.querySelector('#reportWithdrawalHelp a');
+      return !!a && a.href === 'https://cafe.naver.com/withbirds' && a.target === '_blank' && /noopener/.test(a.rel); }), label + ' 분실 안내의 카페 주소가 새 창으로 열린다');
     page.once('dialog', dialog => dialog.dismiss());
     await row.getByRole('button', {name: '이 기기에서 지우기'}).click();
     check(await page.evaluate(id => localStorage.getItem(reportWithdrawalStoragePrefix + id) !== null, id), label + ' 지우기를 취소하면 코드를 남긴다');
