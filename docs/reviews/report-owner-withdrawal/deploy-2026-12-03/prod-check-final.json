@@ -1,0 +1,248 @@
+[
+ {
+  "name": "pc 오류 없음",
+  "pass": true,
+  "detail": []
+ },
+ {
+  "name": "pc GET 외 요청 없음",
+  "pass": true,
+  "detail": []
+ },
+ {
+  "name": "pc 4xx·5xx 응답 없음(타일 제외)",
+  "pass": true,
+  "detail": []
+ },
+ {
+  "name": "pc 탐조지 마커",
+  "pass": true,
+  "detail": 241
+ },
+ {
+  "name": "pc 바탕지도 타일",
+  "pass": true,
+  "detail": 24
+ },
+ {
+  "name": "pc 제보 지점 표시",
+  "pass": true,
+  "detail": 192
+ },
+ {
+  "name": "pc 기상·조석·제보 API 200",
+  "pass": true,
+  "detail": {
+   "birdmap-reports/reports/capabilities": 200,
+   "birdmap-reports/reports/public-state": 200,
+   "wooil1964/birdmap/weather_today.json": 200,
+   "wooil1964/birdmap/tide_today.json": 200,
+   "birdmap-reports/reports/recent-sites": 200,
+   "birdmap-reports/reports/approved": 200,
+   "birdmap-reports/reports/pending": 200,
+   "birdmap-reports/contributors/monthly": 200,
+   "wooil1964/birdmap/tide_month.json": 200
+  }
+ },
+ {
+  "name": "pc 검색",
+  "pass": true
+ },
+ {
+  "name": "pc 누적 통계",
+  "pass": true
+ },
+ {
+  "name": "pc 탐조 이슈 카드",
+  "pass": true,
+  "detail": {
+   "cards": 7,
+   "badge": "7"
+  }
+ },
+ {
+  "name": "pc 오늘 탐조 패널(기상·조석)",
+  "pass": true,
+  "detail": {
+   "issueCards": 0,
+   "text": 2508
+  }
+ },
+ {
+  "name": "pc capabilities ownerWithdrawal=on",
+  "pass": true,
+  "detail": {
+   "nonBreedingConfirmation": true,
+   "requestId": true,
+   "hideLocation": true,
+   "birdingIssuesConsent": true,
+   "ownerWithdrawal": true
+  }
+ },
+ {
+  "name": "pc 내 제보 철회 버튼이 첫 화면에 보임",
+  "pass": true,
+  "detail": {
+   "markers": 241,
+   "reportSpots": 192,
+   "tiles": 24,
+   "notices": 7,
+   "withdrawalHidden": false,
+   "withdrawalInView": true
+  }
+ },
+ {
+  "name": "pc 철회 창·카페 쪽지 안내·링크",
+  "pass": true,
+  "detail": {
+   "open": true,
+   "help": true,
+   "link": true,
+   "fits": true,
+   "list": 0
+  }
+ },
+ {
+  "name": "pc summary",
+  "pass": true,
+  "detail": {
+   "markers": 241,
+   "reportSpots": 192,
+   "tiles": 24,
+   "notices": 7,
+   "withdrawalHidden": false,
+   "withdrawalInView": true,
+   "today": {
+    "issueCards": 0,
+    "text": 2508
+   },
+   "noticeCards": {
+    "cards": 7,
+    "badge": "7"
+   }
+  }
+ },
+ {
+  "name": "mobile 오류 없음",
+  "pass": true,
+  "detail": []
+ },
+ {
+  "name": "mobile GET 외 요청 없음",
+  "pass": true,
+  "detail": []
+ },
+ {
+  "name": "mobile 4xx·5xx 응답 없음(타일 제외)",
+  "pass": true,
+  "detail": []
+ },
+ {
+  "name": "mobile 탐조지 마커",
+  "pass": true,
+  "detail": 241
+ },
+ {
+  "name": "mobile 바탕지도 타일",
+  "pass": true,
+  "detail": 12
+ },
+ {
+  "name": "mobile 제보 지점 표시",
+  "pass": true,
+  "detail": 192
+ },
+ {
+  "name": "mobile 기상·조석·제보 API 200",
+  "pass": true,
+  "detail": {
+   "birdmap-reports/reports/capabilities": 200,
+   "birdmap-reports/reports/public-state": 200,
+   "wooil1964/birdmap/weather_today.json": 200,
+   "wooil1964/birdmap/tide_today.json": 200,
+   "birdmap-reports/reports/pending": 200,
+   "birdmap-reports/reports/approved": 200,
+   "birdmap-reports/reports/recent-sites": 200,
+   "birdmap-reports/contributors/monthly": 200,
+   "wooil1964/birdmap/tide_month.json": 200
+  }
+ },
+ {
+  "name": "mobile 검색",
+  "pass": true
+ },
+ {
+  "name": "mobile 누적 통계",
+  "pass": true
+ },
+ {
+  "name": "mobile 탐조 이슈 카드",
+  "pass": true,
+  "detail": {
+   "cards": 7,
+   "badge": "7"
+  }
+ },
+ {
+  "name": "mobile 오늘 탐조 패널(기상·조석)",
+  "pass": true,
+  "detail": {
+   "issueCards": 0,
+   "text": 2508
+  }
+ },
+ {
+  "name": "mobile capabilities ownerWithdrawal=on",
+  "pass": true,
+  "detail": {
+   "nonBreedingConfirmation": true,
+   "requestId": true,
+   "hideLocation": true,
+   "birdingIssuesConsent": true,
+   "ownerWithdrawal": true
+  }
+ },
+ {
+  "name": "mobile 내 제보 철회 버튼이 첫 화면에 보임",
+  "pass": true,
+  "detail": {
+   "markers": 241,
+   "reportSpots": 192,
+   "tiles": 12,
+   "notices": 7,
+   "withdrawalHidden": false,
+   "withdrawalInView": true
+  }
+ },
+ {
+  "name": "mobile 철회 창·카페 쪽지 안내·링크",
+  "pass": true,
+  "detail": {
+   "open": true,
+   "help": true,
+   "link": true,
+   "fits": true,
+   "list": 0
+  }
+ },
+ {
+  "name": "mobile summary",
+  "pass": true,
+  "detail": {
+   "markers": 241,
+   "reportSpots": 192,
+   "tiles": 12,
+   "notices": 7,
+   "withdrawalHidden": false,
+   "withdrawalInView": true,
+   "today": {
+    "issueCards": 0,
+    "text": 2508
+   },
+   "noticeCards": {
+    "cards": 7,
+    "badge": "7"
+   }
+  }
+ }
+]
