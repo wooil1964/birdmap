@@ -67,15 +67,17 @@ window.BirdmapMyReports = (() => {
     return Promise.resolve().then(update);
   }
 
-  function saveReceipt(entry) {
+  function saveReceipt(entry, existingOnly) {
     return locked(() => {
       const id = idOf(entry.code);
       const previous = readAll().get(id);
       if (previous && previous.code !== entry.code) throw new Error('Conflicting receipt');
-      if (previous && (!entry.species || previous.species)) return;
+      if (!previous && existingOnly) return false;
+      if (previous && (!entry.species || previous.species)) return true;
       const entries = readStore();
       entries.set(id, entry);
       save(entries);
+      return true;
     });
   }
 
@@ -92,7 +94,7 @@ window.BirdmapMyReports = (() => {
     });
   }
 
-  function importReceipts(imported, isCurrent) {
+  function importReceipts(imported, isCurrent, temporaryEntries) {
     return locked(() => {
       if (!isCurrent()) return null;
       const incoming = validateEntries(imported);
@@ -101,7 +103,8 @@ window.BirdmapMyReports = (() => {
       let added = 0, enriched = 0, conflicts = 0;
       for (const [id, entry] of incoming) {
         const previous = existing.get(id);
-        if (previous?.code && previous.code !== entry.code) {
+        const temporary = temporaryEntries.get(id);
+        if ((previous && previous.code !== entry.code) || (temporary && temporary.code !== entry.code)) {
           conflicts++;
           continue;
         }

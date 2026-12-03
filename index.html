@@ -5984,7 +5984,9 @@ function showReportWithdrawalButton(){
 async function rememberReportWithdrawal(code,metadata){
   var entry=Object.assign({code:code},metadata),id=BirdmapMyReports.idOf(code),saved=true;
   try{
-    await BirdmapMyReports.saveReceipt(entry);
+    // A late submission response may enrich an existing receipt but must not undo a deletion.
+    var existingOnly=!!metadata&&reportWithdrawalUnsaved.get(id)?.code!==code;
+    if(!await BirdmapMyReports.saveReceipt(entry,existingOnly))return null;
     reportWithdrawalUnsaved.delete(id);
     loadReportWithdrawalReceipts();
   }catch(e){
@@ -6211,7 +6213,7 @@ async function submitReportBackup(event){
       var entries=await BirdmapMyReports.decrypt(file,secret);
       if(!current())return false;
       var result;
-      try{result=await BirdmapMyReports.importReceipts(entries,current);}
+      try{result=await BirdmapMyReports.importReceipts(entries,current,reportWithdrawalUnsaved);}
       catch(e){
         if(current())status.textContent='브라우저에 백업을 저장하지 못했습니다. 기존 제보는 보존되었습니다.';
         return false;
@@ -6435,8 +6437,9 @@ async function submitReport(event){
     document.getElementById('reportForm').reset();
     resetReportCaptcha();
     if(ownsReceipt){
-      var backupHint=receiptStored?' 철회 코드는 ‘내 제보 관리’에 저장했습니다.':
-        ' 브라우저에 철회 코드를 저장하지 못했습니다. 이 페이지를 닫기 전에 ‘내 제보 관리’에서 코드를 복사해 주세요.';
+      var backupHint=' 철회 코드는 ‘내 제보 관리’에 저장했습니다.';
+      if(receiptStored===null)backupHint=' 이 브라우저에는 이 제보의 철회 코드가 남아 있지 않습니다.';
+      if(receiptStored===false)backupHint=' 브라우저에 철회 코드를 저장하지 못했습니다. 이 페이지를 닫기 전에 ‘내 제보 관리’에서 코드를 복사해 주세요.';
       setReportMessage(document.getElementById('reportMessage').textContent+backupHint,'ok');
     }else setTimeout(function(){closeReportModal();},2200);
   }).catch(function(error){

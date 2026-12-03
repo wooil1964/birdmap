@@ -312,10 +312,18 @@ async function withdrawalFollowups(browser, origin, width, height, touch) {
       await send('까치');
       await send('합성 보호종');
       await send('박새',true);
+      answers.push(async () => {
+        const payload = calls.at(-1);
+        await forgetReportWithdrawal(payload.request_id+'.'+payload.withdrawalCode);
+        return accept('public_unverified')();
+      });
+      await send('직박구리');
       window.fetch = fixtureFetch;
-      const stored = calls.slice(3).map(payload => BirdmapMyReports.readAll().get(payload.request_id));
+      const deletedWhileSending = !BirdmapMyReports.readAll().has(calls.at(-1).request_id);
+      const stored = calls.slice(3,6).map(payload => BirdmapMyReports.readAll().get(payload.request_id));
       return {first, sameAttempt: lost.request_id === again.request_id && lost.withdrawalCode === again.withdrawalCode,
         kept: kept(lost.request_id), listed: reportWithdrawalReceipts.get(lost.request_id)?.code === lost.request_id + '.' + lost.withdrawalCode,
+        deletedWhileSending,
         storedSpecies: stored.every((entry,index) => entry?.species === calls[index+3].species && entry.observedOn === calls[index+3].observedOn),
         safeLocation: stored[0]?.siteId === Number(registeredSite.id) && stored[1]?.siteId === null && stored[2]?.siteId === null,
         safeFields: stored.every(entry => entry && Object.keys(entry).sort().join(',') === 'code,observedOn,siteId,species')};
@@ -323,6 +331,7 @@ async function withdrawalFollowups(browser, origin, width, height, touch) {
     check(retry.first.sent === 1 && !retry.first.kept, label + ' 첫 전송이 거절되면 저장하지 않은 철회 코드를 지운다', retry);
     check(retry.sameAttempt && retry.kept && retry.listed, label + ' 응답을 못 받은 전송 뒤 재전송이 거절돼도 철회 코드를 남긴다', retry);
     check(retry.storedSpecies && retry.safeLocation && retry.safeFields, label + ' 접수 성공 시 목록 정보를 저장하고 비공개·가림 제보의 지점 정보와 정확 좌표는 제외한다', retry);
+    check(retry.deletedWhileSending, label + ' 늦게 온 접수 응답이 이미 지운 철회 코드를 되살리지 않는다');
     await page.evaluate(() => Promise.all([...reportWithdrawalReceipts.values()].map(entry => forgetReportWithdrawal(entry.code))));
     // F-5: 코드 복사와 이 기기에서 지우기.
     const id = '10000000-0000-4000-8000-000000000102', code = id + '.' + 'a'.repeat(64);
@@ -380,6 +389,7 @@ async function portableMyReports(browser, origin) {
   try {
     const siteName = await desktop.evaluate(async ([sourceCode, legacyCode]) => {
       const site = siteData.find(site => Number(site.id) > 0);
+      await rememberReportWithdrawal(sourceCode);
       await rememberReportWithdrawal(sourceCode, {species: '합성 박새', observedOn: '2026-11-02', siteId: Number(site.id)});
       const oldId = BirdmapMyReports.idOf(legacyCode);
       localStorage.setItem(BirdmapMyReports.legacyPrefix + oldId, legacyCode);
@@ -416,6 +426,7 @@ async function portableMyReports(browser, origin) {
     check(randomized, '같은 제보와 암호로 저장해도 솔트와 IV는 매번 다르다');
 
     await phone.evaluate(async code => {
+      await rememberReportWithdrawal(code);
       await rememberReportWithdrawal(code, {species: '합성 참새', observedOn: '2026-10-01', siteId: null});
     }, existingCode);
     await phone.tap('#reportWithdrawalOpen');
