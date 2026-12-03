@@ -15,7 +15,12 @@ export async function planAction(db,body,row,admin,now) {
   const base={ok:true,id};
   if(action==='restore-owner-withdrawal') {
     if(!String(body.adminNote||'').trim())throw new WorkerError('RESTORE_REASON_REQUIRED','관리자 메모에 복구 사유를 적어 주세요.',400);
-    return {patch:{status:'pending',pending_public:0,decided_at:now,admin_note},result:{...base,status:'pending'},restoreOwnerWithdrawal:true};
+    // An admin rejection stays rejected; anything else goes back to private review.
+    // The original duplicate key comes back only if no later report holds it.
+    const w=await db.prepare(`SELECT previous_status,dedupe_hash,NOT EXISTS(SELECT 1 FROM reports o WHERE o.dedupe_hash=w.dedupe_hash AND o.id<>w.report_id) AS free
+      FROM report_owner_withdrawals w WHERE report_id=?1`).bind(id).first();
+    const status=w?.previous_status==='rejected'?'rejected':'pending';
+    return {patch:{status,pending_public:0,decided_at:now,admin_note,...(w?.free?{dedupe_hash:w.dedupe_hash}:{})},result:{...base,status},restoreOwnerWithdrawal:true};
   }
   if(action==='reject'&&body.reasonCode!==undefined) {
     if(!REJECT_REASONS.includes(body.reasonCode))throw new WorkerError('REASON_INVALID','반려 사유를 선택해 주세요.',400);

@@ -220,7 +220,7 @@ async function scenario(page, label, touch) {
   }, id);
   await page.evaluate(() => { window.confirm = window.__nativeConfirm; });
   await press(page, '#reportWithdrawalOpen', touch);
-  await page.locator('#reportWithdrawalList button').click();
+  await page.locator('#reportWithdrawalList button').first().click();
   page.once('dialog', dialog => dialog.dismiss());
   await page.locator('#reportWithdrawalSubmit').click();
   check(await page.evaluate(() => !window.__withdrawals), label + ' 확인 취소 시 철회 요청을 보내지 않는다');
@@ -264,6 +264,82 @@ async function crossDeviceWithdrawal(browser, origin) {
   } finally { await desktop.close(); await phone.close(); }
 }
 
+// PR #119 후속(F-1·F-5·사용 편의): 메뉴 찾기, 코드 복사·지우기, 재전송 중 코드 보존, 철회 뒤 다시 제보.
+async function withdrawalFollowups(browser, origin, width, height, touch) {
+  const {page, label} = await openPage(browser, origin, width, height, touch);
+  try {
+    const box = await page.locator('#reportWithdrawalOpen').boundingBox();
+    check(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height && box.height >= 28,
+      label + ' 내 제보 철회 버튼이 첫 화면 안에 보인다', box);
+    // F-1: 첫 전송이 거절되면 코드를 지우고, 앞선 전송의 결과를 모르는 재전송이 거절되면 코드를 남긴다.
+    const retry = await page.evaluate(async () => {
+      const calls = [], answers = [], fixtureFetch = window.fetch;
+      window.fetch = (input, options) => {
+        const u = new URL(String(input), location.href);
+        if (u.hostname.endsWith('workers.dev') && u.pathname === '/reports' && options?.method === 'POST') { calls.push(JSON.parse(options.body)); return answers.shift()(); }
+        return fixtureFetch(input, options);
+      };
+      const refuse = (status, code) => () => Promise.resolve(Response.json({ok:false,error:{code,message:'합성 거절'}},{status}));
+      const send = async species => {
+        document.getElementById('reportSpecies').value = species;
+        document.getElementById('reportObservedOn').value = __day(1);
+        document.getElementById('reportNonBreedingConfirmed').checked = true;
+        reportPicked = {lat: 35.1, lon: 127.1}; reportTurnstileToken = 'synthetic-' + calls.length;
+        submitReport();
+        await new Promise(resolve => { const t = setInterval(() => { if (!reportSubmitting) { clearInterval(t); resolve(); } }, 20); });
+      };
+      const kept = id => localStorage.getItem(reportWithdrawalStoragePrefix + id) !== null;
+      reportSubmissionAttempt = null; answers.push(refuse(400, 'CAPTCHA_REQUIRED'));
+      await send('까치');
+      const first = {sent: calls.length, kept: kept(calls[0].request_id)};
+      reportSubmissionAttempt = null; answers.push(() => Promise.reject(new TypeError('Failed to fetch')), refuse(429, 'RATE_LIMITED'));
+      await send('박새'); await send('박새');
+      const [lost, again] = calls.slice(1);
+      window.fetch = fixtureFetch;
+      return {first, sameAttempt: lost.request_id === again.request_id && lost.withdrawalCode === again.withdrawalCode,
+        kept: kept(lost.request_id), listed: reportWithdrawalReceipts.includes(lost.request_id + '.' + lost.withdrawalCode)};
+    });
+    check(retry.first.sent === 1 && !retry.first.kept, label + ' 첫 전송이 거절되면 저장하지 않은 철회 코드를 지운다', retry);
+    check(retry.sameAttempt && retry.kept && retry.listed, label + ' 응답을 못 받은 전송 뒤 재전송이 거절돼도 철회 코드를 남긴다', retry);
+    await page.evaluate(() => { reportWithdrawalReceipts.slice().forEach(forgetReportWithdrawal); });
+    // F-5: 코드 복사와 이 기기에서 지우기.
+    const id = '10000000-0000-4000-8000-000000000102', code = id + '.' + 'a'.repeat(64);
+    await page.evaluate(code => {
+      Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: text => { window.__copied = text; return Promise.resolve(); }}});
+      window.confirm = window.__nativeConfirm; rememberReportWithdrawal(code);
+    }, code);
+    await press(page, '#reportWithdrawalOpen', touch);
+    const row = page.locator('#reportWithdrawalList .withdrawalReceipt');
+    if (SHOTS) await page.screenshot({path: path.join(SHOTS, 'withdrawal-dialog-' + label + '.png')});
+    await row.getByRole('button', {name: '코드 복사'}).click();
+    await page.waitForFunction(() => document.getElementById('reportWithdrawalMessage').textContent.includes('복사했습니다'));
+    check(await page.evaluate(code => window.__copied === code, code), label + ' 코드 복사는 접수번호가 포함된 전체 코드를 복사한다');
+    const hint = await page.locator('#reportWithdrawalDialog').textContent();
+    check(hint.includes('나만 보는 곳에 보관') && hint.includes('공용 컴퓨터') && hint.includes('지도 관리자에게 비공개로'), label + ' 보관·공용 기기·분실 안내가 보인다');
+    page.once('dialog', dialog => dialog.dismiss());
+    await row.getByRole('button', {name: '이 기기에서 지우기'}).click();
+    check(await page.evaluate(id => localStorage.getItem(reportWithdrawalStoragePrefix + id) !== null, id), label + ' 지우기를 취소하면 코드를 남긴다');
+    page.once('dialog', dialog => dialog.accept());
+    await row.getByRole('button', {name: '이 기기에서 지우기'}).click();
+    check(await page.evaluate(id => localStorage.getItem(reportWithdrawalStoragePrefix + id) === null && !reportWithdrawalReceipts.length
+      && !document.querySelector('#reportWithdrawalList .withdrawalReceipt'), id), label + ' 이 기기에서 지우면 브라우저 저장소와 목록에서 사라진다');
+    // 철회 뒤 올바른 종명·위치로 다시 제보하기.
+    check(await page.locator('#reportWithdrawalAgain').isHidden(), label + ' 철회 전에는 다시 제보 버튼이 없다');
+    await page.evaluate(async id => {
+      __mock.approved.push(__mock.spot({id, history: [{id, species: ['까치'], date: __day(1)}]}));
+      __mock.revision = String(BigInt(__mock.revision) + 1n); await publicationRecheck();
+    }, id);
+    await page.locator('#reportWithdrawalCode').fill(code);
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#reportWithdrawalSubmit').click();
+    await page.waitForFunction(() => document.getElementById('reportWithdrawalMessage').textContent === '제보를 철회했습니다.');
+    await page.locator('#reportWithdrawalAgain').click();
+    check(await page.evaluate(() => !document.getElementById('reportWithdrawalDialog').open && document.body.classList.contains('reportPicking')),
+      label + ' 철회 뒤 다시 제보를 누르면 위치 선택부터 새 제보를 시작한다');
+    if (SHOTS) await page.screenshot({path: path.join(SHOTS, 'withdrawal-followups-' + label + '.png')});
+  } finally { await page.close(); }
+}
+
 (async () => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -275,6 +351,7 @@ async function crossDeviceWithdrawal(browser, origin) {
       await page.close();
     }
     await crossDeviceWithdrawal(browser, origin);
+    for (const [w, h, touch] of [[1366, 800, false], [375, 812, true]]) await withdrawalFollowups(browser, origin, w, h, touch);
     check(errors.length === 0, '페이지 오류 없음', errors);
   } finally { await browser.close(); server.close(); }
   fs.writeFileSync(path.join(OUT, 'pending-ui.json'), JSON.stringify({ pass: checks.length, checks }, null, 1));

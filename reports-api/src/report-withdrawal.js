@@ -1,4 +1,4 @@
-import { WorkerError, isLocationHidden, isLocationRestricted, isProtectedSpeciesReport, isUnclassifiedSpecies, sha256Hex, speciesNamesOf } from './shared.js';
+import { WorkerError, ipHash, isLocationHidden, isLocationRestricted, isProtectedSpeciesReport, isUnclassifiedSpecies, sha256Hex, speciesNamesOf } from './shared.js';
 import { applicationDb, assertion, clearAssertion, first } from './canonical/data.js';
 
 export const reportWithdrawalEnabled = env => env.REPORTS_OWNER_WITHDRAWAL === 'true';
@@ -25,9 +25,36 @@ export async function checkReplayProof(db, id, hash) {
   }
 }
 
-export const ownerWithdrawalColumns = `(SELECT withdrawn_at FROM report_owner_withdrawals w
+const activeWithdrawal = column => `(SELECT ${column} FROM report_owner_withdrawals w
   WHERE w.report_id=reports.id AND NOT EXISTS
-  (SELECT 1 FROM report_owner_restorations b WHERE b.report_id=w.report_id)) AS owner_withdrawn_at`;
+  (SELECT 1 FROM report_owner_restorations b WHERE b.report_id=w.report_id))`;
+export const ownerWithdrawalColumns = `${activeWithdrawal('withdrawn_at')} AS owner_withdrawn_at,
+  ${activeWithdrawal('previous_status')} AS owner_previous_status`;
+
+// A withdrawn report gives up its duplicate key so a corrected report can be
+// submitted. The key is unique per report and never a valid SHA-256 hex.
+export const releasedDedupe = id => 'withdrawn:' + id;
+
+// Abuse brake for the unauthenticated withdraw endpoint: failed attempts per IP
+// hash, before any D1 read. Proofs are 256-bit, so this only bounds load.
+// Each attempt takes a slot before the lookup (a parallel burst cannot slip
+// past) and gives it back unless it failed on the code (401/403).
+// ponytail: isolate-local like fieldReadInput; add a Cloudflare rate-limit rule if abuse spans isolates.
+export const WITHDRAW_FAILURE_MAX = 10, WITHDRAW_WINDOW_MS = 10 * 60 * 1000;
+const failures = new Map();
+export async function withdrawalBrake(request, env, now = Date.now()) {
+  const key = await ipHash(request.headers.get('CF-Connecting-IP') || '', env.REPORT_IP_SALT);
+  let seen = failures.get(key);
+  if (!seen || now - seen.at >= WITHDRAW_WINDOW_MS) {
+    if (!seen && failures.size >= 2048) failures.delete(failures.keys().next().value);
+    failures.set(key, seen = { at: now, n: 0 });
+  }
+  if (seen.n >= WITHDRAW_FAILURE_MAX) {
+    throw new WorkerError('WITHDRAWAL_RATE_LIMITED', '철회 확인에 여러 번 실패했습니다. 10분 뒤 다시 시도해 주세요.', 429);
+  }
+  seen.n++;
+  return failed => { if (!failed && seen.n > 0) seen.n--; };
+}
 
 // A dependent approval still counts after its original map point is withdrawn.
 // Its own point was never displayed, so publish only a coarse public grid cell.
@@ -68,14 +95,14 @@ export async function withdrawReport(binding, id, token) {
   const auditCheck = 'NOT EXISTS(SELECT 1 FROM report_owner_withdrawals WHERE operation_id=?) OR changes()=1';
   const key = 'owner-withdraw:' + operation;
   const results = await db.batch([
-    db.prepare(`INSERT INTO report_owner_withdrawals(report_id,operation_id,previous_status,withdrawn_at)
-      SELECT r.id,?1,r.status,?2 FROM report_owner_proofs p JOIN reports r ON r.id=p.report_id
+    db.prepare(`INSERT INTO report_owner_withdrawals(report_id,operation_id,previous_status,withdrawn_at,dedupe_hash)
+      SELECT r.id,?1,r.status,?2,r.dedupe_hash FROM report_owner_proofs p JOIN reports r ON r.id=p.report_id
       WHERE p.report_id=?3 AND p.proof_hash=?4
       AND NOT EXISTS(SELECT 1 FROM report_owner_withdrawals WHERE report_id=p.report_id)`).bind(operation, now, id, hash),
-    db.prepare(`UPDATE checklists SET status='rejected',pending_public=0,decided_at=?2,updated_at=?2,revision=revision+1
-      WHERE checklist_id=?1 AND ${active}`).bind(id, now, operation),
+    db.prepare(`UPDATE checklists SET status='rejected',pending_public=0,decided_at=?2,updated_at=?2,revision=revision+1,
+      compat_dedupe_hash=?4 WHERE checklist_id=?1 AND ${active}`).bind(id, now, operation, releasedDedupe(id)),
     assertion(db, key, auditCheck, [operation]), clearAssertion(db, key),
-    db.prepare(`UPDATE reports SET status='rejected',pending_public=0,decided_at=?2 WHERE id=?1 AND ${active}`).bind(id, now, operation),
+    db.prepare(`UPDATE reports SET status='rejected',pending_public=0,decided_at=?2,dedupe_hash=?4 WHERE id=?1 AND ${active}`).bind(id, now, operation, releasedDedupe(id)),
     assertion(db, key, auditCheck, [operation]), clearAssertion(db, key),
     db.prepare(`INSERT INTO audit_log(audit_id,actor_id,action,target_type,target_id,request_id,request_fingerprint,event_count,created_at)
       SELECT 'owner:'||operation_id,'report_owner','owner_withdraw','checklist',report_id,operation_id,?2,0,withdrawn_at

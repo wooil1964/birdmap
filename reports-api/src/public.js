@@ -1,4 +1,4 @@
-import { ownerWithdrawalColumns, reportWithdrawalEnabled, submissionProof, withdrawReport, withdrawnAnchorColumn, keepDependentMapReports } from './report-withdrawal.js';
+import { reportWithdrawalEnabled, submissionProof, withdrawReport, withdrawalBrake, withdrawnAnchorColumn, keepDependentMapReports } from './report-withdrawal.js';
 import { strictWriterDb } from './writer-fence.js';
 // 공개 제보 접수 Worker.
 // - POST /reports              로그인 없이 누구나 제보한다. 항상 status='pending' 으로만 들어간다.
@@ -266,8 +266,7 @@ async function handleStatus(request, env, id) {
   const row = await db
     .prepare(
       `SELECT id, species, note, lat, lon, public_lat, public_lon, observed_on, bird_count, ${locationEvidenceColumns(env)}, status, pending_public, received_at, decided_at,
-              ${unverifiedReadsEnabled(env) ? AUTO_DECISION_SQL : 'NULL AS auto_decision'},
-              ${reportWithdrawalEnabled(env) ? ownerWithdrawalColumns : 'NULL AS owner_withdrawn_at'}
+              ${unverifiedReadsEnabled(env) ? AUTO_DECISION_SQL : 'NULL AS auto_decision'}
          FROM reports WHERE id = ?1`,
     )
     .bind(id)
@@ -291,7 +290,9 @@ async function handleStatus(request, env, id) {
     {
       ok: true,
       id,
-      status: row.owner_withdrawn_at ? "withdrawn" : row.status,
+      // An owner withdrawal reads as an ordinary rejection: the receipt ID alone
+      // (public for approved reports) must not reveal that the reporter withdrew.
+      status: row.status,
       publicVisibility: visibility,
       receivedAt: row.received_at,
       decidedAt: row.decided_at,
@@ -475,8 +476,15 @@ export async function handleLegacyRequest(request, env, ctx) {
     const withdrawal = /^\/reports\/([0-9a-f-]{36})\/withdraw$/.exec(url.pathname);
     if (withdrawal && request.method === 'POST' && reportWithdrawalEnabled(env)) {
       if (!await assertWriteGate(env, 'public')) throw new WorkerError('WITHDRAWAL_UNAVAILABLE','제보 철회를 잠시 이용할 수 없습니다.',503);
-      const body = await readJsonBody(request);
-      return jsonResponse(request, env, await withdrawReport(database(env), withdrawal[1], body?.withdrawalCode), 200, {'Cache-Control':'no-store'});
+      const settle = await withdrawalBrake(request, env);
+      let failed = false;
+      try {
+        const body = await readJsonBody(request);
+        return jsonResponse(request, env, await withdrawReport(database(env), withdrawal[1], body?.withdrawalCode), 200, {'Cache-Control':'no-store'});
+      } catch (error) {
+        failed = error?.status === 401 || error?.status === 403;
+        throw error;
+      } finally { settle(failed); }
     }
     const status = /^\/reports\/([0-9a-f-]{36})\/status$/.exec(url.pathname);
     if (status) {

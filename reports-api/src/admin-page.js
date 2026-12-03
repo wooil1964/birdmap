@@ -281,6 +281,7 @@ var DISPLAY_LABEL={unverified:'자동 공개 · 미검증',auto_stopped:'자동 
   withdrawn:'공개 취소',owner_withdrawn:'제보자 철회 · 비공개',approved:'확인 완료',rejected:'반려 · 비공개',pending:'검토 대기 · 비공개'};
 var HOLD_LABEL={auto_public_disabled:'자동 공개 꺼짐',breeding:'번식',protected:'보호종',location_sensitive:'위치 민감종',rare_review:'희귀종·혼동종',name_unconfirmed:'종명 확인',
   species_parse:'종명·개체수 확인',count_anomaly:'개체수',stale_observation:'관찰일',possible_duplicate:'중복 의심',rate_review:'제보량',global_cap:'일일 한도',note_review:'설명 내용'};
+var OWNER_PREVIOUS={pending:'검토 대기',approved:'승인(복구 시 다시 검토)',rejected:'반려'};
 var REJECT_LABEL=[['misidentification','오동정'],['location_error','위치 오류'],['duplicate','중복'],['inappropriate','부적절한 내용'],['sensitive_location','민감 위치'],['other','기타(메모 필수)']];
 // 종별 관찰 요약: 같은 종은 1종으로, 개체수는 입력된 단일 종 값만 더한다(미입력·중복·불확실은 더하지 않음).
 function sightingsHtml(r){
@@ -348,7 +349,7 @@ function cardHtml(r){
     +duplicateHint(r)
     +historyHtml(r)
     +'<div class="actions">'
-    +(r.owner_withdrawn_at?'<span>철회 시각 '+esc(r.owner_withdrawn_at)+'</span> <button type="button" class="merge" data-act="restore-owner-withdrawal">비공개 복구</button>':
+    +(r.owner_withdrawn_at?'<span>철회 시각 '+esc(r.owner_withdrawn_at)+' · 철회 전 '+esc(OWNER_PREVIOUS[r.owner_previous_status]||r.owner_previous_status)+'</span> <button type="button" class="merge" data-act="restore-owner-withdrawal">'+(r.owner_previous_status==='rejected'?'반려 상태로 복구':'비공개 복구')+'</button>':
     '<button type="button" class="approve" data-act="approve">'+(r.display_state==='unverified'?'확인 완료(승인)':'승인')+'</button>'
     +(r.display_state==='unverified'?'<button type="button" class="unpublish" data-act="visibility" data-public="0">공개 중지</button>':'')
     +'<select class="f-reason" aria-label="반려 사유"><option value="">반려 사유 선택</option>'
@@ -408,7 +409,7 @@ async function load(){
 function numberOrNull(value){var text=String(value||'').trim();return text===''?null:Number(text);}
 
 // 무엇이 처리됐는지 이름으로 알린다. 탐조 지역 저장은 어느 탐조지인지까지 적는다.
-function doneMessage(act,payload){
+function doneMessage(act,payload,result){
   if(act==='site'||act==='approve'){
     var picked=String(payload.siteId||'');
     var where=picked?(siteChoiceLabel(picked)||('ID '+picked)):'지정하지 않음(독립 출현 지점)';
@@ -416,7 +417,7 @@ function doneMessage(act,payload){
       ? '탐조 지역을 저장했습니다 — '+where
       : '승인했습니다 · 탐조 지역 '+where;
   }
-  var labels={'restore-owner-withdrawal':'비공개 검토 대기로 복구했습니다.',reject:'반려했습니다.',unpublish:'공개를 취소했습니다.',
+  var labels={'restore-owner-withdrawal':result&&result.status==='rejected'?'철회 전 반려 상태로 복구했습니다.':'비공개 검토 대기로 복구했습니다.',reject:'반려했습니다.',unpublish:'공개를 취소했습니다.',
     link:'선택한 지점에 연결했습니다.',unlink:'연결을 해제했습니다.',
     consent:'이름 공개 설정을 반영했습니다.',identify:'동정 확인을 저장했습니다. 개체수와 승인 시각은 바뀌지 않습니다.',visibility:'공개를 중지했습니다. 지도에서 내려갑니다.',
     hide:payload.hide?'위치를 가렸습니다. 지도에는 대략 좌표만 표시됩니다.':'위치 가리기를 해제했습니다. 실제 좌표가 공개됩니다.'};
@@ -433,7 +434,8 @@ document.getElementById('list').addEventListener('click',async function(event){
   var payload={action:act,adminNote:card.querySelector('.f-note').value};
   if(act==='restore-owner-withdrawal'){
     if(!payload.adminNote.trim()){toast('관리자 메모에 복구 사유를 적어 주세요.',false);return;}
-    if(!window.confirm('비공개 검토 대기로 복구할까요?'))return;
+    var prior=(reports.find(function(r){return r.id===card.dataset.id;})||{}).owner_previous_status;
+    if(!window.confirm(prior==='rejected'?'철회 전 반려 상태로 복구할까요?':'비공개 검토 대기로 복구할까요?'))return;
   }
   if(act==='approve'||act==='site'){
     var siteField=card.querySelector('.f-site');
@@ -491,7 +493,7 @@ document.getElementById('list').addEventListener('click',async function(event){
     var body=await response.json();
     if(!body.ok)throw new Error(body.error&&body.error.message||'처리하지 못했습니다.');
     delete adminMutationAttempts[attemptKey];
-    toast(doneMessage(act,payload),true);
+    toast(doneMessage(act,payload,body),true);
     await load();
   }catch(error){
     toast(error.message,false);

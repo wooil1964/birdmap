@@ -31,7 +31,8 @@ export async function replayQuick(db,id,input,env={},proofHash=null) {
   const live=await first(db,'SELECT id,note,lat,lon,public_lat,public_lon,'+locationEvidenceColumns({REPORTS_WRITE_MODE:'CANONICAL_DUAL_WRITE'})+',status,pending_public,approx_lat,approx_lon,(approx_lat<>lat OR approx_lon<>lon) AS approx_offset,'+LOCATION_HIDDEN_SQL+' AS location_hidden,species,observed_on,bird_count,received_at,'+(unverifiedReadsEnabled(env)?AUTO_DECISION_SQL:'NULL AS auto_decision')+' FROM reports WHERE id=?',id);
   if(c?.raw_id!==raw.raw_id||!live)fail('IDEMPOTENCY_STATE_INVALID','저장 결과가 불완전합니다.');
   // Recompute the current status; never replay historical pending coordinates.
-  if(reportWithdrawalEnabled(env)&&live.status==='rejected'&&(await first(db,'SELECT '+ownerWithdrawalColumns+' FROM reports WHERE id=?',id))?.owner_withdrawn_at) {
+  // Only the code holder learns of the withdrawal; anyone else sees a rejection (as /status).
+  if(proofHash&&reportWithdrawalEnabled(env)&&live.status==='rejected'&&(await first(db,'SELECT '+ownerWithdrawalColumns+' FROM reports WHERE id=?',id))?.owner_withdrawn_at) {
     return receiptPayload({...saved.accepted,status:'withdrawn',publicVisibility:'not_published'});
   }
   const visible=live.status==='pending'&&unverifiedPayload([live],env).length===1;

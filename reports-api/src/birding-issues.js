@@ -1,7 +1,7 @@
 import { BIRD_NAME_TABLE } from './official-bird-aliases.js';
 import { OFFICIAL_BIRD_NAMES } from './official-bird-names.js';
 import { identifyBird } from './bird-names.js';
-import { ISSUE_KIND_DAYS, ISSUE_REGIONS, editorialSighting, regionOfSido, scientificSpecies } from './birding-issue-sources.js';
+import { ISSUE_KIND_DAYS, ISSUE_REGIONS, editorialSighting, regionOfSido, scientificSpecies, sidoRegions } from './birding-issue-sources.js';
 import {
   MAX_SPECIES, containsProtectedName, isLocationHidden, isLocationRestricted, isProtectedSpeciesReport,
   reportBreedingStatus, parseSpeciesItems,
@@ -472,6 +472,12 @@ function activeCards(rows, today) {
   return groups;
 }
 
+// A regional slot only takes reports from a site whose sido names that region.
+// A superset of regionOfSido (a site spanning regions passes here and is dropped
+// by eligibleSightings), so a nationwide day cannot crowd out the slot's own region.
+const SLOT_REGION = `CASE e.site_id ${[...ISSUE_REGIONS.keys()].map(region => `WHEN 'region:${region}' THEN (${
+  [...sidoRegions].filter(([, r]) => r === region).map(([sido]) => `instr(COALESCE(json_extract(site.source_record_json,'$.sido'),''),'${sido}')>0`).join(' OR ')})`).join(' ')} ELSE 0 END`;
+
 // Re-project only published slots that lost an owner's report. The daily writer
 // can later persist a validated replacement using its existing ledger workflow.
 export function birdingIssueWithdrawalAlternatives(db, today) {
@@ -482,16 +488,24 @@ export function birdingIssueWithdrawalAlternatives(db, today) {
     JOIN reports ON reports.observed_on=e.observed_on AND (reports.site_id=e.site_id OR e.site_id GLOB 'region:*')
     ${SOURCE_JOINS}
     WHERE e.observed_on BETWEEN ?2 AND ?1 AND e.published_on<=?1 AND ${ELIGIBLE_SOURCE}
+      AND (reports.site_id=e.site_id OR ${SLOT_REGION})
       AND NOT EXISTS(SELECT 1 FROM report_owner_restorations r WHERE r.report_id=w.report_id)
       AND NOT EXISTS(SELECT 1 FROM birding_issue_entries occupied WHERE occupied.report_id=reports.id)
-    ORDER BY started_on DESC,e.region_order,e.site_id,e.species_order,reports.id LIMIT ?3`)
+    ORDER BY started_on DESC,e.region_order,e.site_id,e.species_order,e.species,e.observed_on,reports.id LIMIT ?3`)
     .bind(today,dayFrom(today,1-Math.max(ISSUE_ACTIVE_DAYS,...Object.values(ISSUE_KIND_DAYS))),MAX_CANDIDATES+1);
 }
 
 function replacementObservations(result) {
-  if (!result?.success || !Array.isArray(result.results) || result.results.length > MAX_CANDIDATES) return [];
+  if (!result?.success || !Array.isArray(result.results)) return [];
+  // Rows come grouped by slot. Past the limit, only the slot that was cut off
+  // (and any after it) loses its alternative; earlier slots are complete.
+  let rows = result.results;
+  if (rows.length > MAX_CANDIDATES) {
+    const cut = rows[MAX_CANDIDATES], cutKey = slotKey(cut.ledger_site, cut.published_species, cut.observation_day);
+    rows = rows.slice(0, MAX_CANDIDATES).filter(row => slotKey(row.ledger_site, row.published_species, row.observation_day) !== cutKey);
+  }
   const slots = new Map();
-  for (const row of result.results) {
+  for (const row of rows) {
     const match = eligibleSightings(row).find(item => item.siteId === row.ledger_site && item.key === row.published_species);
     if (!match) continue;
     const key = slotKey(row.ledger_site, row.published_species, row.observation_day);

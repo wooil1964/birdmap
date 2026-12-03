@@ -4,11 +4,14 @@ CREATE TABLE report_owner_proofs (
   proof_hash TEXT NOT NULL CHECK(length(proof_hash)=64 AND proof_hash NOT GLOB '*[^0-9a-f]*')
 );
 -- Preserve the old review state without storing identity, species or coordinates.
+-- dedupe_hash keeps the original duplicate key: a withdrawn report releases it so
+-- the reporter can submit a corrected report, and an admin restore takes it back if free.
 CREATE TABLE report_owner_withdrawals (
   report_id TEXT NOT NULL PRIMARY KEY,
   operation_id TEXT NOT NULL UNIQUE,
   previous_status TEXT NOT NULL CHECK(previous_status IN ('pending','approved','rejected')),
-  withdrawn_at TEXT NOT NULL
+  withdrawn_at TEXT NOT NULL,
+  dedupe_hash TEXT NOT NULL
 );
 CREATE TABLE report_owner_restorations (
   report_id TEXT NOT NULL PRIMARY KEY REFERENCES report_owner_withdrawals(report_id),

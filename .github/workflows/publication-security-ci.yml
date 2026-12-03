@@ -178,6 +178,8 @@ jobs:
           node docs/issue84/isolated-d1.mjs "$PWD/.ci-toolchain/node_modules" .ci-results/issue84-isolated-d1.json
           # 탐조 이슈 0012·정정·외부 발굴 SQL을 실제 D1에서 확인(합성 자료, 외부 요청 없음)
           node docs/reviews/birding-issues-cumulative/native-d1.mjs "$PWD/.ci-toolchain/node_modules" .ci-results/birding-issues-native.json
+          # 제보자 본인 철회: 0013, 중복 키 반환·재제보·복구 경합, 반려 복구, 실패 횟수 제한(합성 자료)
+          node docs/reviews/report-owner-withdrawal/native-d1.mjs "$PWD/.ci-toolchain/node_modules" .ci-results/report-owner-withdrawal-native.json
       - name: Prepare protective Pages rollback artifact
         run: node .github/scripts/package_protected_pages.mjs .ci-results/protected-pages
       - name: Upload protective standby artifact (no deployment)
