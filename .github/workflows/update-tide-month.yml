@@ -28,6 +28,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+        with:
+          # Queued runs share one concurrency group; start from the branch tip, not the event SHA.
+          ref: ${{ github.ref_name }}
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -35,7 +38,7 @@ jobs:
           python-version: "3.12"
 
       - name: Check updater syntax
-        run: python -m py_compile .github/scripts/update_tide.py .github/scripts/update_tide_month.py
+        run: python -m py_compile .github/scripts/update_tide.py .github/scripts/update_tide_month.py .github/scripts/check_tide_today_fresh.py .github/scripts/audit_tide_health.py
 
       - name: Test tide reliability
         run: python -m unittest discover -s .github/scripts -p "test_tide.py"
@@ -46,6 +49,23 @@ jobs:
       - name: List monthly tide targets
         run: python .github/scripts/update_tide_month.py --list-targets
 
+      # The monthly window starts at today's KST date. Bring the daily file to today first so a
+      # delayed or missed daily run can neither block this job nor leave an older daily date
+      # without monthly rows. KHOA outages still yield a dated file from the existing fallbacks.
+      - name: Refresh tide_today.json first when it is not current
+        id: daily
+        env:
+          KHOA_API_KEY: ${{ secrets.KHOA_API_KEY }}
+        run: |
+          if python .github/scripts/update_tide.py --check-current; then
+            echo "refreshed=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          python .github/scripts/update_tide.py
+          python -m json.tool tide_today.json > /dev/null
+          python .github/scripts/check_tide_today_fresh.py
+          echo "refreshed=true" >> "${GITHUB_OUTPUT}"
+
       - name: Build tide_month.json
         env:
           KHOA_API_KEY: ${{ secrets.KHOA_API_KEY }}
@@ -54,18 +74,38 @@ jobs:
       - name: Validate tide_month.json
         run: python -m json.tool tide_month.json > /dev/null
 
+      - name: Build tide health report for the refreshed daily file
+        if: steps.daily.outputs.refreshed == 'true'
+        run: |
+          python .github/scripts/audit_tide_health.py
+          python -m json.tool tide_health.json > /dev/null
+
+      # Same checks the daily workflow runs before committing. A failed check commits nothing,
+      # so the previous daily/monthly pair stays in place.
+      - name: Test tide reliability against the new daily/monthly pair
+        run: node --test .github/scripts/test_tide_fallback.mjs
+
       - name: Commit updated monthly tides
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add tide_month.json
+          if [[ "${{ steps.daily.outputs.refreshed }}" == "true" ]]; then
+            git add tide_today.json tide_health.json
+          fi
           if git diff --cached --quiet; then
             echo "No monthly tide changes to commit."
             exit 0
           fi
           git commit -m "chore: update monthly tide data"
           for attempt in 1 2 3; do
-            git pull --rebase origin "${GITHUB_REF_NAME}"
+            if ! git pull --rebase origin "${GITHUB_REF_NAME}"; then
+              git rebase --abort || true
+              echo "::error::Tide data changed upstream during this run; existing data kept."
+              exit 1
+            fi
+            # Re-check the exact daily/monthly pair that would be pushed.
+            node --test .github/scripts/test_tide_fallback.mjs
             if git push origin "HEAD:${GITHUB_REF_NAME}"; then
               exit 0
             fi

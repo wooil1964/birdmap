@@ -352,5 +352,336 @@ class TideTests(unittest.TestCase):
             self.skipTest("Official sample dates are outside the rolling monthly window")
 
 
+
+# ---------------------------------------------------------------------------
+# Daily/monthly refresh order. Incident 2026-12-03: the monthly job committed a window
+# starting at the new KST date before the daily job ran; the daily job then tested the
+# stale daily file against it before rebuilding and failed on every retry.
+# These tests run the real updaters with a stubbed KHOA API in the step order of
+# update-tide.yml and update-tide-month.yml, and gate "commits" with the same checks.
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+import check_tide_today_fresh as freshness
+
+SCRIPTS = Path(__file__).resolve().parent
+WORKFLOWS = SCRIPTS.parent / "workflows"
+PAIR_TEST = "실제 tide_month.json 구조에서"
+DATA_FILES = ("tide_today.json", "tide_month.json")
+
+
+def kst(*parts):
+    return datetime(*parts, tzinfo=daily.KST)
+
+
+def frozen(now):
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz) if tz else now
+    return Frozen
+
+
+def khoa(fail=lambda code, date: False, shift_days=0):
+    """KHOA stub: payload for the requested date, or a timeout when fail(code, date)."""
+    def request(key, code, date_text, diagnostic=False, stats=None):
+        if stats:
+            stats.record(code, date_text)
+        if fail(code, date_text):
+            raise daily.PredictionError("KHOA timeout", True, True)
+        date = datetime.strptime(date_text, "%Y%m%d").date() + timedelta(days=shift_days)
+        data = payload(date.isoformat())
+        for row in data["response"]["body"]["items"]["item"]:
+            row.pop("obsvtrNm")
+        return data
+    return request
+
+
+ALL_DOWN = khoa(fail=lambda code, date: True)
+HALF_DOWN = khoa(fail=lambda code, date: int(re.sub(r"\D", "", code) or 0) % 2 == 0)
+
+
+class Pipeline:
+    """`repo` holds committed files; each job works on a copy and commits only after every check."""
+
+    def __init__(self, folder, month_days=7):
+        self.repo = Path(folder) / "repo"
+        self.work = Path(folder) / "work"
+        self.repo.mkdir()
+        self.month_days = month_days
+        self.log = []
+
+    def snapshot(self):
+        return {name: (self.repo / name).read_bytes() for name in DATA_FILES if (self.repo / name).exists()}
+
+    def _checkout(self):
+        shutil.rmtree(self.work, ignore_errors=True)
+        self.work.mkdir()
+        for name in DATA_FILES:
+            if (self.repo / name).exists():
+                shutil.copy(self.repo / name, self.work / name)
+
+    def _build_daily(self, now, api):
+        with patch.object(daily, "OUTPUT_PATH", self.work / "tide_today.json"), \
+             patch.object(daily, "TIDE_MONTH_PATH", self.work / "tide_month.json"), \
+             patch.object(daily, "datetime", frozen(now)), patch.object(daily.sys, "argv", ["update_tide.py"]), \
+             patch.dict(daily.os.environ, {"KHOA_API_KEY": "test"}), \
+             patch.object(daily, "request_prediction", side_effect=api), redirect_stdout(io.StringIO()):
+            daily.main()
+        error = freshness.freshness_error(self._json("tide_today.json"), now)
+        if error:
+            raise AssertionError(error)
+
+    def _build_month(self, now, api):
+        args = Namespace(days=self.month_days, list_targets=False,
+                         target_site_ids=",".join(monthly.DEFAULT_TARGET_SITE_IDS), output=str(self.work / "tide_month.json"))
+        with patch.object(monthly, "parse_args", return_value=args), patch.object(monthly, "datetime", frozen(now)), \
+             patch.dict(monthly.os.environ, {"KHOA_API_KEY": "test"}), \
+             patch.object(monthly, "request_prediction", side_effect=api), redirect_stdout(io.StringIO()):
+            monthly.main()
+
+    def _json(self, name, folder=None):
+        return json.loads(((folder or self.work) / name).read_text(encoding="utf-8"))
+
+    def pair_ok(self, folder=None):
+        result = subprocess.run(["node", "--test", "--test-name-pattern", PAIR_TEST, str(SCRIPTS / "test_tide_fallback.mjs")],
+                                env={**os.environ, "TIDE_DATA_DIR": str(folder or self.work)},
+                                capture_output=True, text=True, encoding="utf-8")
+        return result.returncode == 0
+
+    def _commit(self, names):
+        for name in names:
+            shutil.copy(self.work / name, self.repo / name)
+
+    def daily_job(self, now, api, schedule=True):
+        """update-tide.yml: skip check -> build -> freshness -> pair test on new data -> commit."""
+        self._checkout()
+        if schedule and (self.work / "tide_today.json").exists() and \
+                daily.daily_output_is_complete(self._json("tide_today.json"), now):
+            self.log.append(("daily", now, "skipped"))
+            return "skipped"
+        try:
+            self._build_daily(now, api)
+        except (AssertionError, RuntimeError, daily.PredictionError) as exc:
+            self.log.append(("daily", now, f"failed: {exc}"))
+            return "failed"
+        if not self.pair_ok():
+            self.log.append(("daily", now, "failed: pair"))
+            return "failed"
+        self._commit(["tide_today.json"])
+        self.log.append(("daily", now, "committed"))
+        return "committed"
+
+    def monthly_job(self, now, api, daily_api=None):
+        """update-tide-month.yml: refresh daily when not current -> build month -> pair test -> commit."""
+        self._checkout()
+        refreshed = False
+        try:
+            if not ((self.work / "tide_today.json").exists() and
+                    daily.daily_output_is_complete(self._json("tide_today.json"), now)):
+                self._build_daily(now, daily_api or api)
+                refreshed = True
+            self._build_month(now, api)
+        except (AssertionError, RuntimeError, daily.PredictionError) as exc:
+            self.log.append(("monthly", now, f"failed: {exc}"))
+            return "failed"
+        if not self.pair_ok():
+            self.log.append(("monthly", now, "failed: pair"))
+            return "failed"
+        self._commit(["tide_month.json"] + (["tide_today.json"] if refreshed else []))
+        self.log.append(("monthly", now, "committed"))
+        return "committed"
+
+    def legacy_monthly_commit(self, now, api):
+        """The production monthly job before this change: no daily refresh, no pair check."""
+        self._checkout()
+        self._build_month(now, api)
+        self._commit(["tide_month.json"])
+
+    def assert_consistent(self, test, now):
+        test.assertEqual(self._json("tide_today.json", self.repo)["date"], now.date().isoformat())
+        test.assertTrue(self.pair_ok(self.repo), self.log[-3:])
+
+
+class TideRefreshOrderTests(unittest.TestCase):
+    def setUp(self):
+        if not shutil.which("node"):
+            self.fail("node is required for the daily/monthly pair check")
+        self.folder = tempfile.TemporaryDirectory()
+        self.pipe = Pipeline(self.folder.name)
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def start(self, now):
+        self.assertEqual(self.pipe.monthly_job(now, khoa()), "committed")
+        self.pipe.assert_consistent(self, now)
+
+    def test_incident_monthly_first_no_longer_blocks_daily(self):
+        self.start(kst(2026, 12, 2, 3, 2))
+        self.pipe.legacy_monthly_commit(kst(2026, 12, 3, 0, 9), khoa())
+        self.assertFalse(self.pipe.pair_ok(self.pipe.repo), "the old pre-build gate failed on exactly this state")
+        self.assertEqual(self.pipe.daily_job(kst(2026, 12, 3, 1, 39), khoa()), "committed")
+        self.pipe.assert_consistent(self, kst(2026, 12, 3, 1, 39))
+
+    def test_monthly_first_refreshes_daily_and_commits_a_consistent_pair(self):
+        self.start(kst(2026, 12, 2, 3, 2))
+        self.assertEqual(self.pipe.monthly_job(kst(2026, 12, 3, 0, 9), khoa()), "committed")
+        self.pipe.assert_consistent(self, kst(2026, 12, 3, 0, 9))
+        self.assertEqual(self.pipe.daily_job(kst(2026, 12, 3, 1, 39), khoa()), "skipped")
+
+    def test_month_and_year_boundaries_in_both_orders_and_with_delays(self):
+        sequences = [
+            [("daily", kst(2026, 12, 31, 0, 5)), ("monthly", kst(2027, 1, 1, 0, 1)), ("daily", kst(2027, 1, 1, 5, 40))],
+            [("monthly", kst(2026, 12, 31, 23, 59)), ("daily", kst(2027, 1, 1, 0, 0)), ("monthly", kst(2027, 1, 1, 3, 15))],
+            [("daily", kst(2027, 1, 31, 23, 58)), ("monthly", kst(2027, 2, 1, 0, 9)), ("daily", kst(2027, 2, 1, 10, 35))],
+            [("monthly", kst(2027, 2, 28, 3, 15)), ("monthly", kst(2027, 3, 1, 0, 2)), ("daily", kst(2027, 3, 1, 8, 35))],
+        ]
+        for steps in sequences:
+            with self.subTest(start=steps[0][1].isoformat()):
+                self.tearDown(); self.setUp()
+                self.start(steps[0][1] - timedelta(days=1))
+                for job, now in steps:
+                    getattr(self.pipe, job + "_job")(now, khoa())
+                    self.pipe.assert_consistent(self, now)
+
+    def test_schedule_delays_and_missed_runs_recover_without_manual_dates(self):
+        self.start(kst(2027, 3, 10, 0, 5))
+        # No daily run for three days; a delayed monthly run arrives late at night.
+        self.assertEqual(self.pipe.monthly_job(kst(2027, 3, 13, 23, 50), khoa()), "committed")
+        self.pipe.assert_consistent(self, kst(2027, 3, 13, 23, 50))
+        # The daily run lands seconds after KST midnight.
+        self.assertEqual(self.pipe.daily_job(kst(2027, 3, 14, 0, 0), khoa()), "committed")
+        self.pipe.assert_consistent(self, kst(2027, 3, 14, 0, 0))
+        # Legacy-style monthly commit two days ahead of a stale daily (manual push, old runner).
+        self.pipe.legacy_monthly_commit(kst(2027, 3, 16, 0, 9), khoa())
+        self.assertEqual(self.pipe.daily_job(kst(2027, 3, 16, 6, 5), khoa()), "committed")
+        self.pipe.assert_consistent(self, kst(2027, 3, 16, 6, 5))
+
+    def test_long_khoa_outage_never_stops_either_job(self):
+        self.start(kst(2027, 4, 1, 0, 5))
+        # Outage shorter than the monthly window: the last good window still covers every day.
+        for day in range(1, self.pipe.month_days - 1):
+            morning, night = kst(2027, 4, 1 + day, 0, 30), kst(2027, 4, 1 + day, 3, 15)
+            first, second = (("daily", morning), ("monthly", night)) if day % 2 else (("monthly", morning), ("daily", night))
+            for job, now in (first, second):
+                result = getattr(self.pipe, job + "_job")(now, ALL_DOWN)
+                self.assertNotEqual(result, "failed", self.pipe.log[-1])
+                self.pipe.assert_consistent(self, now)
+            today = self.pipe._json("tide_today.json", self.pipe.repo)
+            month = self.pipe._json("tide_month.json", self.pipe.repo)
+            self.assertEqual(today["siteCount"], today["targetSiteCount"])
+            self.assertEqual(month["successfulRequestCount"], 0, "KHOA answered nothing")
+            self.assertGreater(month["failedRequestCount"], 0)
+        # KHOA returns: the next run restores live data.
+        now = kst(2027, 4, self.pipe.month_days, 0, 30)
+        self.assertEqual(self.pipe.daily_job(now, khoa(), schedule=False), "committed")
+        recovered = self.pipe._json("tide_today.json", self.pipe.repo)
+        self.assertEqual(recovered["failedCount"], 0)
+        self.assertTrue(daily.daily_output_is_complete(recovered, now))
+
+    def test_outage_longer_than_monthly_window_is_recovered_by_the_next_monthly_run(self):
+        # Known bound: the pair check needs at least one usable monthly row for today. After a
+        # KHOA outage as long as the window (31 days in production) no such row exists, so the
+        # daily commit waits for one monthly run, which refreshes both files together.
+        self.start(kst(2027, 4, 1, 0, 5))
+        for day in range(1, self.pipe.month_days):
+            self.pipe.monthly_job(kst(2027, 4, 1 + day, 3, 15), ALL_DOWN)
+        before = self.pipe.snapshot()
+        now = kst(2027, 4, 1 + self.pipe.month_days, 0, 30)
+        self.assertEqual(self.pipe.daily_job(now, khoa(), schedule=False), "failed")
+        self.assertEqual(self.pipe.snapshot(), before, "nothing committed while the check fails")
+        self.assertEqual(self.pipe.monthly_job(now + timedelta(hours=3), khoa()), "committed")
+        self.pipe.assert_consistent(self, now + timedelta(hours=3))
+
+    def test_daily_workflow_down_does_not_stop_monthly(self):
+        self.start(kst(2027, 5, 1, 0, 5))
+        for day in range(2, 6):
+            now = kst(2027, 5, day, 3, 15)
+            self.assertEqual(self.pipe.monthly_job(now, khoa()), "committed")
+            self.pipe.assert_consistent(self, now)
+
+    def test_partial_responses_commit_with_fallbacks(self):
+        self.start(kst(2027, 6, 1, 0, 5))
+        self.assertEqual(self.pipe.monthly_job(kst(2027, 6, 2, 3, 15), HALF_DOWN), "committed")
+        self.assertEqual(self.pipe.daily_job(kst(2027, 6, 3, 0, 5), HALF_DOWN), "committed")
+        self.pipe.assert_consistent(self, kst(2027, 6, 3, 0, 5))
+        today = self.pipe._json("tide_today.json", self.pipe.repo)
+        self.assertEqual(today["status"], "partial")
+        self.assertGreater(today["liveSuccessCount"], 0)
+        self.assertGreater(today["fallbackCount"] + today["unavailableSiteCount"], 0)
+        self.assertEqual(today["siteCount"], today["targetSiteCount"])
+
+    def test_failed_checks_commit_nothing_and_keep_previous_files(self):
+        self.start(kst(2027, 7, 1, 0, 5))
+        before = self.pipe.snapshot()
+        # Monthly rows for the wrong date leave no exact row for today: pair check fails.
+        self.assertEqual(self.pipe.monthly_job(kst(2027, 7, 9, 3, 15), khoa(shift_days=40), daily_api=khoa()), "failed")
+        self.assertEqual(self.pipe.snapshot(), before)
+        # Updater crash (missing key, code error): nothing committed either.
+        with patch.object(daily, "build_daily_output", side_effect=RuntimeError("boom")):
+            self.assertEqual(self.pipe.daily_job(kst(2027, 7, 2, 0, 5), khoa()), "failed")
+        self.assertEqual(self.pipe.snapshot(), before)
+        # Freshness failure (a target site missing) also commits nothing.
+        original = daily.build_daily_output
+        def missing_site(*args, **kwargs):
+            data = original(*args, **kwargs)
+            data["sites"].pop(next(iter(data["sites"])))
+            data["siteCount"] -= 1
+            return data
+        with patch.object(daily, "build_daily_output", side_effect=missing_site):
+            self.assertEqual(self.pipe.daily_job(kst(2027, 7, 2, 0, 5), khoa()), "failed")
+        self.assertEqual(self.pipe.snapshot(), before)
+
+
+class TideWorkflowOrderTests(unittest.TestCase):
+    """The pipeline above models these step orders; fail if the workflows drift from them."""
+
+    @staticmethod
+    def steps(name):
+        text = (WORKFLOWS / name).read_text(encoding="utf-8")
+        parts = re.split(r"\n      - name: ", text)
+        return text, [(part.split("\n", 1)[0].strip(), part) for part in parts[1:]]
+
+    def index(self, steps, title):
+        return next(i for i, (name, _) in enumerate(steps) if name.startswith(title))
+
+    def test_daily_tests_new_data_after_build_and_before_commit(self):
+        text, steps = self.steps("update-tide.yml")
+        pair = [i for i, (_, body) in enumerate(steps) if "node --test .github/scripts/test_tide_fallback.mjs" in body]
+        self.assertTrue(pair)
+        self.assertGreater(min(pair), self.index(steps, "Check tide_today freshness"))
+        self.assertGreater(min(pair), self.index(steps, "Build tide_today.json"))
+        commit = steps[self.index(steps, "Commit updated tides")][1]
+        self.assertIn("git rebase --abort", commit)
+        self.assertLess(commit.index("git pull --rebase"), commit.index("node --test .github/scripts/test_tide_fallback.mjs"))
+        self.assertLess(commit.index("node --test"), commit.index("git push"))
+
+    def test_monthly_refreshes_daily_first_and_checks_pair_before_commit(self):
+        text, steps = self.steps("update-tide-month.yml")
+        refresh = self.index(steps, "Refresh tide_today.json first")
+        build = self.index(steps, "Build tide_month.json")
+        pair = self.index(steps, "Test tide reliability against the new daily/monthly pair")
+        commit = self.index(steps, "Commit updated monthly tides")
+        self.assertLess(refresh, build)
+        self.assertLess(build, pair)
+        self.assertLess(pair, commit)
+        self.assertIn("check_tide_today_fresh.py", steps[refresh][1])
+        body = steps[commit][1]
+        self.assertIn("git add tide_today.json tide_health.json", body)
+        self.assertIn("git rebase --abort", body)
+        self.assertLess(body.index("git pull --rebase"), body.index("node --test"))
+
+    def test_data_jobs_share_one_serial_concurrency_group_and_checkout_the_tip(self):
+        for name in ("update-tide.yml", "update-tide-month.yml", "update-weather.yml", "build-share-pages.yml"):
+            text = (WORKFLOWS / name).read_text(encoding="utf-8")
+            self.assertRegex(text, r"group: birdmap-data-refresh\n\s+cancel-in-progress: false", name)
+        for name in ("update-tide.yml", "update-tide-month.yml"):
+            self.assertIn("ref: ${{ github.ref_name }}", (WORKFLOWS / name).read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
