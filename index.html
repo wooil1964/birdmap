@@ -72,6 +72,7 @@
     <script src="assets/birdmap-basemap-init.js"></script>
     <link rel="stylesheet" href="assets/birdmap-species-search.css">
     <script src="assets/birdmap-species-search.js"></script>
+    <script src="assets/birdmap-my-reports.js"></script>
     <link rel="stylesheet" href="assets/birdmap-location.css"/>
     <script src="assets/birdmap-location.js"></script>
     <link rel="stylesheet" href="assets/birdmap-markers.css">
@@ -91,7 +92,7 @@
 <button id="todayToggleBtn" onclick="toggleTodayPanel()">🧭 이번주 어디 갈까</button>
 <div id="reportPickWrap">
 <button id="reportToggleBtn" type="button" hidden aria-pressed="false" onclick="toggleReportMode()">📍 출현종 제보하기</button>
-<button id="reportWithdrawalOpen" type="button" hidden onclick="openReportWithdrawal()">내 제보 철회</button>
+<button id="reportWithdrawalOpen" type="button" hidden onclick="openReportWithdrawal()">내 제보 관리</button>
 </div>
 </div>
 </div>
@@ -262,17 +263,41 @@
   </div>
 </div>
 <dialog id="reportWithdrawalDialog" aria-labelledby="reportWithdrawalTitle">
-  <div class="monthTideHeader"><strong id="reportWithdrawalTitle">내 제보 철회</strong><button type="button" onclick="this.closest('dialog').close()">닫기</button></div>
-  <form class="reportBody" onsubmit="return submitReportWithdrawal(event)">
-    <p class="reportHint">이 브라우저에서 접수한 제보를 고르거나 보관한 철회 코드를 붙여넣으세요. 승인된 제보도 철회할 수 있습니다.</p>
-    <p class="reportHint">다른 기기에서도 철회하려면 ‘코드 복사’를 눌러 메모 앱이나 비밀번호 관리자처럼 나만 보는 곳에 보관하세요. 다른 기기에서는 아래 칸에 전체 코드를 붙여넣으면 됩니다. 공용 컴퓨터라면 코드를 보관한 뒤 ‘이 기기에서 지우기’를 누르세요. 이 기기에 남은 코드로는 누구나 그 제보를 철회할 수 있습니다.</p>
-    <p id="reportWithdrawalHelp" class="reportHint">철회 코드를 잃어버렸다면 <a href="https://cafe.naver.com/withbirds" target="_blank" rel="noopener noreferrer">들뫼생태연구회 카페</a> 쪽지로 관리자에게 비공개로 철회를 요청하세요. 접수번호가 있으면 함께 알려 주세요. 관리자가 제보자 본인 여부를 확인한 뒤 처리합니다. 철회 코드와 정확한 관찰 위치는 카페 게시글이나 댓글처럼 공개된 곳에 올리지 마세요.</p>
-    <div id="reportWithdrawalList" aria-label="이 브라우저에 저장된 접수번호"></div>
-    <label for="reportWithdrawalCode">철회 코드</label>
-    <input id="reportWithdrawalCode" aria-describedby="reportWithdrawalHelp" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="101" required>
+  <div class="monthTideHeader"><strong id="reportWithdrawalTitle">내 제보 관리</strong><button id="reportWithdrawalClose" type="button" onclick="this.closest('dialog').close()">닫기</button></div>
+  <div class="reportBody myReports">
+    <p class="reportHint">이 브라우저에 저장된 제보를 선택해 개별 철회할 수 있습니다. 승인된 제보도 철회할 수 있습니다.</p>
+    <div class="myReportsControls">
+      <label>제보 검색<input id="reportWithdrawalSearch" type="search" placeholder="종명, 탐조지, 관찰일 또는 접수번호" maxlength="200" autocomplete="off"></label>
+      <label>정렬<select id="reportWithdrawalSort"><option value="newest">관찰일 최신순</option><option value="oldest">관찰일 오래된 순</option><option value="species">종명 가나다순</option></select></label>
+    </div>
+    <p id="reportWithdrawalCount" aria-live="polite"></p>
     <div id="reportWithdrawalMessage" role="status" aria-live="polite"></div>
-    <div class="reportActions"><button id="reportWithdrawalAgain" type="button" hidden onclick="reportAgainAfterWithdrawal()">올바른 내용으로 다시 제보</button><button id="reportWithdrawalSubmit" type="submit">제보 철회</button></div>
-  </form>
+    <button id="reportWithdrawalAgain" type="button" hidden onclick="reportAgainAfterWithdrawal()">올바른 내용으로 다시 제보</button>
+    <div class="myReportsActions">
+      <button id="reportBackupExport" type="button" onclick="openReportBackup('export')">암호화 백업 내보내기</button>
+      <button id="reportBackupImport" type="button" onclick="openReportBackup('import')">백업 불러오기</button>
+    </div>
+    <form id="reportBackupForm" hidden onsubmit="return submitReportBackup(event)">
+      <strong id="reportBackupTitle"></strong>
+      <p id="reportBackupHint" class="reportHint"></p>
+      <label id="reportBackupFileLabel" hidden>암호화 백업 파일<input id="reportBackupFile" type="file" accept=".birdmap,application/json"></label>
+      <label>백업 암호<input id="reportBackupPassword" type="password" autocomplete="off" maxlength="256" required></label>
+      <label id="reportBackupConfirmLabel" hidden>암호 확인<input id="reportBackupConfirm" type="password" autocomplete="off" maxlength="256"></label>
+      <p id="reportBackupStatus" role="status" aria-live="polite"></p>
+      <div class="myReportsActions"><button id="reportBackupSubmit" type="submit"></button><button type="button" onclick="closeReportBackup()">취소</button></div>
+    </form>
+    <details id="reportWithdrawalManual">
+      <summary>다른 기기에 보관한 코드로 철회</summary>
+      <form onsubmit="return submitReportWithdrawal(event)">
+        <label for="reportWithdrawalCode">접수번호가 포함된 전체 철회 코드</label>
+        <input id="reportWithdrawalCode" aria-describedby="reportWithdrawalHelp" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="101" required>
+        <button id="reportWithdrawalSubmit" type="submit">제보 철회</button>
+      </form>
+    </details>
+    <div id="reportWithdrawalList" aria-label="이 브라우저에 저장된 제보"></div>
+    <p class="reportHint">공용 컴퓨터에서는 백업 파일이나 복사한 코드를 나만 보는 곳에 보관한 뒤 ‘이 기기에서 지우기’를 누르세요. 이 브라우저에 남은 코드로는 다른 사람도 제보를 철회할 수 있습니다.</p>
+    <p id="reportWithdrawalHelp" class="reportHint">철회 코드를 잃어버렸다면 <a href="https://cafe.naver.com/withbirds" target="_blank" rel="noopener noreferrer">들뫼생태연구회 카페</a> 쪽지로 관리자에게 비공개로 철회를 요청하세요. 접수번호가 있으면 함께 알려 주세요. 관리자가 제보자 본인 여부를 확인한 뒤 처리합니다. 철회 코드와 정확한 관찰 위치는 카페 게시글이나 댓글처럼 공개된 곳에 올리지 마세요.</p>
+  </div>
 </dialog>
 <div id="jinhoSeal">眞<br>井</div>
 <style>
@@ -518,9 +543,25 @@ body.rightPanelOpen #recentReportsBox{display:none}
 .reportActions .reportSubmit{background:#2f7d4f;border-color:#2f7d4f;color:#fff;font-weight:bold}
 #reportWithdrawalDialog{width:min(100% - 2rem,32rem);max-height:calc(100% - 2rem);padding:0;border:0;border-radius:12px;overflow:auto}
 #reportWithdrawalDialog::backdrop{background:rgba(0,0,0,.5)}
-#reportWithdrawalList{display:flex;flex-direction:column;gap:.35rem;margin-bottom:8px}
-#reportWithdrawalList .withdrawalReceipt{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
-#reportWithdrawalList button{overflow-wrap:anywhere;max-width:100%;min-height:36px}
+#reportWithdrawalDialog .monthTideHeader{position:sticky;top:0;z-index:1}
+#reportWithdrawalList{display:grid;gap:8px}
+.myReports{display:grid;gap:10px}
+.myReports p{margin:0}
+.myReports [hidden]{display:none}
+.myReportsControls,.myReportsActions,#reportWithdrawalManual form{display:flex;flex-wrap:wrap;gap:8px}
+.myReportsControls label:first-child{flex:1 1 220px}
+.myReports label{display:grid;gap:3px;min-width:0}
+.myReports button,.myReports input,.myReports select{min-height:36px;max-width:100%;box-sizing:border-box}
+.myReports button,.myReports input,.myReports select{border:1px solid #9daeb9;border-radius:6px;background:#fff;color:#173247;padding:5px 8px}
+.myReports button:not(:disabled),#reportWithdrawalManual summary{cursor:pointer}
+#reportWithdrawalList button:first-child,#reportWithdrawalSubmit{color:#8d2418;border-color:#b97068}
+#reportWithdrawalCount{font-size:.9rem;color:#435765}
+.myReports #reportWithdrawalCode{flex:1 1 15rem;min-width:0}
+#reportWithdrawalManual form>label{flex-basis:100%}
+#reportWithdrawalList .withdrawalReceipt,#reportBackupForm:not([hidden]){display:grid;gap:6px;border:1px solid #d8e0e4;border-radius:8px;padding:8px;overflow-wrap:anywhere}
+#reportWithdrawalList .withdrawalNumber{font-size:.8rem;color:#435765}
+#reportWithdrawalList button:disabled{opacity:.55}
+#reportWithdrawalMessage:empty,#reportBackupStatus:empty{display:none}
 #reportWithdrawalOpen{pointer-events:auto;padding:6px 10px;border:1px solid #8d2418;border-radius:8px;background:#fff;color:#8d2418;cursor:pointer;font-weight:bold}
 #reportWithdrawalOpen[hidden]{display:none}
 .reportActions .reportSubmit[disabled]{opacity:.6;cursor:progress}
@@ -5589,21 +5630,16 @@ var reportPicking=false;
 var reportTurnstileId=null;
 var reportTurnstileToken='';
 var reportSubmissionAttempt=null,reportSubmitting=false;
-var reportWithdrawalAvailable=false, reportWithdrawalReceipts=[];
-var reportWithdrawalStoragePrefix='birdmap.reportWithdrawal.';
+var reportWithdrawalAvailable=false, reportWithdrawalReceipts=new Map();
+var reportWithdrawalUnsaved=new Map(), reportWithdrawalBusy=false, reportBackupJob=null;
 function loadReportWithdrawalReceipts(){
-  try{
-    var saved=[];
-    for(var i=0;i<localStorage.length;i++){
-      var key=localStorage.key(i);
-      if(!key||!key.startsWith(reportWithdrawalStoragePrefix))continue;
-      var code=localStorage.getItem(key);
-      if(/^[0-9a-f-]{36}\.[0-9a-f]{64}$/.test(code)&&key===reportWithdrawalStoragePrefix+code.slice(0,36))saved.push(code);
-    }
-    reportWithdrawalReceipts=saved;
-  }catch(e){}
+  var available=BirdmapMyReports.readAll();
+  reportWithdrawalUnsaved.forEach(function(entry,id){
+    if(!available.has(id)||available.get(id).code===entry.code&&!available.get(id).species)available.set(id,entry);
+  });
+  reportWithdrawalReceipts=available;
 }
-loadReportWithdrawalReceipts();
+try{loadReportWithdrawalReceipts();}catch(e){}
 var REPORTS_REFRESH_MS=10*60*1000;
 
 function reportsConfigured(){
@@ -5942,80 +5978,268 @@ function applyReportCanonicalUi(){
   document.getElementById('reportHideLocationBox').style.display=REPORTS_HIDE_LOCATION_UI_ENABLED?'block':'none';
 }
 function showReportWithdrawalButton(){
-  document.getElementById('reportWithdrawalOpen').hidden=!(reportWithdrawalAvailable||reportWithdrawalReceipts.length);
+  document.getElementById('reportWithdrawalOpen').hidden=!(reportWithdrawalAvailable||reportWithdrawalReceipts.size);
+  if(document.getElementById('reportWithdrawalDialog').open)renderReportWithdrawalList();
 }
-function rememberReportWithdrawal(code){
-  if(!reportWithdrawalReceipts.includes(code))reportWithdrawalReceipts.unshift(code);
-  try{localStorage.setItem(reportWithdrawalStoragePrefix+code.slice(0,36),code);}catch(e){}
-  showReportWithdrawalButton();
-}
-function forgetReportWithdrawal(code){
-  reportWithdrawalReceipts=reportWithdrawalReceipts.filter(function(saved){return saved!==code;});
+async function rememberReportWithdrawal(code,metadata){
+  var entry=Object.assign({code:code},metadata),id=BirdmapMyReports.idOf(code),saved=true;
   try{
-    var key=reportWithdrawalStoragePrefix+code.slice(0,36);
-    if(localStorage.getItem(key)===code)localStorage.removeItem(key);
-  }catch(e){}
+    await BirdmapMyReports.saveReceipt(entry);
+    reportWithdrawalUnsaved.delete(id);
+    loadReportWithdrawalReceipts();
+  }catch(e){
+    if(!reportWithdrawalReceipts.get(id)?.species||entry.species){
+      reportWithdrawalUnsaved.set(id,entry);reportWithdrawalReceipts.set(id,entry);
+    }
+    saved=false;
+  }
   showReportWithdrawalButton();
+  return saved;
+}
+async function forgetReportWithdrawal(code){
+  try{await BirdmapMyReports.removeReceipt(code);}
+  catch(e){return false;}
+  var id=BirdmapMyReports.idOf(code);
+  if(reportWithdrawalUnsaved.get(id)?.code===code)reportWithdrawalUnsaved.delete(id);
+  if(reportWithdrawalReceipts.get(id)?.code===code)reportWithdrawalReceipts.delete(id);
+  showReportWithdrawalButton();
+  return true;
 }
 window.addEventListener('storage',function(event){
-  if(event.key===null||event.key.startsWith(reportWithdrawalStoragePrefix)){
-    loadReportWithdrawalReceipts();showReportWithdrawalButton();
+  if(event.key===null||event.key===BirdmapMyReports.key||event.key.startsWith(BirdmapMyReports.legacyPrefix)){
+    try{loadReportWithdrawalReceipts();showReportWithdrawalButton();}catch(e){}
   }
 });
-function openReportWithdrawal(){
-  var list=document.getElementById('reportWithdrawalList'),input=document.getElementById('reportWithdrawalCode');
-  var message=document.getElementById('reportWithdrawalMessage');
-  list.replaceChildren();input.value='';message.textContent='';
-  document.getElementById('reportWithdrawalAgain').hidden=true;
-  reportWithdrawalReceipts.forEach(function(code){
-    var row=document.createElement('div');row.className='withdrawalReceipt';row.dataset.receipt=code.slice(0,36);
-    var pick=document.createElement('button');pick.type='button';pick.textContent=code.slice(0,36);
-    pick.setAttribute('aria-label','접수번호 '+pick.textContent+' 철회 코드 넣기');
-    pick.addEventListener('click',function(){input.value=code;input.focus();input.select();});
-    var copy=document.createElement('button');copy.type='button';copy.textContent='코드 복사';
-    copy.addEventListener('click',function(){
-      var done=function(){message.textContent='철회 코드를 복사했습니다. 나만 보는 곳에 붙여넣어 보관하세요.';};
-      var manual=function(){input.value=code;input.focus();input.select();message.textContent='복사하지 못했습니다. 칸에 넣은 코드를 직접 복사해 보관하세요.';};
-      try{navigator.clipboard.writeText(code).then(done,manual);}catch(e){manual();}
-    });
-    var forget=document.createElement('button');forget.type='button';forget.textContent='이 기기에서 지우기';
-    forget.addEventListener('click',function(){
-      if(!window.confirm('이 기기에서 철회 코드를 지울까요? 코드를 따로 보관하지 않았다면 이 제보를 직접 철회할 수 없습니다.'))return;
-      forgetReportWithdrawal(code);row.remove();
-      if(input.value===code)input.value='';
-      message.textContent='이 기기에서 철회 코드를 지웠습니다.';
-    });
-    row.append(pick,copy,forget);list.appendChild(row);
-  });
-  document.getElementById('reportWithdrawalDialog').showModal();
+function reportWithdrawalMessage(text){
+  document.getElementById('reportWithdrawalMessage').textContent=text;
 }
+function reportWithdrawalSiteName(entry){
+  if(!entry.siteId)return '';
+  var site=siteData.find(function(item){return Number(item.id)===entry.siteId;});
+  return site?site.name:'';
+}
+function reportWithdrawalAction(label,handler){
+  var button=document.createElement('button');
+  button.type='button';button.textContent=label;button.addEventListener('click',handler);
+  return button;
+}
+function renderReportWithdrawalList(){
+  var list=document.getElementById('reportWithdrawalList');
+  var query=document.getElementById('reportWithdrawalSearch').value.normalize('NFC').trim().toLowerCase();
+  var sort=document.getElementById('reportWithdrawalSort').value;
+  var rows=Array.from(reportWithdrawalReceipts,function(pair){
+    return {id:pair[0],entry:pair[1],site:reportWithdrawalSiteName(pair[1])};
+  }).filter(function(row){
+    return [row.id,row.entry.species,row.site,row.entry.observedOn].some(function(value){
+      return value&&value.normalize('NFC').toLowerCase().includes(query);
+    });
+  });
+  rows.sort(function(a,b){
+    var ad=a.entry.observedOn,bd=b.entry.observedOn;
+    if(!ad||!bd)return Number(!ad)-Number(!bd)||a.id.localeCompare(b.id);
+    if(sort==='species'){
+      var byName=a.entry.species.localeCompare(b.entry.species,'ko');
+      if(byName)return byName;
+    }
+    return (sort==='oldest'?ad.localeCompare(bd):bd.localeCompare(ad))||a.id.localeCompare(b.id);
+  });
+  var total=reportWithdrawalReceipts.size;
+  document.getElementById('reportWithdrawalCount').textContent=total
+    ? '저장된 제보 '+total+'건'+(query?' · '+(rows.length?'검색 결과 '+rows.length+'건':'검색 결과 없음'):'')
+    : '이 브라우저에 저장된 제보가 없습니다.';
+  document.getElementById('reportBackupExport').disabled=!total;
+  document.getElementById('reportWithdrawalSubmit').disabled=reportWithdrawalBusy;
+  list.replaceChildren();
+  rows.forEach(function(row){
+    var code=row.entry.code,box=document.createElement('article');
+    box.className='withdrawalReceipt';box.dataset.receipt=row.id;
+    var title=document.createElement('strong');
+    title.textContent=row.entry.species||'접수번호로 저장된 제보';
+    box.append(title);
+    if(row.entry.observedOn){
+      var details=document.createElement('span');
+      details.textContent=(row.site?row.site+' 인근 · ':'')+row.entry.observedOn;
+      box.append(details);
+    }
+    var number=document.createElement('span');
+    number.className='withdrawalNumber';number.textContent='접수번호 '+row.id;
+    var actions=document.createElement('div');actions.className='myReportsActions';
+    var withdraw=reportWithdrawalAction('철회',function(){
+      submitReportWithdrawal(null,code,[row.entry.species,row.entry.observedOn,row.id].filter(Boolean).join(' · '));
+    });
+    withdraw.disabled=reportWithdrawalBusy;
+    actions.append(withdraw,reportWithdrawalAction('코드 복사',async function(){
+      try{
+        await navigator.clipboard.writeText(code);
+        reportWithdrawalMessage('철회 코드를 복사했습니다. 나만 보는 곳에 붙여넣어 보관하세요.');
+      }catch(e){
+        if(!document.getElementById('reportWithdrawalDialog').open)return;
+        var input=document.getElementById('reportWithdrawalCode');
+        document.getElementById('reportWithdrawalManual').open=true;
+        input.value=code;input.focus();input.select();
+        reportWithdrawalMessage('입력란에 넣은 코드를 직접 복사해 보관하세요.');
+      }
+    }),reportWithdrawalAction('이 기기에서 지우기',async function(){
+      if(!window.confirm('이 기기에서 철회 코드를 지울까요? 코드를 따로 보관하지 않았다면 이 제보를 직접 철회할 수 없습니다.'))return;
+      if(!await forgetReportWithdrawal(code)){
+        reportWithdrawalMessage('브라우저에 저장된 코드를 지우지 못했습니다. 저장소 설정을 확인해 주세요.');
+        return;
+      }
+      var input=document.getElementById('reportWithdrawalCode');
+      if(input.value===code)input.value='';
+      reportWithdrawalMessage('이 기기에서 철회 코드를 지웠습니다.');
+    }));
+    box.append(number,actions);list.append(box);
+  });
+}
+function openReportWithdrawal(){
+  var dialog=document.getElementById('reportWithdrawalDialog');
+  try{loadReportWithdrawalReceipts();reportWithdrawalMessage('');}
+  catch(e){reportWithdrawalMessage('브라우저에 저장된 제보를 불러오지 못했습니다.');}
+  document.getElementById('reportWithdrawalCode').value='';
+  document.getElementById('reportWithdrawalSearch').value='';
+  document.getElementById('reportWithdrawalAgain').hidden=true;
+  document.getElementById('reportWithdrawalManual').open=false;
+  renderReportWithdrawalList();
+  dialog.showModal();
+}
+document.getElementById('reportWithdrawalSearch').addEventListener('input',renderReportWithdrawalList);
+document.getElementById('reportWithdrawalSort').addEventListener('change',renderReportWithdrawalList);
+document.getElementById('reportWithdrawalDialog').addEventListener('cancel',function(event){
+  if(reportWithdrawalBusy)event.preventDefault();
+});
+document.getElementById('reportWithdrawalDialog').addEventListener('close',function(){
+  closeReportBackup(false);
+  document.getElementById('reportWithdrawalCode').value='';
+});
 function reportAgainAfterWithdrawal(){
   document.getElementById('reportWithdrawalDialog').close();
   if(!reportPicking)toggleReportMode();
 }
-async function submitReportWithdrawal(event){
-  event.preventDefault();
-  var button=document.getElementById('reportWithdrawalSubmit'),input=document.getElementById('reportWithdrawalCode');
-  var message=document.getElementById('reportWithdrawalMessage'),code=input.value.trim();
-  if(button.disabled)return false;
-  var match=/^([0-9a-f-]{36})\.([0-9a-f]{64})$/.exec(code);
-  if(!match){message.textContent='접수번호가 포함된 전체 철회 코드를 입력해 주세요.';return false;}
-  if(!window.confirm('이 제보를 철회할까요? 지도와 집계에서 이 제보가 제외됩니다.'))return false;
-  button.disabled=true;message.textContent='철회하는 중입니다.';
+function reportWithdrawalError(response,body){
+  var code=body?.error?.code;
+  if(response.status===403)return '접수 번호와 철회 코드를 확인해 주세요.';
+  if(response.status===429)return '철회 확인에 여러 번 실패했습니다. 10분 뒤 다시 시도해 주세요.';
+  if(code==='WITHDRAWAL_CODE_RETIRED')return '관리자가 복구한 기록입니다. 변경이 필요하면 관리자에게 문의해 주세요.';
+  if(code==='WITHDRAWAL_CONFLICT')return '제보 상태가 바뀌었습니다. 다시 확인해 주세요.';
+  return '제보를 철회하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+}
+async function submitReportWithdrawal(event,savedCode,label){
+  if(event)event.preventDefault();
+  if(reportWithdrawalBusy)return false;
+  var input=document.getElementById('reportWithdrawalCode');
+  var code=savedCode||input.value.trim(),match=BirdmapMyReports.codePattern.exec(code);
+  if(!match){reportWithdrawalMessage('접수번호가 포함된 전체 철회 코드를 입력해 주세요.');return false;}
+  if(!window.confirm('이 제보를 철회할까요? 지도와 집계에서 제외됩니다.\n'+(label||'접수번호 '+match[1])))return false;
+  reportWithdrawalBusy=true;
+  var close=document.getElementById('reportWithdrawalClose');close.disabled=true;
+  renderReportWithdrawalList();reportWithdrawalMessage('철회하는 중입니다.');
   try{
     var response=await fetch(REPORTS_API_URL+'/reports/'+match[1]+'/withdraw',{
-      method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({withdrawalCode:match[2]})
+      method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({withdrawalCode:match[2]}),
+      signal:AbortSignal.timeout(20000)
     });
     var body=await response.json();
-    if(!response.ok||body.ok!==true||body.id!==match[1]||body.status!=='withdrawn')throw new Error(body.error&&body.error.message||'제보를 철회하지 못했습니다.');
-    var index=reportWithdrawalReceipts.indexOf(code);
-    if(index!==-1){forgetReportWithdrawal(code);document.getElementById('reportWithdrawalList').querySelector('[data-receipt="'+match[1]+'"]')?.remove();}
-    input.value='';message.textContent='제보를 철회했습니다.';
+    if(!response.ok||body.ok!==true||body.id!==match[1]||body.status!=='withdrawn'){
+      reportWithdrawalMessage(reportWithdrawalError(response,body));return false;
+    }
+    var removed=await forgetReportWithdrawal(code);
+    input.value='';
+    reportWithdrawalMessage(removed?'제보를 철회했습니다.':'제보를 철회했습니다. 기기의 코드가 남아 있어 직접 지워야 합니다.');
     document.getElementById('reportWithdrawalAgain').hidden=false;
     publicationInvalidate('report withdrawn');publicationRecheck();
-  }catch(error){message.textContent=error.message||'제보를 철회하지 못했습니다. 다시 시도해 주세요.';}
-  finally{button.disabled=false;}
+  }catch(e){
+    reportWithdrawalMessage('철회 결과를 확인하지 못했습니다. 연결을 확인한 뒤 같은 제보로 다시 시도해 주세요.');
+  }finally{
+    reportWithdrawalBusy=false;close.disabled=false;renderReportWithdrawalList();
+  }
   return false;
+}
+function openReportBackup(mode){
+  closeReportBackup(false);
+  if(!window.crypto?.subtle){
+    reportWithdrawalMessage('이 브라우저에서는 암호화 백업을 사용할 수 없습니다.');return;
+  }
+  var exporting=mode==='export';
+  reportBackupJob={mode:mode,busy:false};
+  var form=document.getElementById('reportBackupForm');
+  document.getElementById('reportBackupTitle').textContent=exporting?'암호화 백업 내보내기':'암호화 백업 불러오기';
+  document.getElementById('reportBackupHint').textContent=exporting
+    ? '암호는 12자 이상으로 정하고 파일과 따로 보관하세요. 암호를 잃으면 이 파일을 열 수 없습니다.'
+    : '이전에 저장한 백업 파일과 암호가 필요합니다. 불러온 제보는 이 브라우저의 목록에 합쳐집니다.';
+  var file=document.getElementById('reportBackupFile'),confirm=document.getElementById('reportBackupConfirm');
+  document.getElementById('reportBackupFileLabel').hidden=exporting;file.required=!exporting;
+  document.getElementById('reportBackupConfirmLabel').hidden=!exporting;confirm.required=exporting;
+  document.getElementById('reportBackupSubmit').textContent=exporting?'백업 파일 저장':'불러오기';
+  form.hidden=false;
+  (exporting?document.getElementById('reportBackupPassword'):file).focus();
+}
+function closeReportBackup(restoreFocus){
+  var job=reportBackupJob;reportBackupJob=null;
+  var form=document.getElementById('reportBackupForm');form.reset();form.hidden=true;
+  document.getElementById('reportBackupStatus').textContent='';
+  document.getElementById('reportBackupSubmit').disabled=false;
+  var opener=job?.mode==='export'?'reportBackupExport':'reportBackupImport';
+  if(job&&restoreFocus!==false)document.getElementById(opener).focus();
+}
+async function submitReportBackup(event){
+  event.preventDefault();
+  var job=reportBackupJob;if(!job||job.busy)return false;
+  var current=function(){return reportBackupJob===job&&document.getElementById('reportWithdrawalDialog').open;};
+  var password=document.getElementById('reportBackupPassword'),confirm=document.getElementById('reportBackupConfirm');
+  var status=document.getElementById('reportBackupStatus'),submit=document.getElementById('reportBackupSubmit');
+  var exporting=job.mode==='export';
+  if(exporting&&(password.value.trim().length<12||password.value!==confirm.value)){
+    status.textContent='12자 이상의 암호를 같은 값으로 두 번 입력해 주세요.';return false;
+  }
+  job.busy=true;submit.disabled=true;
+  var secret=password.value;password.value='';confirm.value='';
+  status.textContent=exporting?'백업 파일을 암호화하는 중입니다.':'백업 파일을 확인하는 중입니다.';
+  try{
+    if(exporting){
+      loadReportWithdrawalReceipts();
+      var encrypted=await BirdmapMyReports.encrypt([...reportWithdrawalReceipts.values()],secret);
+      if(!current())return false;
+      var url=URL.createObjectURL(new Blob([encrypted],{type:'application/json'}));
+      var link=document.createElement('a');
+      link.href=url;link.download='birdmap-my-reports.birdmap';
+      document.body.append(link);link.click();link.remove();
+      setTimeout(function(){URL.revokeObjectURL(url);},60000);
+      reportWithdrawalMessage('암호화한 백업 파일의 다운로드를 요청했습니다.');
+    }else{
+      var file=document.getElementById('reportBackupFile').files[0];
+      var entries=await BirdmapMyReports.decrypt(file,secret);
+      if(!current())return false;
+      var result;
+      try{result=await BirdmapMyReports.importReceipts(entries,current);}
+      catch(e){
+        if(current())status.textContent='브라우저에 백업을 저장하지 못했습니다. 기존 제보는 보존되었습니다.';
+        return false;
+      }
+      if(!result||!current())return false;
+      loadReportWithdrawalReceipts();renderReportWithdrawalList();
+      reportWithdrawalMessage('백업을 불러왔습니다. 새 제보 '+result.added+'건, 정보가 추가된 제보 '+result.enriched+'건.'
+        +(result.conflicts?' 코드가 다른 동일 접수번호 '+result.conflicts+'건은 기존 항목을 보존했습니다.':''));
+    }
+    closeReportBackup();
+  }catch(e){
+    if(current())status.textContent=exporting?'암호화 백업 파일을 만들지 못했습니다.':'백업 파일을 열지 못했습니다. 파일과 암호를 확인해 주세요.';
+  }finally{
+    if(current()){job.busy=false;submit.disabled=false;}
+  }
+  return false;
+}
+
+function reportWithdrawalMetadata(payload,body){
+  var siteId=null;
+  if(!payload.hideLocation&&body.publicVisibility==='public_unverified'){
+    var closest=3000, map=map_7010a44f6ac2025090f0fe07508ed485;
+    siteData.forEach(function(site){
+      var distance=map.distance([payload.lat,payload.lon],[site.lat,site.lon]);
+      if(distance<closest){closest=distance;siteId=Number(site.id);}
+    });
+  }
+  return {species:payload.species,observedOn:payload.observedOn,siteId:siteId};
 }
 function refreshReportCapabilities(){
   return fetch(REPORTS_API_URL+'/reports/capabilities',{cache:'no-store'}).then(function(response){
@@ -6127,7 +6351,7 @@ function reportReceiptMessage(body,hidden){
   return '접수 결과를 확인했습니다. 현재 상태: '+String(body&&body.status||'')+no;
 }
 
-function submitReport(event){
+async function submitReport(event){
   if(event)event.preventDefault();
   if(!reportsConfigured()||reportSubmitting)return false;
   var species=document.getElementById('reportSpecies').value.trim();
@@ -6179,7 +6403,7 @@ function submitReport(event){
   setReportMessage('전송 중입니다...','');
   // Keep the proof if a report was accepted but its response never reached this tab.
   var savedCode=payload.withdrawalCode&&payload.request_id+'.'+payload.withdrawalCode;
-  if(savedCode)rememberReportWithdrawal(savedCode);
+  if(savedCode)await rememberReportWithdrawal(savedCode);
   // A retry reuses the attempt's receipt and code. Only a first send that the server
   // refused proves nothing was stored; an earlier send may still commit after a retry fails.
   var firstSend=!!savedCode&&(reportSubmissionAttempt.sends=(reportSubmissionAttempt.sends||0)+1)===1;
@@ -6192,10 +6416,10 @@ function submitReport(event){
     return response.json().catch(function(){return null;}).then(function(body){
       return {ok:response.ok,status:response.status,body:body};
     });
-  }).then(function(result){
+  }).then(async function(result){
     // 서버가 저장했다고 답한 경우에만 접수 완료로 처리한다.
     if(!result.ok||!result.body||result.body.ok!==true){
-      if(firstSend&&result.body?.error&&result.status>=400&&result.status<500)forgetReportWithdrawal(savedCode);
+      if(firstSend&&result.body?.error&&result.status>=400&&result.status<500)await forgetReportWithdrawal(savedCode);
       var message=result.body&&result.body.error&&result.body.error.message;
       // 창을 연 뒤 서버가 새 형식으로 바뀌었다면 확인란을 다시 띄운다.
       if(result.body&&result.body.error&&result.body.error.code==='NON_BREEDING_CONFIRMATION_REQUIRED')refreshReportCapabilities();
@@ -6203,12 +6427,17 @@ function submitReport(event){
     }
     setReportMessage(reportReceiptMessage(result.body,document.getElementById('reportHideLocation').checked),'ok');
     if(result.body.publicVisibility==='public_unverified')loadPendingReports();
-    if(savedCode&&(result.body.id!==payload.request_id||result.body.ownerWithdrawal!==true))forgetReportWithdrawal(savedCode);
+    var receiptStored=false;
+    var ownsReceipt=savedCode&&result.body.id===payload.request_id&&result.body.ownerWithdrawal===true;
+    if(ownsReceipt)receiptStored=await rememberReportWithdrawal(savedCode,reportWithdrawalMetadata(payload,result.body));
+    else if(savedCode)await forgetReportWithdrawal(savedCode);
     reportSubmissionAttempt=null;
     document.getElementById('reportForm').reset();
     resetReportCaptcha();
-    if(payload.withdrawalCode&&result.body.ownerWithdrawal===true){
-      setReportMessage(document.getElementById('reportMessage').textContent+' 철회 코드는 이 브라우저에 저장했습니다. 다른 기기에서도 철회하려면 ‘내 제보 철회’에서 코드를 복사해 보관하세요.','ok');
+    if(ownsReceipt){
+      var backupHint=receiptStored?' 철회 코드는 ‘내 제보 관리’에 저장했습니다.':
+        ' 브라우저에 철회 코드를 저장하지 못했습니다. 이 페이지를 닫기 전에 ‘내 제보 관리’에서 코드를 복사해 주세요.';
+      setReportMessage(document.getElementById('reportMessage').textContent+backupHint,'ok');
     }else setTimeout(function(){closeReportModal();},2200);
   }).catch(function(error){
     // 실패하면 입력 내용을 그대로 둔다.
