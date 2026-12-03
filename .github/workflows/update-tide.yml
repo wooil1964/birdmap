@@ -11,6 +11,7 @@ on:
       - ".github/scripts/tide_official_stations.json"
       - ".github/scripts/test_tide.py"
       - ".github/scripts/test_tide_fallback.mjs"
+      - ".github/scripts/check_tide_today_fresh.py"
       - "tide_station_mapping.json"
       - ".github/workflows/update-tide.yml"
       - "data/birdmap_latest_v24_MasterDB_조석연동_업데이트용.xlsx"
@@ -40,6 +41,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+        with:
+          # Queued runs share one concurrency group; start from the branch tip, not the event SHA.
+          ref: ${{ github.ref_name }}
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -63,9 +67,7 @@ jobs:
 
       - name: Test tide reliability
         if: steps.refresh.outputs.needed == 'true'
-        run: |
-          python -m unittest discover -s .github/scripts -p "test_tide.py"
-          node --test .github/scripts/test_tide_fallback.mjs
+        run: python -m unittest discover -s .github/scripts -p "test_tide.py"
 
       - name: Validate curated official station mapping
         if: steps.refresh.outputs.needed == 'true'
@@ -87,30 +89,13 @@ jobs:
 
       - name: Check tide_today freshness
         if: steps.refresh.outputs.needed == 'true'
-        run: |
-          python - <<'PY'
-          import json
-          from datetime import datetime, timezone, timedelta
-          from pathlib import Path
+        run: python .github/scripts/check_tide_today_fresh.py
 
-          kst = timezone(timedelta(hours=9))
-          today = datetime.now(kst).strftime("%Y-%m-%d")
-          data = json.loads(Path("tide_today.json").read_text(encoding="utf-8"))
-
-          if data.get("date") != today:
-            raise SystemExit(f"tide_today.json date mismatch: expected {today}, got {data.get('date')}")
-
-          tomorrow = (datetime.now(kst) + timedelta(days=1)).strftime("%Y-%m-%d")
-          if data.get("tomorrowDate") != tomorrow:
-            raise SystemExit("tomorrowDate mismatch")
-          for site in data["sites"].values():
-            if site.get("date") != today or site.get("tomorrow", {}).get("date") != tomorrow:
-              raise SystemExit("per-site prediction date mismatch")
-          if data.get("siteCount") != data.get("targetSiteCount"):
-            raise SystemExit("missing tide-enabled sites")
-
-          print(f"tide_today.json is fresh: {today}, successCount={data.get('successCount')}")
-          PY
+      # Runs on the newly built daily file, never on the stale one it replaces: a monthly
+      # window that moved past an old daily date can no longer block the refresh itself.
+      - name: Test tide reliability against the new daily data
+        if: steps.refresh.outputs.needed == 'true'
+        run: node --test .github/scripts/test_tide_fallback.mjs
 
       - name: Build tide health report
         if: steps.refresh.outputs.needed == 'true'
@@ -142,7 +127,13 @@ jobs:
           fi
           git commit -m "chore: update daily birding tides"
           for attempt in 1 2 3; do
-            git pull --rebase origin "${GITHUB_REF_NAME}"
+            if ! git pull --rebase origin "${GITHUB_REF_NAME}"; then
+              git rebase --abort || true
+              echo "::error::Tide data changed upstream during this run; existing data kept."
+              exit 1
+            fi
+            # Re-check the exact daily/monthly pair that would be pushed.
+            node --test .github/scripts/test_tide_fallback.mjs
             if git push origin "HEAD:${GITHUB_REF_NAME}"; then
               exit 0
             fi

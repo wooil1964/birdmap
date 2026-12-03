@@ -354,8 +354,10 @@ test('월간 fallback은 같은 site의 stationCode만 쓰고 다른 site row를
 });
 
 test('실제 tide_month.json 구조에서 오늘 exact row를 찾고 stationCode가 daily와 일치한다', () => {
-  const month = JSON.parse(readFileSync(join(ROOT, 'tide_month.json'), 'utf8'));
-  const daily = JSON.parse(readFileSync(join(ROOT, 'tide_today.json'), 'utf8'));
+  // TIDE_DATA_DIR lets the pipeline regression tests point this same check at candidate files.
+  const DATA = process.env.TIDE_DATA_DIR || ROOT;
+  const month = JSON.parse(readFileSync(join(DATA, 'tide_month.json'), 'utf8'));
+  const daily = JSON.parse(readFileSync(join(DATA, 'tide_today.json'), 'utf8'));
   const today = daily.date;
   const api = loadApi({ now: today + 'T05:00:00+09:00', tideToday: dailyDoc(today, {}), tideMonth: month });
   let checked = 0;
