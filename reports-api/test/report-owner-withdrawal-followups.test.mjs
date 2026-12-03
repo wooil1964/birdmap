@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { handleRequest as publicHandler } from '../src/public.js';
-import { WITHDRAW_FAILURE_MAX } from '../src/report-withdrawal.js';
+import { WITHDRAW_FAILURE_MAX, WITHDRAW_WINDOW_MS, withdrawalBrake } from '../src/report-withdrawal.js';
 import { publicationAnchor } from '../src/publication.js';
 import { adminPost, environments, input, installAuthStubs, post, uuid } from '../local-test/helpers.mjs';
 import { canonicalDb, ORIGIN, yesterdayKst } from './helpers.mjs';
@@ -75,6 +75,27 @@ test('F-2: a parallel burst of wrong codes cannot slip past the limit; successes
   assert.equal(row(id).status, 'pending');
   // Repeated successful (idempotent) withdrawals from one address never trip the brake.
   for (let i = 0; i < WITHDRAW_FAILURE_MAX + 5; i++) assert.equal((await withdraw(id, code, '198.51.100.71')).status, 200);
+});
+
+test('F-2: ordinary owners are not locked out: other errors and successes are free, typos up to the limit, and it lifts', async t => {
+  const { send, withdraw, pub } = await setup(t);
+  const ip = '198.51.100.90', ids = [311, 312, 313].map(uuid), codes = ['1', '2', '3'].map(c => c.repeat(64));
+  for (const [i, n] of [311, 312, 313].entries()) assert.equal((await send(input(n, { withdrawalCode: codes[i] }))).status, 201);
+  // Broken requests and repeats of a finished withdrawal are not ownership failures and never count.
+  const broken = () => publicHandler(new Request('https://reports.example/reports/' + ids[1] + '/withdraw', {
+    method: 'POST', headers: { ...ORIGIN, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip }, body: '{' }), pub);
+  for (let i = 0; i < WITHDRAW_FAILURE_MAX + 2; i++) assert.equal((await broken()).status, 400);
+  for (let i = 0; i < WITHDRAW_FAILURE_MAX + 2; i++) assert.equal((await withdraw(ids[0], codes[0], ip)).status, 200);
+  // Nine typos, then the right code: allowed. The success gives its own slot back, so a tenth typo is still answered.
+  for (let i = 0; i < WITHDRAW_FAILURE_MAX - 1; i++) assert.equal((await withdraw(ids[1], 'f'.repeat(64), ip)).status, 403);
+  assert.equal((await withdraw(ids[1], codes[1], ip)).status, 200);
+  assert.equal((await withdraw(ids[2], 'f'.repeat(64), ip)).status, 403);
+  // Ten failures close the window for that address only.
+  assert.equal((await withdraw(ids[2], codes[2], ip)).status, 429);
+  // WITHDRAW_WINDOW_MS later (clock passed in directly) the address is let through again.
+  const env = { REPORT_IP_SALT: pub.REPORT_IP_SALT }, req = new Request('https://reports.example/', { headers: { 'CF-Connecting-IP': ip } });
+  (await withdrawalBrake(req, env, Date.now() + WITHDRAW_WINDOW_MS + 1))(false);
+  assert.equal((await withdraw(ids[2], codes[2], ip)).status, 200);
 });
 
 test('F-3: a withdrawn report frees its duplicate key; restore takes it back only if free', async t => {
@@ -191,6 +212,71 @@ test('F-6: a busy day elsewhere no longer drops every replacement; only the over
   const shown = JSON.stringify(after);
   assert.ok(!shown.includes(gone.body.request_id) && !shown.includes(String(gone.body.lat)));
 });
+
+// Shared by the extra F-6 checks: approved reports on one day plus ledger rows for chosen slots.
+async function issueDay(t) {
+  const ctx = await setup(t), date = yesterdayKst();
+  const report = (n, siteId, lat, species, withdrawalCode) => ({ n, siteId,
+    body: input(n, { observedOn: date, lat, lon: 127.5 + n / 1e4, species, note: species === '참새' ? '합성 메모' : species + ' 추정', withdrawalCode, birdingIssuesConsent: true }) });
+  const approve = async list => {
+    for (const r of list) {
+      const sent = await ctx.send(r.body);
+      assert.equal(sent.status, 201, JSON.stringify(sent.body));
+      assert.equal((await ctx.set(r.body.request_id, { action: 'approve', siteId: r.siteId })).status, 200);
+    }
+  };
+  const entry = (slot, species, r, regionOrder, speciesOrder) => ctx.db.sqlite.prepare(`INSERT INTO birding_issue_entries
+    (site_id,species,report_id,observed_on,published_on,expires_on,region_order,species_order,issue_started_on,issue_kind)
+    VALUES (?,?,?,?,?,?,?,?,?,'seasonal')`).run(slot, species, r.body.request_id, date, date, date, regionOrder, speciesOrder, date);
+  const cards = async () => (await ctx.read('/reports/recent-sites?days=14&birdingIssues=1')).birdingIssues;
+  const crowd = (from, size) => Array.from({ length: size }, (_, i) => report(from + i, '133', 37.0 + i / 1e4, '참새'));
+  return { ...ctx, report, approve, entry, cards, crowd };
+}
+
+test('F-6: past 500 candidates, cards and species that lost nothing keep their evidence unchanged', async t => {
+  const { site, report, approve, entry, cards, crowd, withdraw } = await issueDay(t);
+  site('133', '서울'); site('134', '광주');
+  const gone = report(601, '133', 37.5, '까치', '7'.repeat(64));
+  const keepCapital = report(602, '133', 37.6, '박새');
+  const keepJeolla = report(603, '134', 35.15, '까치');
+  await approve([gone, keepCapital, keepJeolla, ...crowd(700, 501)]);
+  entry('region:capital', '까치', gone, 0, 0);
+  entry('region:capital', '박새', keepCapital, 0, 1);
+  entry('region:jeolla', '까치', keepJeolla, 1, 0);
+  const before = await cards();
+  assert.deepEqual(before.map(card => card.area).sort(), ['수도권', '전라권']);
+  assert.deepEqual(before.find(card => card.area === '수도권').sightings.map(s => s.species).sort(), ['까치', '박새']);
+  assert.equal((await withdraw(gone.body.request_id, gone.body.withdrawalCode)).status, 200);
+  const after = await cards();
+  // The untouched region card is byte-for-byte the same.
+  assert.deepEqual(after.find(card => card.area === '전라권'), before.find(card => card.area === '전라권'));
+  // The capital card stays with the species that lost nothing, with the same observations.
+  const capital = after.find(card => card.area === '수도권');
+  assert.deepEqual(capital.sightings.map(s => s.species), ['박새']);
+  assert.deepEqual(capital.sightings[0].observations, before.find(card => card.area === '수도권').sightings.find(s => s.species === '박새').observations);
+  assert.ok(!JSON.stringify(after).includes(gone.body.request_id));
+});
+
+for (const [crowdSize, kept] of [[499, true], [500, false]]) {
+  test(`F-6 boundary: ${crowdSize + 1} alternative rows ${kept ? 'keep' : 'skip only'} the slot's replacement`, async t => {
+    const { site, report, approve, entry, cards, crowd, withdraw } = await issueDay(t);
+    site('133', '서울'); site('134', '광주');
+    const gone = report(1201, '133', 37.5, '까치', '8'.repeat(64));
+    const keepJeolla = report(1202, '134', 35.15, '까치');
+    const alt = report(1203, '133', 37.55, '까치');
+    // Rows for the withdrawn capital slot: the crowd plus the valid alternative.
+    await approve([gone, keepJeolla, alt, ...crowd(1300, crowdSize)]);
+    entry('region:capital', '까치', gone, 0, 0);
+    entry('region:jeolla', '까치', keepJeolla, 1, 0);
+    const before = await cards();
+    assert.equal((await withdraw(gone.body.request_id, gone.body.withdrawalCode)).status, 200);
+    const after = await cards();
+    assert.deepEqual(after.find(card => card.area === '전라권'), before.find(card => card.area === '전라권'));
+    assert.deepEqual(after.map(card => card.area).sort(), kept ? ['수도권', '전라권'] : ['전라권']);
+    if (kept) assert.deepEqual(after.find(card => card.area === '수도권').sightings.map(s => s.species), ['까치']);
+    assert.ok(!JSON.stringify(after).includes(gone.body.request_id));
+  });
+}
 
 test('0013 rollback file removes exactly what 0013 adds and keeps report rows', t => {
   const db = canonicalDb({ strict: false });
