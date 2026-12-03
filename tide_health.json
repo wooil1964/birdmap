@@ -1,7 +1,7 @@
 {
-  "checkedAt": "2026-12-02 03:02 KST",
-  "today": "2026-12-02",
-  "tideTodayDate": "2026-12-02",
+  "checkedAt": "2026-12-03 12:21 KST",
+  "today": "2026-12-03",
+  "tideTodayDate": "2026-12-03",
   "tideTodayFresh": true,
   "tideTodayStatus": "ok",
   "tideTodaySiteCount": 104,
@@ -11,7 +11,7 @@
   "targetSiteCount": 104,
   "linkedSiteCount": 104,
   "uniqueStationCount": 43,
-  "metricsDate": "2026-12-02",
+  "metricsDate": "2026-12-03",
   "liveSuccessCount": 104,
   "tomorrowLiveSuccessCount": 104,
   "tomorrowReusedCount": 0,
@@ -26,8 +26,8 @@
   "staleSites": [],
   "monthFallbackCount": 0,
   "timeoutCount": 0,
-  "apiRequestCount": 43,
-  "requestedStationDateCount": 43,
+  "apiRequestCount": 0,
+  "requestedStationDateCount": 0,
   "retryCount": 0,
   "budgetSkippedRequestCount": 0,
   "noStationCount": 0,
@@ -214,8 +214,8 @@
   "tomorrowDateMatches": true,
   "dailyDateMismatchSiteIds": [],
   "tomorrowDateMismatchSiteIds": [],
-  "tideMonthGeneratedAt": "2026-12-01 17:35 KST",
-  "tideMonthStatus": "ok",
+  "tideMonthGeneratedAt": "2026-12-03 00:09 KST",
+  "tideMonthStatus": "partial",
   "tideMonthTargetCount": 28,
   "dailyOnlySiteIds": [
     "1",
@@ -297,5 +297,33 @@
   ],
   "monthOnlySiteIds": [],
   "sitesWithoutTodayFallback": [],
-  "monthStaleEntries": []
+  "monthStaleEntries": [
+    {
+      "siteId": "9",
+      "name": "동검도",
+      "date": "2026-12-11",
+      "error": "KHOA timeout",
+      "fallbackSource": "previous_month",
+      "generatedAt": "2026-11-25 11:20 KST",
+      "refreshedAt": "2026-12-03 00:09 KST"
+    },
+    {
+      "siteId": "99",
+      "name": "진도 해안",
+      "date": "2027-01-01",
+      "error": "KHOA HTTP 503",
+      "fallbackSource": "none",
+      "generatedAt": "",
+      "refreshedAt": "2026-12-03 00:09 KST"
+    },
+    {
+      "siteId": "70",
+      "name": "강진만",
+      "date": "2027-01-01",
+      "error": "KHOA timeout",
+      "fallbackSource": "none",
+      "generatedAt": "",
+      "refreshedAt": "2026-12-03 00:09 KST"
+    }
+  ]
 }
