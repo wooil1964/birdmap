@@ -85,16 +85,7 @@
             <div class="folium-map" id="map_7010a44f6ac2025090f0fe07508ed485" ></div>
         
 <div id="topUiWrap">
-<div id="mapTitleBox"><b>전국 탐조지도</b><br><span>최종 업데이트: 2026.10.31<span class="titleDetail"> · 신규 11곳 추가</span> · <span id="mapTitleSiteCount">240</span>개 권역</span>
-<details class="copyright">
-  <summary title="저작권 및 이용 안내"><span class="copyrightDesktopLabel">© 2026 들뫼생태연구회</span><span class="copyrightCompactLabel">© 이용 안내</span></summary>
-  <div class="copyrightNotice">
-    <p>© 2026 들뫼생태연구회. All rights reserved.</p>
-    <p>전국탐조지도는 들뫼생태연구회가 운영하는 탐조 정보 서비스입니다. 자체 제작 자료의 무단 복제, 재배포 및 외부 사이트 내 무단 삽입을 금합니다.</p>
-    <p>외부 제공 지도, 데이터 및 오픈소스 구성 요소에는 각각의 이용 조건이 적용됩니다.</p>
-  </div>
-</details>
-</div>
+<div id="mapTitleBox"><b>전국 탐조지도</b><br><span>최종 업데이트: 2026.10.31<span class="titleDetail"> · 신규 11곳 추가</span> · <span id="mapTitleSiteCount">240</span>개 권역</span><br><span class="copyright">© 2026 들뫼생태연구회</span></div>
 <div id="topBtnRow">
 <button id="togglePanelBtn" type="button" aria-expanded="false" aria-controls="birdmapPanel" onclick="toggleBirdmapPanel()">☰ 필터 열기</button>
 <button id="noticeToggleBtn" onclick="toggleNoticePanel()">📢 지금 볼 만한 탐조 이슈 <span id="noticeBadge">0</span></button>
@@ -312,6 +303,16 @@
   <div id="reportWithdrawalList" aria-label="이 브라우저에 저장된 제보"></div>
 </dialog>
 <div id="jinhoSeal">眞<br>井</div>
+<button type="button" id="birdmapCopyright" aria-haspopup="dialog" aria-controls="copyrightDialog">© 2026 들뫼생태연구회 · <span>저작권 안내</span></button>
+<dialog id="copyrightDialog" aria-labelledby="copyrightDialogTitle">
+  <div class="copyrightDialogBody">
+    <h2 id="copyrightDialogTitle">저작권 및 이용 안내</h2>
+    <p>© 2026 들뫼생태연구회. All rights reserved.</p>
+    <p>전국탐조지도는 들뫼생태연구회가 운영하는 탐조 정보 서비스입니다. 자체 제작 자료의 무단 복제, 재배포 및 외부 사이트 내 무단 삽입을 금합니다.</p>
+    <p>외부 제공 지도, 데이터 및 오픈소스 구성 요소에는 각각의 이용 조건이 적용됩니다.</p>
+    <button type="button" class="copyrightDialogClose">닫기</button>
+  </div>
+</dialog>
 <style>
 .btn{display:inline-block;padding:5px 8px;border-radius:5px;text-decoration:none;font-weight:bold;border:1px solid #777}
 .naver{background:#e8f5e9;color:#087f23;border-color:#5a9b63}.kakao{background:#fff8cc;color:#6b5600;border-color:#c8a800}
@@ -327,13 +328,21 @@ a.ebird,.btn.ebird{display:none !important}
 .cafe{font-weight:bold;color:#5B2C83;text-decoration:none}
 #mapTitleBox{position:fixed;top:10px;left:50px;z-index:9999;background:white;padding:10px 14px;border:2px solid #555;border-radius:6px;font-family:Arial,'Malgun Gothic',sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 #mapTitleBox span{font-size:12px}
-#mapTitleBox .copyright{position:relative;margin-top:2px;font-size:11px;font-weight:normal;color:#595959;line-height:1.4}
-#mapTitleBox .copyright summary{cursor:pointer}
-#mapTitleBox .copyright summary span{font-size:inherit}
-#mapTitleBox .copyrightCompactLabel{display:none}
-#mapTitleBox .copyrightNotice{position:absolute;top:calc(100% + 4px);left:0;z-index:1;width:min(340px,calc(100vw - 72px));max-height:50vh;overflow:auto;box-sizing:border-box;padding:10px 12px;border:1px solid #aaa;border-radius:6px;background:#fff;color:#333;box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:13px;line-height:1.5}
-#mapTitleBox .copyrightNotice p{margin:0}
-#mapTitleBox .copyrightNotice p + p{margin-top:8px}
+#mapTitleBox .copyright{display:block;margin-top:2px;font-size:11px;font-weight:normal;color:#595959;line-height:1.4}
+/* 저작권 안내: 지도 하단 인장 오른쪽의 작은 문구. 지도 제공자 출처(오른쪽 아래)와 겹치지 않는다.
+   모바일 위치는 assets/birdmap-basemap.css에서 최근 제보 시트 높이를 따라 출처 표시 위 줄에 둔다. */
+#birdmapCopyright{position:fixed;left:calc(48px + env(safe-area-inset-left,0px));bottom:calc(4px + env(safe-area-inset-bottom,0px));z-index:8000;box-sizing:border-box;min-height:24px;margin:0;padding:3px 7px;border:0;border-radius:4px;background:rgba(255,255,255,.82);color:#333;font:11px/1.4 Arial,'Malgun Gothic',sans-serif;text-align:left;cursor:pointer}
+#birdmapCopyright span{text-decoration:underline;text-underline-offset:2px}
+#birdmapCopyright:focus-visible,#copyrightDialog button:focus-visible{outline:3px solid #1565c0;outline-offset:2px}
+body.reportPicking #birdmapCopyright{display:none}
+#copyrightDialog{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-width:none;max-height:80vh;max-height:calc(100dvh - 32px);padding:0;border:2px solid #555;border-radius:10px;background:#fff;color:#333;font:14px/1.6 Arial,'Malgun Gothic',sans-serif}
+#copyrightDialog::backdrop{background:rgba(0,0,0,.35)}
+/* showModal을 지원하지 않는 브라우저에서도 화면 가운데 맨 위에 보인다. */
+#copyrightDialog[open]{position:fixed;inset:0;z-index:11040;height:fit-content;margin:auto;overflow:auto}
+#copyrightDialog .copyrightDialogBody{padding:18px 20px}
+#copyrightDialog h2{margin:0 0 10px;font-size:16px}
+#copyrightDialog p{margin:0 0 10px}
+#copyrightDialog .copyrightDialogClose{display:block;min-height:44px;margin:14px 0 0 auto;padding:0 20px;border:1px solid #555;border-radius:8px;background:#fff;color:#222;font:inherit;font-weight:bold;cursor:pointer}
 #togglePanelBtn{position:fixed;top:86px;left:50px;z-index:10000;padding:7px 10px;background:white;border:2px solid #555;border-radius:8px;font-family:Arial,'Malgun Gothic',sans-serif;font-size:13px;font-weight:bold;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 /* 첫 접속·새로고침에는 PC·모바일 모두 접힌 상태로 시작한다. 지도를 가리지 않도록
    '☰ 필터 열기' 버튼만 남기고, toggleBirdmapPanel()이 inline display로 펼친다. */
@@ -6635,6 +6644,23 @@ async function submitReport(event){
 }
 
 document.getElementById('searchBox').addEventListener('keydown',function(e){if(e.key==='Enter')searchSite();});
+/* 저작권 안내창: 닫기 버튼, Esc(기본 dialog 동작), 안내창 바깥 클릭으로 닫고 연 버튼으로 초점을 돌린다.
+   showModal을 지원하지 않으면 open 속성으로만 표시한다. */
+(function(){
+  var trigger=document.getElementById('birdmapCopyright'),dialog=document.getElementById('copyrightDialog');
+  if(!trigger||!dialog)return;
+  var modal=typeof dialog.showModal==='function';
+  function close(){if(modal)dialog.close();else{dialog.removeAttribute('open');trigger.focus();}}
+  trigger.addEventListener('click',function(){
+    if(modal)dialog.showModal();else dialog.setAttribute('open','');
+    dialog.querySelector('.copyrightDialogClose').focus();
+  });
+  dialog.querySelector('.copyrightDialogClose').addEventListener('click',close);
+  // 안내 내용은 안쪽 상자에 있으므로 dialog 자체가 눌리면 바깥(배경)이다.
+  dialog.addEventListener('click',function(e){if(e.target===dialog)close();});
+  dialog.addEventListener('close',function(){trigger.focus();});
+  if(!modal)document.addEventListener('keydown',function(e){if(e.key==='Escape'&&dialog.hasAttribute('open'))close();});
+})();
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(document.getElementById('reporterStatsModal').style.display==='flex'){e.preventDefault();closeReporterStats(true);return;}closeMonthTideModal();closeReportModal();closeContributorsModal();}});
 document.getElementById('recentTabs').addEventListener('keydown',function(e){
   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;

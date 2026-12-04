@@ -1,0 +1,216 @@
+/* 회귀: 저작권 안내는 지도 하단의 작은 문구에서 화면 중앙 안내창으로 연다.
+   - 제목 상자에는 펼치는 안내가 없고, 위치·크기는 기존 지도와 같다.
+   - 하단 문구는 지도 출처 표시·인장·축척·GPS·바탕지도·확대 버튼·최근 제보·상단 버튼과 겹치지 않고 가려지지 않는다.
+   - 안내창은 가운데에 화면 안으로 열리고, 기존 문구 세 문장을 그대로 보여 준다.
+   - 닫기 버튼, Esc, 바깥 클릭으로 닫히고 연 문구로 초점이 돌아오며, 닫은 뒤 지도 조작이 된다.
+   실제 index.html을 Chromium(CDP)으로 띄워 실제 경계 좌표, elementFromPoint, 실제 마우스·키 입력으로 검증한다.
+   실행: node --test .github/scripts/test_copyright_dialog.mjs */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PAGE_URL = pathToFileURL(join(ROOT, 'index.html')).href;
+const CHROME = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium/chrome-linux/chrome',
+  process.env.CHROME_PATH].filter(Boolean).find((path) => existsSync(path));
+
+const VIEWPORTS = [
+  { width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 1024, height: 768 },
+  { width: 320, height: 568, mobile: true }, { width: 360, height: 640, mobile: true },
+  { width: 390, height: 844, mobile: true }, { width: 412, height: 915, mobile: true },
+  { width: 844, height: 390, mobile: true }, { width: 915, height: 412, mobile: true },
+];
+// 기존 지도(PR #123 이전·이후 동일)의 제목 상자 경계 [left, top, right, bottom].
+const TITLE = { 1920: [50, 10, 325, 92], 1366: [50, 10, 325, 92], 1024: [50, 10, 325, 92],
+  320: [8, 8, 264, 59], 360: [8, 8, 304, 59], 390: [8, 8, 334, 59], 412: [8, 8, 356, 59], 844: [8, 8, 788, 59], 915: [8, 8, 859, 59] };
+const LABEL = '© 2026 들뫼생태연구회 · 저작권 안내';
+const PARAGRAPHS = ['© 2026 들뫼생태연구회. All rights reserved.',
+  '전국탐조지도는 들뫼생태연구회가 운영하는 탐조 정보 서비스입니다. 자체 제작 자료의 무단 복제, 재배포 및 외부 사이트 내 무단 삽입을 금합니다.',
+  '외부 제공 지도, 데이터 및 오픈소스 구성 요소에는 각각의 이용 조건이 적용됩니다.'];
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+let proc, socket, profile, seq = 0;
+const pending = new Map();
+function send(method, params = {}, sessionId) {
+  const id = ++seq;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+  });
+}
+
+test.before(async () => {
+  assert.ok(CHROME, '사전 설치된 Chromium을 찾지 못했다');
+  profile = mkdtempSync(join(tmpdir(), 'birdmap-copyright-'));
+  proc = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--no-sandbox', '--disable-gpu',
+    '--disable-dev-shm-usage', '--hide-scrollbars', '--user-data-dir=' + profile, 'about:blank'],
+  { stdio: ['ignore', 'pipe', 'pipe'] });
+  let stderr = '';
+  const endpoint = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('DevTools 미기동:\n' + stderr.slice(0, 500))), 30000);
+    proc.stderr.on('data', (chunk) => {
+      stderr += chunk;
+      const match = stderr.match(/ws:\/\/\S+/);
+      if (match) { clearTimeout(timer); resolve(match[0]); }
+    });
+  });
+  socket = new WebSocket(endpoint);
+  await new Promise((resolve) => socket.addEventListener('open', resolve));
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(event.data);
+    if (!message.id || !pending.has(message.id)) return;
+    const { resolve, reject } = pending.get(message.id);
+    pending.delete(message.id);
+    message.error ? reject(new Error(JSON.stringify(message.error))) : resolve(message.result);
+  });
+});
+test.after(() => {
+  try { socket.close(); } catch { /* 이미 닫힘 */ }
+  if (proc) proc.kill();
+  try { rmSync(profile, { recursive: true, force: true }); } catch { /* 임시 프로필 */ }
+});
+
+async function open({ width, height, mobile = false }) {
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+  await send('Runtime.enable', {}, sessionId);
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile }, sessionId);
+  // 모바일 가로 화면은 (hover:none) and (pointer:coarse) 조건으로 모바일 배치가 된다.
+  await send('Emulation.setTouchEmulationEnabled', mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false }, sessionId);
+  await send('Page.navigate', { url: PAGE_URL }, sessionId);
+  const evaluate = async (expression) => {
+    const { result, exceptionDetails } = await send('Runtime.evaluate',
+      { expression, returnByValue: true, awaitPromise: true }, sessionId);
+    if (exceptionDetails) throw new Error(exceptionDetails.text + ' ' + (exceptionDetails.exception?.description || ''));
+    return result.value;
+  };
+  for (let i = 0; i < 100; i++) {
+    if (await evaluate("document.readyState==='complete'").catch(() => false)) break;
+    await sleep(100);
+  }
+  // 지도 컨트롤·GPS 배치와 최근 제보 시트 높이 반영을 기다린다.
+  await sleep(1500);
+  const click = async ([x, y]) => {
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }, sessionId);
+    }
+    await sleep(200);
+  };
+  const escape = async () => {
+    for (const type of ['keyDown', 'keyUp']) {
+      await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, sessionId);
+    }
+    await sleep(200);
+  };
+  return { evaluate, click, escape, close: () => send('Target.closeTarget', { targetId }) };
+}
+
+const LAYOUT = `(function(){
+  function rect(e){var r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.right),Math.round(r.bottom)];}
+  function shown(e){var s=getComputedStyle(e);return e.getClientRects().length&&s.display!=='none'&&s.visibility!=='hidden';}
+  function overlap(a,b){return a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];}
+  var label=document.getElementById('birdmapCopyright'),title=document.getElementById('mapTitleBox');
+  if(!label)return {missing:true,title:rect(title),details:!!title.querySelector('details')};
+  var L=rect(label),hits=[];
+  var others={'지도 출처':'.leaflet-control-attribution','인장':'#jinhoSeal','축척':'.leaflet-control-scale','GPS':'#birdmapGps',
+    '확대·축소':'.leaflet-control-zoom','바탕지도':'.birdmap-basemap','최근 제보':'#recentReportsBox','최근 제보 다시 열기':'#birdmapRecentReopen',
+    '제목 상자':'#mapTitleBox','상단 버튼':'#topBtnRow > button, #reportPickWrap, #togglePanelBtn, #noticeToggleBtn, #todayToggleBtn'};
+  Object.keys(others).forEach(function(name){document.querySelectorAll(others[name]).forEach(function(e){if(shown(e)&&overlap(L,rect(e)))hits.push(name);});});
+  var h=document.elementFromPoint((L[0]+L[2])/2,(L[1]+L[3])/2);
+  var attr=document.querySelector('.leaflet-control-attribution'),attrCovered=[];
+  if(attr&&shown(attr)){var a=attr.getBoundingClientRect();for(var i=1;i<20;i++){var x=a.left+a.width*i/20,y=(a.top+a.bottom)/2,p=document.elementFromPoint(x,y);if(!p||!attr.contains(p))attrCovered.push(Math.round(x)+','+Math.round(y));}}
+  return {title:rect(title),details:!!title.querySelector('details'),label:L,center:[Math.round((L[0]+L[2])/2),Math.round((L[1]+L[3])/2)],
+    text:label.textContent.replace(/\\s+/g,' ').trim(),onTop:!!h&&label.contains(h),inView:L[0]>=0&&L[1]>=0&&L[2]<=innerWidth&&L[3]<=innerHeight,
+    overlaps:hits,attrCovered:attrCovered};
+})()`;
+
+const DIALOG = `(function(){
+  var d=document.getElementById('copyrightDialog'),r=d.getBoundingClientRect();
+  var points=[[r.left+10,r.top+10],[r.right-10,r.top+10],[r.left+10,r.bottom-10],[r.right-10,r.bottom-10],[(r.left+r.right)/2,(r.top+r.bottom)/2]];
+  var close=d.querySelector('.copyrightDialogClose').getBoundingClientRect();
+  return {open:d.open,modal:d.matches(':modal'),dx:Math.round((r.left+r.right)/2-innerWidth/2),dy:Math.round((r.top+r.bottom)/2-innerHeight/2),
+    inView:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,
+    onTop:points.every(function(p){var h=document.elementFromPoint(p[0],p[1]);return !!h&&d.contains(h);}),
+    reachable:d.scrollHeight<=d.clientHeight+1||/auto|scroll/.test(getComputedStyle(d).overflowY),
+    paragraphs:[].map.call(d.querySelectorAll('p'),function(p){return p.textContent;}),
+    focus:document.activeElement===d.querySelector('.copyrightDialogClose'),
+    closeButton:[Math.round((close.left+close.right)/2),Math.round((close.top+close.bottom)/2)],
+    inside:[Math.round(r.left+24),Math.round(r.top+24)],outside:[2,Math.round(innerHeight/2)]};
+})()`;
+const IS_OPEN = "document.getElementById('copyrightDialog').open";
+const FOCUS_ON_LABEL = "document.activeElement===document.getElementById('birdmapCopyright')";
+const where = (v) => v.width + 'x' + v.height + (v.mobile ? ' 모바일' : ' PC');
+
+test('하단 저작권 문구는 제목 상자를 바꾸지 않고 다른 지도 UI와 겹치거나 가려지지 않는다', async () => {
+  for (const viewport of VIEWPORTS) {
+    const page = await open(viewport);
+    try {
+      const m = await page.evaluate(LAYOUT);
+      assert.equal(m.details, false, where(viewport) + ' : 제목 상자에 펼치는 안내가 남아 있다');
+      assert.deepEqual(m.title, TITLE[viewport.width], where(viewport) + ' : 제목 상자 위치·크기가 바뀌었다');
+      assert.ok(!m.missing, where(viewport) + ' : 지도 하단 저작권 문구가 없다');
+      assert.equal(m.text, LABEL);
+      assert.equal(m.inView, true, where(viewport) + ' : 문구가 화면 밖에 있다 ' + JSON.stringify(m.label));
+      assert.equal(m.onTop, true, where(viewport) + ' : 문구가 다른 요소에 가려졌다');
+      assert.deepEqual(m.overlaps, [], where(viewport) + ' : 문구가 겹친다 ' + JSON.stringify(m.label));
+      assert.deepEqual(m.attrCovered, [], where(viewport) + ' : 지도 제공자 출처 표시가 가려졌다');
+    } finally { await page.close(); }
+  }
+});
+
+test('저작권 안내창은 가운데 화면 안에 열리고 닫기·Esc·바깥 클릭으로 닫힌 뒤 지도 조작이 된다', async () => {
+  for (const viewport of VIEWPORTS) {
+    const page = await open(viewport);
+    try {
+      const label = (await page.evaluate(LAYOUT)).center;
+      assert.ok(label, where(viewport) + ' : 지도 하단 저작권 문구가 없다');
+      await page.click(label);
+      const d = await page.evaluate(DIALOG);
+      assert.equal(d.open && d.modal, true, where(viewport) + ' : 안내창이 모달로 열리지 않았다');
+      assert.ok(Math.abs(d.dx) <= 1 && Math.abs(d.dy) <= 1, where(viewport) + ' : 안내창이 가운데가 아니다 ' + d.dx + ',' + d.dy);
+      assert.equal(d.inView, true, where(viewport) + ' : 안내창이 화면 밖으로 나갔다');
+      assert.equal(d.onTop, true, where(viewport) + ' : 안내창이 다른 요소에 가려졌다');
+      assert.equal(d.reachable, true, where(viewport) + ' : 넘친 안내를 스크롤할 수 없다');
+      assert.deepEqual(d.paragraphs, PARAGRAPHS, where(viewport) + ' : 저작권 문구가 달라졌다');
+      assert.equal(d.focus, true, where(viewport) + ' : 열면 닫기 버튼에 초점이 가지 않는다');
+
+      await page.click(d.inside);
+      assert.equal(await page.evaluate(IS_OPEN), true, where(viewport) + ' : 안내창 안을 눌렀는데 닫혔다');
+      await page.escape();
+      assert.equal(await page.evaluate(IS_OPEN), false, where(viewport) + ' : Esc로 닫히지 않았다');
+      assert.equal(await page.evaluate(FOCUS_ON_LABEL), true, where(viewport) + ' : 닫은 뒤 초점이 문구로 돌아오지 않았다');
+
+      await page.click(label);
+      await page.click(d.closeButton);
+      assert.equal(await page.evaluate(IS_OPEN), false, where(viewport) + ' : 닫기 버튼으로 닫히지 않았다');
+
+      await page.click(label);
+      const before = await page.evaluate("typeof map_7010a44f6ac2025090f0fe07508ed485==='object'?JSON.stringify([map_7010a44f6ac2025090f0fe07508ed485.getZoom(),map_7010a44f6ac2025090f0fe07508ed485.getCenter()]):null");
+      await page.click(d.outside);
+      assert.equal(await page.evaluate(IS_OPEN), false, where(viewport) + ' : 바깥을 눌러도 닫히지 않았다');
+      if (before) {
+        const after = await page.evaluate("JSON.stringify([map_7010a44f6ac2025090f0fe07508ed485.getZoom(),map_7010a44f6ac2025090f0fe07508ed485.getCenter()])");
+        assert.equal(after, before, where(viewport) + ' : 바깥 클릭이 지도까지 전달됐다');
+        const zoom = await page.evaluate(`(function(){var e=document.querySelector('.leaflet-control-zoom-in');var r=e.getBoundingClientRect();
+          var x=Math.round((r.left+r.right)/2),y=Math.round((r.top+r.bottom)/2),h=document.elementFromPoint(x,y);
+          return {point:[x,y],onTop:!!h&&e.contains(h),zoom:map_7010a44f6ac2025090f0fe07508ed485.getZoom()};})()`);
+        assert.equal(zoom.onTop, true, where(viewport) + ' : 닫은 뒤 확대 버튼이 가려져 있다');
+        await page.click(zoom.point);
+        await sleep(500);
+        assert.ok(await page.evaluate('map_7010a44f6ac2025090f0fe07508ed485.getZoom()') > zoom.zoom, where(viewport) + ' : 닫은 뒤 지도 확대가 되지 않는다');
+      }
+      // 반복해서 열고 닫아도 같은 상태로 돌아온다.
+      for (let i = 0; i < 3; i++) {
+        await page.click(label);
+        assert.equal(await page.evaluate(IS_OPEN), true);
+        await page.escape();
+        assert.equal(await page.evaluate(IS_OPEN), false);
+      }
+      assert.deepEqual((await page.evaluate(LAYOUT)).label, (await page.evaluate(LAYOUT)).label);
+    } finally { await page.close(); }
+  }
+});
