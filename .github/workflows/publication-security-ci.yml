@@ -126,7 +126,18 @@ jobs:
           echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
           "$chrome" --version
       - name: Front regression with actual Chrome
-        run: node --test --test-reporter=tap .github/scripts/test_*.mjs
+        shell: bash
+        run: |
+          tests=()
+          for file in .github/scripts/test_*.mjs; do
+            if [[ "$file" != .github/scripts/test_my_reports_ui.mjs ]]; then
+              tests+=("$file")
+            fi
+          done
+          node --test --test-reporter=tap "${tests[@]}"
+      # The 300-report timing assertions need a runner free of other browser suites.
+      - name: My reports UI and response time with actual Chrome
+        run: node --test --test-reporter=tap .github/scripts/test_my_reports_ui.mjs
       # Base-map fast switching and tile faults run in the separate `basemap-faults` job below.
       - name: Island search pilot Chrome with synthetic API reads
         env:
