@@ -151,7 +151,9 @@ test('하단 저작권 문구는 제목 상자를 바꾸지 않고 다른 지도
     try {
       const m = await page.evaluate(LAYOUT);
       assert.equal(m.details, false, where(viewport) + ' : 제목 상자에 펼치는 안내가 남아 있다');
-      assert.deepEqual(m.title, TITLE[viewport.width], where(viewport) + ' : 제목 상자 위치·크기가 바뀌었다');
+      // 왼쪽·위는 정확히, 오른쪽은 글꼴 차이(Windows 맑은 고딕↔Linux 대체 글꼴) ±12px, 아래는 ±4px(한 줄≈15px 증감은 잡힌다)
+      const t = TITLE[viewport.width], tol = [0, 0, 12, 4];
+      assert.ok(m.title.every((v, i) => Math.abs(v - t[i]) <= tol[i]), where(viewport) + ' : 제목 상자 위치·크기가 바뀌었다 ' + JSON.stringify(m.title) + ' 기준 ' + JSON.stringify(t));
       assert.ok(!m.missing, where(viewport) + ' : 지도 하단 저작권 문구가 없다');
       assert.equal(m.text, LABEL);
       assert.equal(m.inView, true, where(viewport) + ' : 문구가 화면 밖에 있다 ' + JSON.stringify(m.label));
