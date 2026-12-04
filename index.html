@@ -331,7 +331,7 @@ a.ebird,.btn.ebird{display:none !important}
 #mapTitleBox .copyright{display:block;margin-top:2px;font-size:11px;font-weight:normal;color:#595959;line-height:1.4}
 /* 저작권 안내: 지도 하단 인장 오른쪽의 작은 문구. 지도 제공자 출처(오른쪽 아래)와 겹치지 않는다.
    모바일 위치는 assets/birdmap-basemap.css에서 최근 제보 시트 높이를 따라 출처 표시 위 줄에 둔다. */
-#birdmapCopyright{position:fixed;left:calc(48px + env(safe-area-inset-left,0px));bottom:calc(4px + env(safe-area-inset-bottom,0px));z-index:8000;box-sizing:border-box;min-height:24px;margin:0;padding:3px 7px;border:0;border-radius:4px;background:rgba(255,255,255,.82);color:#333;font:11px/1.4 Arial,'Malgun Gothic',sans-serif;text-align:left;cursor:pointer}
+#birdmapCopyright{position:fixed;left:calc(48px + env(safe-area-inset-left,0px));bottom:calc(4px + env(safe-area-inset-bottom,0px));z-index:8000;box-sizing:border-box;min-height:24px;margin:0;padding:3px 7px;border:0;border-radius:4px;background:rgba(255,255,255,.82);color:#333;font:11px/1.4 Arial,'Malgun Gothic',sans-serif;text-align:left;word-break:keep-all;cursor:pointer}
 #birdmapCopyright span{text-decoration:underline;text-underline-offset:2px}
 #birdmapCopyright:focus-visible,#copyrightDialog button:focus-visible{outline:3px solid #1565c0;outline-offset:2px}
 body.reportPicking #birdmapCopyright{display:none}
