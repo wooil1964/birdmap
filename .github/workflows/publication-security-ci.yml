@@ -13,6 +13,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pages-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the Pages artifact with Jekyll
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+      - name: Verify public files, copyright and search directives
+        run: python3 -B .github/scripts/verify_pages_build.py _site
+      - name: Upload Pages build for verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-build-${{ github.sha }}
+          path: _site/
+          retention-days: 7
+          if-no-files-found: error
+
   gps-browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10
