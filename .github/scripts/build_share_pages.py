@@ -31,6 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from copyright_notice import FOOTER  # noqa: E402
 from site_data import load_runtime_sites  # noqa: E402
 
 BASE_URL = "https://wooil1964.github.io/birdmap"
@@ -164,7 +165,7 @@ a.open{display:inline-block;padding:12px 18px;background:#2e5d34;color:#fff;bord
 <dl>%(rows)s</dl>
 <p><a class="open" href="%(relative_map)s">탐조지도 열기</a></p>
 <p class="note">잠시 후 탐조지도의 %(name)s 위치로 이동합니다. 바로 가려면 위 버튼을 누르세요.</p>
-</div>
+%(footer)s</div>
 <script>
 /* 사람이 보는 브라우저에서만 이동한다. 미리보기 수집기는 이 스크립트를 실행하지 않으므로
    위 메타태그를 그대로 읽는다. 서버 리다이렉트는 쓰지 않는다. */
@@ -183,6 +184,7 @@ setTimeout(function(){location.replace(%(relative_map_js)s);},1200);
         "relative_map": e(relative_map),
         "relative_map_js": "'" + relative_map.replace("'", "\\'") + "'",
         "rows": body_rows,
+        "footer": FOOTER,
     }
 
 

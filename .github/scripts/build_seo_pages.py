@@ -30,6 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from copyright_notice import FOOTER  # noqa: E402
 from site_data import load_runtime_sites  # noqa: E402
 
 BASE_URL = "https://wooil1964.github.io/birdmap"
@@ -227,7 +228,8 @@ def site_page(site: dict, pages: list[dict]) -> str:
     out += related_html + "\n"
     out += '<p style="margin-top:24px"><a class="open" href="%s">전국탐조지도에서 %s 열기</a></p>\n' % (e(map_href(site)), e(name))
     out += ('<p class="note">들뫼생태연구회 전국 탐조지도의 공개 탐조지 정보입니다. 정확한 위치, 실시간 기상·조석, 최근 출현 제보는 '
-            '지도에서 확인할 수 있으며, 이 페이지에는 포함되지 않습니다. 번식에 민감한 일부 종은 보호를 위해 이 페이지에 싣지 않았습니다.</p>\n</div>\n</body>\n</html>\n')
+            '지도에서 확인할 수 있으며, 이 페이지에는 포함되지 않습니다. 번식에 민감한 일부 종은 보호를 위해 이 페이지에 싣지 않았습니다.</p>\n')
+    out += FOOTER + "</div>\n</body>\n</html>\n"
     return out
 
 
@@ -248,7 +250,8 @@ def hub_page(pages: list[dict]) -> str:
         for s in sorted(groups[sido], key=lambda s: (text_of(s, "sigungu"), int(s["id"]))):
             out += '<li><a href="%s/">%s</a> <small>%s</small></li>' % (e(s["id"]), e(text_of(s, "name")), e(text_of(s, "sigungu")))
         out += "</ul>\n"
-    out += '<p class="note">탐조지 정보는 전국 탐조지도의 공개 자료를 그대로 옮긴 것입니다. 위치와 실시간 정보는 지도에서 확인하세요.</p>\n</div>\n</body>\n</html>\n'
+    out += '<p class="note">탐조지 정보는 전국 탐조지도의 공개 자료를 그대로 옮긴 것입니다. 위치와 실시간 정보는 지도에서 확인하세요.</p>\n'
+    out += FOOTER + "</div>\n</body>\n</html>\n"
     return out
 
 

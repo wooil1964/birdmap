@@ -1,0 +1,24 @@
+# GitHub Pages builds from main:/ with Jekyll. These paths remain in the
+# repository checkout for maintainers and GitHub Actions.
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - node_modules
+  - vendor/bundle
+  - vendor/cache
+  - vendor/gems
+  - vendor/ruby
+  - data
+  - docs
+  - AGENTS.md
+  - AI_WORK_RULES.md
+  - CLAUDE.md
+  - HANDOVER.md
+  - README.md
+  - reports-api/DATA_SOURCES.md
+  - reports-api/README.md
+  - vworld-relay/README.md
+  - vworld-tiles/README.md
+  - index_backup_before_v21.html
+  - index_v23.html
+  - 대한민국_56개_조류탐조권역_최신대중교통_통합지도.html

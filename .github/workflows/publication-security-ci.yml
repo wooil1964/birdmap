@@ -13,6 +13,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pages-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the Pages artifact with Jekyll
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+      - name: Verify public files, copyright and search directives
+        run: python3 -B .github/scripts/verify_pages_build.py _site
+      - name: Upload Pages build for verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-build-${{ github.sha }}
+          path: _site/
+          retention-days: 7
+          if-no-files-found: error
+
   gps-browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -104,7 +126,18 @@ jobs:
           echo "CHROME_PATH=$chrome" >> "$GITHUB_ENV"
           "$chrome" --version
       - name: Front regression with actual Chrome
-        run: node --test --test-reporter=tap .github/scripts/test_*.mjs
+        shell: bash
+        run: |
+          tests=()
+          for file in .github/scripts/test_*.mjs; do
+            if [[ "$file" != .github/scripts/test_my_reports_ui.mjs ]]; then
+              tests+=("$file")
+            fi
+          done
+          node --test --test-reporter=tap "${tests[@]}"
+      # The 300-report timing assertions need a runner free of other browser suites.
+      - name: My reports UI and response time with actual Chrome
+        run: node --test --test-reporter=tap .github/scripts/test_my_reports_ui.mjs
       # Base-map fast switching and tile faults run in the separate `basemap-faults` job below.
       - name: Island search pilot Chrome with synthetic API reads
         env:
