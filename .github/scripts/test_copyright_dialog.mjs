@@ -3,6 +3,7 @@
    - 하단 문구는 지도 출처 표시·인장·축척·GPS·바탕지도·확대 버튼·최근 제보·상단 버튼과 겹치지 않고 가려지지 않는다.
    - 안내창은 가운데에 화면 안으로 열리고, 기존 문구 세 문장을 그대로 보여 준다.
    - 닫기 버튼, Esc, 바깥 클릭으로 닫히고 연 문구로 초점이 돌아오며, 닫은 뒤 지도 조작이 된다.
+   - 모바일에서 필터 패널을 여는 순간(첫 그리기 전)부터 GPS 도구가 검색창·검색 결과를 가리지 않고, 실제 검색이 된다.
    실제 index.html을 Chromium(CDP)으로 띄워 실제 경계 좌표, elementFromPoint, 실제 마우스·키 입력으로 검증한다.
    실행: node --test .github/scripts/test_copyright_dialog.mjs */
 import test from 'node:test';
@@ -100,13 +101,15 @@ async function open({ width, height, mobile = false }) {
     }
     await sleep(200);
   };
-  const escape = async () => {
+  const key = async (name, code) => {
     for (const type of ['keyDown', 'keyUp']) {
-      await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }, sessionId);
+      await send('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code }, sessionId);
     }
     await sleep(200);
   };
-  return { evaluate, click, escape, close: () => send('Target.closeTarget', { targetId }) };
+  const escape = () => key('Escape', 27);
+  const search = async (text) => { await send('Input.insertText', { text }, sessionId); await key('Enter', 13); };
+  return { evaluate, click, escape, search, close: () => send('Target.closeTarget', { targetId }) };
 }
 
 const LAYOUT = `(function(){
@@ -213,6 +216,62 @@ test('저작권 안내창은 가운데 화면 안에 열리고 닫기·Esc·바�
         assert.equal(await page.evaluate(IS_OPEN), false);
       }
       assert.deepEqual((await page.evaluate(LAYOUT)).label, (await page.evaluate(LAYOUT)).label);
+    } finally { await page.close(); }
+  }
+});
+
+// 필터 패널을 연 클릭 처리 직후(첫 그리기 전)와 이후 1.5초 동안 그린 직후마다, 패널 안에 보이는 검색창·검색 버튼·결과 수·결과 목록과
+// GPS 도구의 겹침과, 검색창 가운데를 누르면 GPS 도구가 눌리는지를 기록한다.
+const WATCH_FILTER = `(function(){
+  window.__filterHits=[];
+  function rect(e){var r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}
+  function record(when){var p=document.getElementById('birdmapPanel');if(getComputedStyle(p).display==='none')return;
+    var P=rect(p),g=rect(document.getElementById('birdmapGps')),hits=[];
+    document.querySelectorAll('#searchBox,#searchBox+button,#resultCount,#searchResultsWrap').forEach(function(e){if(!e.getClientRects().length)return;var r=rect(e);
+      if(Math.min(r[2],P[2],g[2])>Math.max(r[0],P[0],g[0])&&Math.min(r[3],P[3],g[3])>Math.max(r[1],P[1],g[1]))hits.push(e.id||'검색 버튼');});
+    var s=rect(document.getElementById('searchBox')),h=document.elementFromPoint((s[0]+s[2])/2,(s[1]+s[3])/2);
+    if(h&&document.getElementById('birdmapGps').contains(h))hits.push('검색창 터치=GPS');
+    if(hits.length)window.__filterHits.push(when+' '+hits.join(','));}
+  window.__filterRecord=record;
+  document.addEventListener('click',function(e){if(e.target.id!=='togglePanelBtn')return;
+    queueMicrotask(function(){record('연 직후');});
+    var t0=performance.now();requestAnimationFrame(function frame(){setTimeout(function(){record(Math.round(performance.now()-t0)+'ms');},0);if(performance.now()-t0<1500)requestAnimationFrame(frame);});});
+})()`;
+const BUTTON = (id) => `(function(){var e=document.getElementById('${id}');if(!e||!e.getClientRects().length||getComputedStyle(e).display==='none')return null;
+  var r=e.getBoundingClientRect(),x=Math.round((r.left+r.right)/2),y=Math.round((r.top+r.bottom)/2),h=document.elementFromPoint(x,y);return {point:[x,y],onTop:!!h&&e.contains(h)};})()`;
+const PANEL_OPEN = "getComputedStyle(document.getElementById('birdmapPanel')).display!=='none'";
+
+test('모바일 필터 패널을 여는 순간부터 GPS 도구가 검색창·검색 결과를 가리지 않고 검색이 된다', async () => {
+  for (const viewport of VIEWPORTS.filter((v) => v.mobile).concat([{ width: 568, height: 320, mobile: true }])) {
+    const page = await open(viewport);
+    try {
+      await page.evaluate(WATCH_FILTER);
+      let toggle = await page.evaluate(BUTTON('togglePanelBtn'));
+      if (!toggle) { const menu = await page.evaluate(BUTTON('birdmapExploreMenuToggle')); if (menu) await page.click(menu.point); toggle = await page.evaluate(BUTTON('togglePanelBtn')); }
+      assert.ok(toggle && toggle.onTop, where(viewport) + ' : 필터 열기 버튼을 누를 수 없다');
+      // 열고 닫기를 반복해도 여는 순간부터 가리지 않는다.
+      for (let i = 0; i < 3; i++) {
+        await page.click(toggle.point);
+        assert.equal(await page.evaluate(PANEL_OPEN), true, where(viewport) + ' : 필터 패널이 열리지 않았다');
+        await sleep(1600);
+        assert.deepEqual(await page.evaluate('window.__filterHits'), [], where(viewport) + ' ' + (i + 1) + '회 : GPS 도구가 검색 영역을 가렸다');
+        if (i === 2) break;
+        const close = await page.evaluate(BUTTON('togglePanelBtn'));
+        assert.ok(close && close.onTop, where(viewport) + ' : 필터 숨기기 버튼이 가려졌다');
+        await page.click(close.point);
+        assert.equal(await page.evaluate(PANEL_OPEN), false, where(viewport) + ' : 필터 패널이 닫히지 않았다');
+      }
+      // 실제로 검색창을 눌러 입력하고 Enter로 검색한다(낮은 가로 화면은 사용자처럼 패널을 스크롤해 검색창을 보이게 한다).
+      await page.evaluate("document.getElementById('searchBox').scrollIntoView({block:'nearest'})");
+      const box = await page.evaluate(BUTTON('searchBox'));
+      assert.ok(box && box.onTop, where(viewport) + ' : 검색창을 누를 수 없다');
+      await page.click(box.point);
+      assert.equal(await page.evaluate("document.activeElement.id"), 'searchBox', where(viewport) + ' : 검색창에 입력할 수 없다');
+      await page.search('천수만');
+      await sleep(500);
+      assert.match(await page.evaluate("document.getElementById('searchResults').textContent"), /천수만/, where(viewport) + ' : 검색 결과가 나오지 않았다');
+      await page.evaluate("window.__filterRecord('검색 뒤')");
+      assert.deepEqual(await page.evaluate('window.__filterHits'), [], where(viewport) + ' : 검색 뒤 GPS 도구가 검색 영역을 가렸다');
     } finally { await page.close(); }
   }
 });

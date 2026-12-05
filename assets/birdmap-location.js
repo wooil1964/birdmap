@@ -328,18 +328,21 @@
         sheetLimit = sheet.getBoundingClientRect().top - rect.top - 8;
         details.style.maxHeight = Math.max(0, sheetLimit - 70 - 44 - 4) + 'px';
       }
-      var boxes = Array.from(document.querySelectorAll(overlaySelector)).filter(function (n) { return n.getClientRects().length && global.getComputedStyle(n).display !== 'none'; }).map(function (n) { return n.getBoundingClientRect(); });
+      function visible(selector) { return Array.from(document.querySelectorAll(selector)).filter(function (n) { return n.getClientRects().length && global.getComputedStyle(n).display !== 'none'; }).map(function (n) { return n.getBoundingClientRect(); }); }
+      var boxes = visible(overlaySelector);
+      // When no free spot exists over an open filter panel, its search box and results are covered last (only their part inside the panel).
+      var panel = visible('#birdmapPanel')[0], keep = !panel ? [] : visible('#searchBox,#searchBox+button,#resultCount,#searchResultsWrap').map(function (r) { return { left: Math.max(r.left, panel.left), top: Math.max(r.top, panel.top), right: Math.min(r.right, panel.right), bottom: Math.min(r.bottom, panel.bottom) }; }).filter(function (r) { return r.right > r.left && r.bottom > r.top; });
       // Check the complete expanded tool area, including status/actions, against existing overlays.
       var size = root.getBoundingClientRect(), height = size.height || 44, width = size.width || 84;
       var candidates = [Math.round(rect.height * .46), 70, 90, rect.height - 110];
-      boxes.forEach(function (r) { candidates.push(r.bottom - rect.top + 8, r.top - rect.top - height - 8); });
-      function overlap(position) { return boxes.reduce(function (total, r) { return total + Math.max(0, Math.min(rect.left + position.left + width, r.right) - Math.max(rect.left + position.left, r.left)) * Math.max(0, Math.min(rect.top + position.top + height, r.bottom) - Math.max(rect.top + position.top, r.top)); }, 0); }
+      boxes.concat(keep).forEach(function (r) { candidates.push(r.bottom - rect.top + 8, r.top - rect.top - height - 8); });
+      function overlap(position, list) { return (list || boxes).reduce(function (total, r) { return total + Math.max(0, Math.min(rect.left + position.left + width, r.right) - Math.max(rect.left + position.left, r.left)) * Math.max(0, Math.min(rect.top + position.top + height, r.bottom) - Math.max(rect.top + position.top, r.top)); }, 0); }
       candidates = candidates.filter(function (top) { return top >= 70 && top + height <= Math.min(rect.height - 36, sheetLimit); });
       var positions = [], columns = [10, Math.max(10, rect.width - width - 10)];
-      boxes.forEach(function (r) { columns.push(r.right - rect.left + 8, r.left - rect.left - width - 8); });
+      boxes.concat(keep).forEach(function (r) { columns.push(r.right - rect.left + 8, r.left - rect.left - width - 8); });
       columns.filter(function (left) { return left >= 10 && left + width <= rect.width - 10; }).forEach(function (left) { candidates.forEach(function (top) { positions.push({ left: left, top: top }); }); });
       var position = positions.find(function (p) { return overlap(p) === 0; });
-      if (!position) position = positions.sort(function (a, b) { return overlap(a) - overlap(b); })[0];
+      if (!position) position = positions.sort(function (a, b) { return overlap(a, keep) - overlap(b, keep) || overlap(a) - overlap(b); })[0];
       root.style.top = Math.max(70, position ? position.top : 70) + 'px'; root.style.left = (position ? position.left : 10) + 'px';
     }
     locate.addEventListener('click', function () { expanded = false; map.closePopup(); prepareView(); api.locate(); });
@@ -389,7 +392,8 @@
       placementFrame = global.requestAnimationFrame(function () { placementFrame = null; if (!disposed) place(); });
     }
     var sizes = new global.ResizeObserver(schedulePlace), observed = new WeakSet();
-    var observer = new global.MutationObserver(schedulePlace);
+    // Overlay show/hide is placed before this task ends, so the button never sits for a frame over a just-opened panel.
+    var observer = new global.MutationObserver(function () { if (!disposed) place(); schedulePlace(); });
     function observeSizes() { document.querySelectorAll(overlaySelector).forEach(function (node) { if (!observed.has(node)) {
       observed.add(node); sizes.observe(node);
       // Leaflet rewrites popup transforms throughout dragging; moveend handles that position change.
