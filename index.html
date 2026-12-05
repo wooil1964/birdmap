@@ -85,7 +85,7 @@
             <div class="folium-map" id="map_7010a44f6ac2025090f0fe07508ed485" ></div>
         
 <div id="topUiWrap">
-<div id="mapTitleBox"><b>전국 탐조지도</b><br><span>최종 업데이트: 2026.10.31<span class="titleDetail"> · 신규 11곳 추가</span> · <span id="mapTitleSiteCount">240</span>개 권역</span><br><span class="copyright">© 2026 들뫼생태연구회</span></div>
+<div id="mapTitleBox"><b>전국 탐조지도</b><br><span>최종 업데이트: 2026.10.31<span class="titleDetail"> · 신규 11곳 추가</span> · <span id="mapTitleSiteCount">240</span>개 권역</span><br><button type="button" class="copyright" aria-haspopup="dialog" aria-controls="copyrightDialog">© 2026 들뫼생태연구회</button></div>
 <div id="topBtnRow">
 <button id="togglePanelBtn" type="button" aria-expanded="false" aria-controls="birdmapPanel" onclick="toggleBirdmapPanel()">☰ 필터 열기</button>
 <button id="noticeToggleBtn" onclick="toggleNoticePanel()">📢 지금 볼 만한 탐조 이슈 <span id="noticeBadge">0</span></button>
@@ -94,6 +94,7 @@
 <button id="reportToggleBtn" type="button" hidden aria-pressed="false" onclick="toggleReportMode()">📍 출현종 제보하기</button>
 <button id="reportWithdrawalOpen" type="button" hidden onclick="openReportWithdrawal()">내 제보 관리</button>
 </div>
+<button id="copyrightMenuBtn" type="button" aria-haspopup="dialog" aria-controls="copyrightDialog">저작권 및 이용 안내</button>
 </div>
 </div>
 <div id="reportPickPanel" role="region" aria-label="제보 위치 선택">
@@ -303,7 +304,6 @@
   <div id="reportWithdrawalList" aria-label="이 브라우저에 저장된 제보"></div>
 </dialog>
 <div id="jinhoSeal">眞<br>井</div>
-<button type="button" id="birdmapCopyright" aria-haspopup="dialog" aria-controls="copyrightDialog">© 2026 들뫼생태연구회 · <span>저작권 안내</span></button>
 <dialog id="copyrightDialog" aria-labelledby="copyrightDialogTitle">
   <div class="copyrightDialogBody">
     <h2 id="copyrightDialogTitle">저작권 및 이용 안내</h2>
@@ -328,13 +328,10 @@ a.ebird,.btn.ebird{display:none !important}
 .cafe{font-weight:bold;color:#5B2C83;text-decoration:none}
 #mapTitleBox{position:fixed;top:10px;left:50px;z-index:9999;background:white;padding:10px 14px;border:2px solid #555;border-radius:6px;font-family:Arial,'Malgun Gothic',sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 #mapTitleBox span{font-size:12px}
-#mapTitleBox .copyright{display:block;margin-top:2px;font-size:11px;font-weight:normal;color:#595959;line-height:1.4}
-/* 저작권 안내: 지도 하단 인장 오른쪽의 작은 문구. 지도 제공자 출처(오른쪽 아래)와 겹치지 않는다.
-   모바일 위치는 assets/birdmap-basemap.css에서 최근 제보 시트 높이를 따라 출처 표시 위 줄에 둔다. */
-#birdmapCopyright{position:fixed;left:calc(48px + env(safe-area-inset-left,0px));bottom:calc(4px + env(safe-area-inset-bottom,0px));z-index:8000;box-sizing:border-box;min-height:24px;margin:0;padding:3px 7px;border:0;border-radius:4px;background:rgba(255,255,255,.82);color:#333;font:11px/1.4 Arial,'Malgun Gothic',sans-serif;text-align:left;word-break:keep-all;cursor:pointer}
-#birdmapCopyright span{text-decoration:underline;text-underline-offset:2px}
-#birdmapCopyright:focus-visible,#copyrightDialog button:focus-visible{outline:3px solid #1565c0;outline-offset:2px}
-body.reportPicking #birdmapCopyright{display:none}
+/* 저작권 안내: PC는 제목 상자의 저작권 줄(링크), 모바일은 탐조 메뉴 항목(assets/birdmap-basemap.css)에서 가운데 안내창을 연다. */
+#mapTitleBox .copyright{display:block;margin:2px 0 0;padding:0;border:0;background:none;font:11px/1.4 Arial,'Malgun Gothic',sans-serif;color:#595959;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+#copyrightMenuBtn{display:none}
+#mapTitleBox .copyright:focus-visible,#copyrightMenuBtn:focus-visible,#copyrightDialog button:focus-visible{outline:3px solid #1565c0;outline-offset:2px}
 #copyrightDialog{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-width:none;max-height:80vh;max-height:calc(100dvh - 32px);padding:0;border:2px solid #555;border-radius:10px;background:#fff;color:#333;font:14px/1.6 Arial,'Malgun Gothic',sans-serif}
 #copyrightDialog::backdrop{background:rgba(0,0,0,.35)}
 /* showModal을 지원하지 않는 브라우저에서도 화면 가운데 맨 위에 보인다. */
@@ -6644,21 +6641,22 @@ async function submitReport(event){
 }
 
 document.getElementById('searchBox').addEventListener('keydown',function(e){if(e.key==='Enter')searchSite();});
-/* 저작권 안내창: 닫기 버튼, Esc(기본 dialog 동작), 안내창 바깥 클릭으로 닫고 연 버튼으로 초점을 돌린다.
-   showModal을 지원하지 않으면 open 속성으로만 표시한다. */
+/* 저작권 안내창: PC 제목 상자 링크·모바일 탐조 메뉴 항목이 연다. 닫기 버튼, Esc(기본 dialog 동작),
+   안내창 바깥 클릭으로 닫고 연 버튼으로 초점을 돌린다. showModal을 지원하지 않으면 open 속성으로만 표시한다. */
 (function(){
-  var trigger=document.getElementById('birdmapCopyright'),dialog=document.getElementById('copyrightDialog');
-  if(!trigger||!dialog)return;
+  var dialog=document.getElementById('copyrightDialog'),trigger=null;
+  if(!dialog)return;
   var modal=typeof dialog.showModal==='function';
-  function close(){if(modal)dialog.close();else{dialog.removeAttribute('open');trigger.focus();}}
-  trigger.addEventListener('click',function(){
+  function close(){if(modal)dialog.close();else{dialog.removeAttribute('open');if(trigger)trigger.focus();}}
+  document.querySelectorAll('[aria-controls="copyrightDialog"]').forEach(function(button){button.addEventListener('click',function(){
+    trigger=button;
     if(modal)dialog.showModal();else dialog.setAttribute('open','');
     dialog.querySelector('.copyrightDialogClose').focus();
-  });
+  });});
   dialog.querySelector('.copyrightDialogClose').addEventListener('click',close);
   // 안내 내용은 안쪽 상자에 있으므로 dialog 자체가 눌리면 바깥(배경)이다.
   dialog.addEventListener('click',function(e){if(e.target===dialog)close();});
-  dialog.addEventListener('close',function(){trigger.focus();});
+  dialog.addEventListener('close',function(){if(trigger)trigger.focus();});
   if(!modal)document.addEventListener('keydown',function(e){if(e.key==='Escape'&&dialog.hasAttribute('open'))close();});
 })();
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(document.getElementById('reporterStatsModal').style.display==='flex'){e.preventDefault();closeReporterStats(true);return;}closeMonthTideModal();closeReportModal();closeContributorsModal();}});

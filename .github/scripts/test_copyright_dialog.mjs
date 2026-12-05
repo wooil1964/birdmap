@@ -1,8 +1,8 @@
-/* 회귀: 저작권 안내는 지도 하단의 작은 문구에서 화면 중앙 안내창으로 연다.
-   - 제목 상자에는 펼치는 안내가 없고, 위치·크기는 기존 지도와 같다.
-   - 하단 문구는 지도 출처 표시·인장·축척·GPS·바탕지도·확대 버튼·최근 제보·상단 버튼과 겹치지 않고 가려지지 않는다.
+/* 회귀: 저작권 안내는 PC 제목 상자의 저작권 링크, 모바일 탐조 메뉴의 '저작권 및 이용 안내'에서 화면 중앙 안내창으로 연다.
+   - 제목 상자에는 펼치는 안내가 없고, 위치·크기는 기존 지도와 같다. 지도 위에 새 고정 저작권 문구·버튼이 없다.
+   - 모바일 메뉴 항목은 화면 안에서 가려지지 않고 다른 지도 UI와 겹치지 않으며, 탐조 메뉴를 접으면 함께 숨는다.
    - 안내창은 가운데에 화면 안으로 열리고, 기존 문구 세 문장을 그대로 보여 준다.
-   - 닫기 버튼, Esc, 바깥 클릭으로 닫히고 연 문구로 초점이 돌아오며, 닫은 뒤 지도 조작이 된다.
+   - 닫기 버튼, Esc, 바깥 클릭으로 닫히고 연 버튼으로 초점이 돌아오며, 닫은 뒤 지도 조작이 된다.
    - 모바일에서 필터 패널을 여는 순간(첫 그리기 전)부터 GPS 도구가 검색창·검색 결과를 가리지 않고, 실제 검색이 된다.
    실제 index.html을 Chromium(CDP)으로 띄워 실제 경계 좌표, elementFromPoint, 실제 마우스·키 입력으로 검증한다.
    실행: node --test .github/scripts/test_copyright_dialog.mjs */
@@ -28,7 +28,6 @@ const VIEWPORTS = [
 // 기존 지도(PR #123 이전·이후 동일)의 제목 상자 경계 [left, top, right, bottom].
 const TITLE = { 1920: [50, 10, 325, 92], 1366: [50, 10, 325, 92], 1024: [50, 10, 325, 92],
   320: [8, 8, 264, 59], 360: [8, 8, 304, 59], 390: [8, 8, 334, 59], 412: [8, 8, 356, 59], 844: [8, 8, 788, 59], 915: [8, 8, 859, 59] };
-const LABEL = '© 2026 들뫼생태연구회 · 저작권 안내';
 const PARAGRAPHS = ['© 2026 들뫼생태연구회. All rights reserved.',
   '전국탐조지도는 들뫼생태연구회가 운영하는 탐조 정보 서비스입니다. 자체 제작 자료의 무단 복제, 재배포 및 외부 사이트 내 무단 삽입을 금합니다.',
   '외부 제공 지도, 데이터 및 오픈소스 구성 요소에는 각각의 이용 조건이 적용됩니다.'];
@@ -79,6 +78,9 @@ async function open({ width, height, mobile = false }) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   await send('Runtime.enable', {}, sessionId);
+  // 자동 시험 방문이 Cloudflare Web Analytics 통계에 섞이지 않도록 통계 전송만 막는다(비컨 스크립트는 그대로 받는다).
+  await send('Network.enable', {}, sessionId);
+  await send('Network.setBlockedURLs', { urls: ['*cloudflareinsights.com/cdn-cgi/rum*'] }, sessionId);
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile }, sessionId);
   // 모바일 가로 화면은 (hover:none) and (pointer:coarse) 조건으로 모바일 배치가 된다.
   await send('Emulation.setTouchEmulationEnabled', mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false }, sessionId);
@@ -114,22 +116,27 @@ async function open({ width, height, mobile = false }) {
 
 const LAYOUT = `(function(){
   function rect(e){var r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(r.right),Math.round(r.bottom)];}
-  function shown(e){var s=getComputedStyle(e);return e.getClientRects().length&&s.display!=='none'&&s.visibility!=='hidden';}
+  function shown(e){if(!e)return false;var s=getComputedStyle(e);return !!e.getClientRects().length&&s.display!=='none'&&s.visibility!=='hidden';}
   function overlap(a,b){return a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];}
-  var label=document.getElementById('birdmapCopyright'),title=document.getElementById('mapTitleBox');
-  if(!label)return {missing:true,title:rect(title),details:!!title.querySelector('details')};
-  var L=rect(label),hits=[];
-  var others={'지도 출처':'.leaflet-control-attribution','인장':'#jinhoSeal','축척':'.leaflet-control-scale','GPS':'#birdmapGps',
+  function control(e){if(!shown(e))return null;var R=rect(e),h=document.elementFromPoint((R[0]+R[2])/2,(R[1]+R[3])/2);
+    return {rect:R,center:[Math.round((R[0]+R[2])/2),Math.round((R[1]+R[3])/2)],text:e.textContent.replace(/\\s+/g,' ').trim(),tag:e.tagName,
+      controls:e.getAttribute('aria-controls'),onTop:!!h&&e.contains(h),inView:R[0]>=0&&R[1]>=0&&R[2]<=innerWidth&&R[3]<=innerHeight};}
+  var title=document.getElementById('mapTitleBox'),menu=document.getElementById('copyrightMenuBtn'),hits=[];
+  var m=control(menu);
+  if(m){var others={'지도 출처':'.leaflet-control-attribution','인장':'#jinhoSeal','축척':'.leaflet-control-scale','GPS':'#birdmapGps',
     '확대·축소':'.leaflet-control-zoom','바탕지도':'.birdmap-basemap','최근 제보':'#recentReportsBox','최근 제보 다시 열기':'#birdmapRecentReopen',
-    '제목 상자':'#mapTitleBox','상단 버튼':'#topBtnRow > button, #reportPickWrap, #togglePanelBtn, #noticeToggleBtn, #todayToggleBtn'};
-  Object.keys(others).forEach(function(name){document.querySelectorAll(others[name]).forEach(function(e){if(shown(e)&&overlap(L,rect(e)))hits.push(name);});});
-  var h=document.elementFromPoint((L[0]+L[2])/2,(L[1]+L[3])/2);
+    '제목 상자':'#mapTitleBox','상단 버튼':'#topBtnRow > button:not(#copyrightMenuBtn), #reportPickWrap > button'};
+    Object.keys(others).forEach(function(name){document.querySelectorAll(others[name]).forEach(function(e){if(shown(e)&&overlap(m.rect,rect(e)))hits.push(name);});});}
+  // 제목 상자·탐조 메뉴·안내창·지도 제공자 출처 밖에 보이는 저작권 문구가 있으면 새 고정 문구다.
+  var stray=[].filter.call(document.body.querySelectorAll('*'),function(e){return shown(e)&&[].some.call(e.childNodes,function(n){return n.nodeType===3&&/저작권|© 2026/.test(n.textContent);})&&
+    !e.closest('#mapTitleBox,#topBtnRow,#copyrightDialog,.leaflet-control-attribution');}).map(function(e){return e.id||e.className||e.tagName;});
   var attr=document.querySelector('.leaflet-control-attribution'),attrCovered=[];
-  if(attr&&shown(attr)){var a=attr.getBoundingClientRect();for(var i=1;i<20;i++){var x=a.left+a.width*i/20,y=(a.top+a.bottom)/2,p=document.elementFromPoint(x,y);if(!p||!attr.contains(p))attrCovered.push(Math.round(x)+','+Math.round(y));}}
-  return {title:rect(title),details:!!title.querySelector('details'),label:L,center:[Math.round((L[0]+L[2])/2),Math.round((L[1]+L[3])/2)],
-    text:label.textContent.replace(/\\s+/g,' ').trim(),onTop:!!h&&label.contains(h),inView:L[0]>=0&&L[1]>=0&&L[2]<=innerWidth&&L[3]<=innerHeight,
-    overlaps:hits,attrCovered:attrCovered};
+  if(shown(attr)){var a=attr.getBoundingClientRect();for(var i=1;i<20;i++){var x=a.left+a.width*i/20,y=(a.top+a.bottom)/2,p=document.elementFromPoint(x,y);if(!p||!attr.contains(p))attrCovered.push(Math.round(x)+','+Math.round(y));}}
+  return {title:rect(title),details:!!title.querySelector('details'),oldLabel:!!document.getElementById('birdmapCopyright'),
+    link:control(title.querySelector('.copyright')),menu:m,overlaps:hits,stray:stray,attrCovered:attrCovered};
 })()`;
+const MENU_TOGGLE = `(function(){var e=document.getElementById('birdmapExploreMenuToggle');if(!e||!e.getClientRects().length||getComputedStyle(e).display==='none')return null;
+  var r=e.getBoundingClientRect();return [Math.round((r.left+r.right)/2),Math.round((r.top+r.bottom)/2)];})()`;
 
 const DIALOG = `(function(){
   var d=document.getElementById('copyrightDialog'),r=d.getBoundingClientRect();
@@ -145,10 +152,14 @@ const DIALOG = `(function(){
     inside:[Math.round(r.left+24),Math.round(r.top+24)],outside:[2,Math.round(innerHeight/2)]};
 })()`;
 const IS_OPEN = "document.getElementById('copyrightDialog').open";
-const FOCUS_ON_LABEL = "document.activeElement===document.getElementById('birdmapCopyright')";
 const where = (v) => v.width + 'x' + v.height + (v.mobile ? ' 모바일' : ' PC');
+const TRIGGER_TEXT = { pc: '© 2026 들뫼생태연구회', mobile: '저작권 및 이용 안내' };
+// PC는 제목 상자 링크, 모바일은 탐조 메뉴 항목이 안내창을 연다.
+const trigger = (m, viewport) => (viewport.mobile ? m.menu : m.link);
+const FOCUS_ON = (viewport) => viewport.mobile ? "document.activeElement===document.getElementById('copyrightMenuBtn')"
+  : "document.activeElement===document.querySelector('#mapTitleBox .copyright')";
 
-test('하단 저작권 문구는 제목 상자를 바꾸지 않고 다른 지도 UI와 겹치거나 가려지지 않는다', async () => {
+test('저작권 안내는 PC 제목 상자 링크·모바일 탐조 메뉴 항목에만 있고 제목 상자를 바꾸지 않으며 다른 지도 UI와 겹치지 않는다', async () => {
   for (const viewport of VIEWPORTS) {
     const page = await open(viewport);
     try {
@@ -157,12 +168,27 @@ test('하단 저작권 문구는 제목 상자를 바꾸지 않고 다른 지도
       // 왼쪽·위는 정확히, 오른쪽은 글꼴 차이(Windows 맑은 고딕↔Linux 대체 글꼴) ±12px, 아래는 ±4px(한 줄≈15px 증감은 잡힌다)
       const t = TITLE[viewport.width], tol = [0, 0, 12, 4];
       assert.ok(m.title.every((v, i) => Math.abs(v - t[i]) <= tol[i]), where(viewport) + ' : 제목 상자 위치·크기가 바뀌었다 ' + JSON.stringify(m.title) + ' 기준 ' + JSON.stringify(t));
-      assert.ok(!m.missing, where(viewport) + ' : 지도 하단 저작권 문구가 없다');
-      assert.equal(m.text, LABEL);
-      assert.equal(m.inView, true, where(viewport) + ' : 문구가 화면 밖에 있다 ' + JSON.stringify(m.label));
-      assert.equal(m.onTop, true, where(viewport) + ' : 문구가 다른 요소에 가려졌다');
-      assert.deepEqual(m.overlaps, [], where(viewport) + ' : 문구가 겹친다 ' + JSON.stringify(m.label));
+      assert.equal(m.oldLabel, false, where(viewport) + ' : 지도 하단 고정 저작권 문구가 남아 있다');
+      assert.deepEqual(m.stray, [], where(viewport) + ' : 제목 상자·탐조 메뉴 밖에 저작권 문구가 보인다');
       assert.deepEqual(m.attrCovered, [], where(viewport) + ' : 지도 제공자 출처 표시가 가려졌다');
+      const own = trigger(m, viewport), other = viewport.mobile ? m.link : m.menu;
+      assert.equal(other, null, where(viewport) + ' : ' + (viewport.mobile ? '모바일에 제목 상자 저작권 줄' : 'PC에 탐조 메뉴 저작권 항목') + '이 보인다');
+      assert.ok(own, where(viewport) + ' : 저작권 안내를 여는 ' + (viewport.mobile ? '탐조 메뉴 항목' : '제목 상자 링크') + '이 없다');
+      assert.equal(own.tag, 'BUTTON');
+      assert.equal(own.controls, 'copyrightDialog');
+      assert.equal(own.text, viewport.mobile ? TRIGGER_TEXT.mobile : TRIGGER_TEXT.pc);
+      assert.equal(own.inView, true, where(viewport) + ' : 저작권 안내 버튼이 화면 밖에 있다 ' + JSON.stringify(own.rect));
+      assert.equal(own.onTop, true, where(viewport) + ' : 저작권 안내 버튼이 다른 요소에 가려졌다');
+      if (viewport.mobile) {
+        assert.deepEqual(m.overlaps, [], where(viewport) + ' : 탐조 메뉴 저작권 항목이 겹친다 ' + JSON.stringify(own.rect));
+        // 탐조 메뉴를 접으면 함께 숨고, 다시 펼치면 같은 자리에 나온다.
+        const toggle = await page.evaluate(MENU_TOGGLE);
+        assert.ok(toggle, where(viewport) + ' : 탐조 메뉴 버튼이 없다');
+        await page.click(toggle);
+        assert.equal((await page.evaluate(LAYOUT)).menu, null, where(viewport) + ' : 탐조 메뉴를 접어도 저작권 항목이 보인다');
+        await page.click(toggle);
+        assert.deepEqual((await page.evaluate(LAYOUT)).menu?.rect, own.rect, where(viewport) + ' : 탐조 메뉴를 펼쳐도 저작권 항목이 같은 자리에 나오지 않는다');
+      }
     } finally { await page.close(); }
   }
 });
@@ -171,8 +197,8 @@ test('저작권 안내창은 가운데 화면 안에 열리고 닫기·Esc·바�
   for (const viewport of VIEWPORTS) {
     const page = await open(viewport);
     try {
-      const label = (await page.evaluate(LAYOUT)).center;
-      assert.ok(label, where(viewport) + ' : 지도 하단 저작권 문구가 없다');
+      const label = trigger(await page.evaluate(LAYOUT), viewport)?.center;
+      assert.ok(label, where(viewport) + ' : 저작권 안내를 여는 버튼이 없다');
       await page.click(label);
       const d = await page.evaluate(DIALOG);
       assert.equal(d.open && d.modal, true, where(viewport) + ' : 안내창이 모달로 열리지 않았다');
@@ -187,11 +213,12 @@ test('저작권 안내창은 가운데 화면 안에 열리고 닫기·Esc·바�
       assert.equal(await page.evaluate(IS_OPEN), true, where(viewport) + ' : 안내창 안을 눌렀는데 닫혔다');
       await page.escape();
       assert.equal(await page.evaluate(IS_OPEN), false, where(viewport) + ' : Esc로 닫히지 않았다');
-      assert.equal(await page.evaluate(FOCUS_ON_LABEL), true, where(viewport) + ' : 닫은 뒤 초점이 문구로 돌아오지 않았다');
+      assert.equal(await page.evaluate(FOCUS_ON(viewport)), true, where(viewport) + ' : 닫은 뒤 초점이 연 버튼으로 돌아오지 않았다');
 
       await page.click(label);
       await page.click(d.closeButton);
       assert.equal(await page.evaluate(IS_OPEN), false, where(viewport) + ' : 닫기 버튼으로 닫히지 않았다');
+      assert.equal(await page.evaluate(FOCUS_ON(viewport)), true, where(viewport) + ' : 닫기 버튼으로 닫은 뒤 초점이 연 버튼으로 돌아오지 않았다');
 
       await page.click(label);
       const before = await page.evaluate("typeof map_7010a44f6ac2025090f0fe07508ed485==='object'?JSON.stringify([map_7010a44f6ac2025090f0fe07508ed485.getZoom(),map_7010a44f6ac2025090f0fe07508ed485.getCenter()]):null");
@@ -215,7 +242,7 @@ test('저작권 안내창은 가운데 화면 안에 열리고 닫기·Esc·바�
         await page.escape();
         assert.equal(await page.evaluate(IS_OPEN), false);
       }
-      assert.deepEqual((await page.evaluate(LAYOUT)).label, (await page.evaluate(LAYOUT)).label);
+      assert.deepEqual(trigger(await page.evaluate(LAYOUT), viewport)?.rect, trigger(await page.evaluate(LAYOUT), viewport)?.rect);
     } finally { await page.close(); }
   }
 });

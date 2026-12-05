@@ -385,7 +385,7 @@
     global.addEventListener('pagehide', function () { api.clear(''); });
     global.addEventListener('resize', schedulePlace);
     // Overlay state changes (filter/recent/sheets) must not cover the independent GPS button.
-    var overlaySelector = '#mapTitleBox,#birdmapCopyright,#birdmapPanel,#topBtnRow,#noticePanel,#todayPanel,.leaflet-control-zoom,.birdmap-basemap,#recentReportsBox,.leaflet-popup,.birdmap-mobile-popup,.birdmap-report-location-popup';
+    var overlaySelector = '#mapTitleBox,#birdmapPanel,#topBtnRow,#noticePanel,#todayPanel,.leaflet-control-zoom,.birdmap-basemap,#recentReportsBox,.leaflet-popup,.birdmap-mobile-popup,.birdmap-report-location-popup';
     var placementFrame = null, disposed = false;
     function schedulePlace() {
       if (disposed || placementFrame !== null) return;
