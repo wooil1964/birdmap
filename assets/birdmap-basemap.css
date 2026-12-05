@@ -228,7 +228,7 @@ body.reportPicking #birdmapRecentReopen.birdmap-desktop { display: none; }
   body .birdmap-mobile-popup .v24BriefingGrid, body .birdmap-mobile-popup .v24ProfileGrid { grid-template-columns: 1fr; }
   body .birdmap-mobile-popup .siteHistoryItem, body .birdmap-mobile-popup .spotHistoryItem { overflow-wrap: anywhere; }
 }
-/* 낮은 가로 화면은 메뉴가 화면 높이를 거의 다 쓰고 마지막 줄은 최근 제보 시트와 닿으므로, 줄을 늘리지 않고 둘째 줄 왼쪽 빈칸에 둔다. */
+/* 낮은 가로 화면은 메뉴가 화면 높이를 거의 다 쓰고 마지막 줄은 최근 제보 시트와 닿으며 둘째 줄은 지도 가운데에 닿으므로, 줄을 늘리지 않고 첫 줄 필터 버튼 오른쪽 빈칸에 둔다. */
 @media (hover:none) and (pointer:coarse) and (max-width:1023px) and (max-height:500px) {
-  body #topBtnRow #copyrightMenuBtn { grid-column:1; grid-row:2; }
+  body #topBtnRow #copyrightMenuBtn { grid-column:1; grid-row:1; }
 }

@@ -23,11 +23,11 @@ const VIEWPORTS = [
   { width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 1024, height: 768 },
   { width: 320, height: 568, mobile: true }, { width: 360, height: 640, mobile: true },
   { width: 390, height: 844, mobile: true }, { width: 412, height: 915, mobile: true },
-  { width: 844, height: 390, mobile: true }, { width: 915, height: 412, mobile: true },
+  { width: 844, height: 390, mobile: true }, { width: 915, height: 412, mobile: true }, { width: 568, height: 320, mobile: true },
 ];
 // 기존 지도(PR #123 이전·이후 동일)의 제목 상자 경계 [left, top, right, bottom].
 const TITLE = { 1920: [50, 10, 325, 92], 1366: [50, 10, 325, 92], 1024: [50, 10, 325, 92],
-  320: [8, 8, 264, 59], 360: [8, 8, 304, 59], 390: [8, 8, 334, 59], 412: [8, 8, 356, 59], 844: [8, 8, 788, 59], 915: [8, 8, 859, 59] };
+  320: [8, 8, 264, 59], 360: [8, 8, 304, 59], 390: [8, 8, 334, 59], 412: [8, 8, 356, 59], 844: [8, 8, 788, 59], 915: [8, 8, 859, 59], 568: [8, 8, 512, 59] };
 const PARAGRAPHS = ['© 2026 들뫼생태연구회. All rights reserved.',
   '전국탐조지도는 들뫼생태연구회가 운영하는 탐조 정보 서비스입니다. 자체 제작 자료의 무단 복제, 재배포 및 외부 사이트 내 무단 삽입을 금합니다.',
   '외부 제공 지도, 데이터 및 오픈소스 구성 요소에는 각각의 이용 조건이 적용됩니다.'];
@@ -279,7 +279,7 @@ const BUTTON = (id) => `(function(){var e=document.getElementById('${id}');if(!e
 const PANEL_OPEN = "getComputedStyle(document.getElementById('birdmapPanel')).display!=='none'";
 
 test('모바일 필터 패널을 여는 순간부터 GPS 도구가 검색창·검색 결과를 가리지 않고 검색이 된다', async () => {
-  for (const viewport of VIEWPORTS.filter((v) => v.mobile).concat([{ width: 568, height: 320, mobile: true }])) {
+  for (const viewport of VIEWPORTS.filter((v) => v.mobile)) {
     const page = await open(viewport);
     try {
       await page.evaluate(WATCH_FILTER);
