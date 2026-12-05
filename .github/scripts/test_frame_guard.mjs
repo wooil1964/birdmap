@@ -154,6 +154,7 @@ const STATE = `(function(){var t=document.body?document.body.innerText:'',a=docu
   return {url:location.href,top:top,text:t,guard:t.indexOf(${JSON.stringify(GUARD_TEXT[0])})>=0,
     leaflet:document.querySelectorAll('.leaflet-container').length,markers:document.querySelectorAll('.leaflet-marker-icon').length,
     popup:document.querySelectorAll('.leaflet-popup').length,
+    paint:performance.getEntriesByType('paint').some(function(e){return e.name==='first-contentful-paint';}),
     robots:[].map.call(document.head.querySelectorAll('meta[name="robots"]'),function(m){return m.content;}),
     link:a?{href:a.href,target:a.target,text:a.textContent,rect:[r.left,r.top,r.width,r.height]}:null,
     wide:document.documentElement.scrollWidth>innerWidth+1};})()`;
@@ -229,12 +230,14 @@ for (const [name, url] of BLOCKED) {
   test(`외부 삽입 차단: ${name}`, async () => {
     const tab = await openTab(url);
     try {
-      let frames = await settle((list) => list.some((f) => f.guard));
+      let frames = await settle((list) => list.some((f) => f.guard && f.paint));
       await sleep(1500); // 차단 뒤 늦게 생길 요청까지 본다.
       frames = await birdmapFrames();
       const blocked = frames.filter((f) => f.guard);
       assert.equal(blocked.length, 1, `${name}: 차단 안내 ${blocked.length}개`);
       const [f] = blocked;
+      // 안내가 DOM에만 있고 화면에 그려지지 않으면(첫 콘텐츠 그리기 없음) 빈 틀만 보인다.
+      assert.equal(f.paint, true, `${name}: 차단 안내가 화면에 그려지지 않았다`);
       for (const line of GUARD_TEXT) assert.ok(f.text.includes(line), `${name}: 안내 문구 누락 ${line}`);
       assert.ok(f.text.includes(BM), `${name}: 공식 주소가 보이지 않는다`);
       assert.deepEqual(f.link && [f.link.href, f.link.target, f.link.text], [BM, '_blank', '공식 전국탐조지도 바로가기']);

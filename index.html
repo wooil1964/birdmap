@@ -33,7 +33,8 @@
         + '<p style="margin:0 0 12px">들뫼생태연구회 공식 전국탐조지도에서 이용해 주세요.</p>'
         + '<p style="margin:0 0 4px"><a id="birdmapFrameGuardLink" href="' + url + '" target="_blank" rel="noopener">공식 전국탐조지도 바로가기</a></p>'
         + '<p style="margin:0;font-size:14px;color:#4a5a4e;word-break:break-all">' + url + '</p>';
-      document.documentElement.appendChild(body);
+      // body만 덧붙이면 해석이 멈춘 문서라 화면에 그려지지 않는다. 기존 head를 살려 문서 전체를 다시 쓴다.
+      document.documentElement.innerHTML = '<head>' + document.head.innerHTML + '</head>' + body.outerHTML;
     })();
     </script>
     <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js"></script>
