@@ -137,7 +137,9 @@ body.reportPicking #birdmapRecentReopen.birdmap-desktop { display: none; }
   body.birdmap-explore-collapsed #reportPickWrap, body.birdmap-explore-collapsed #topBtnRow #copyrightMenuBtn,
   body.reportPicking #topBtnRow #copyrightMenuBtn,
   /* 지도 팝업 시트가 열리면 선택한 마커가 시트 바로 위로 오므로, 그 자리를 덮지 않게 저작권 항목만 숨긴다. */
-  body:has(.leaflet-popup) #topBtnRow #copyrightMenuBtn { display: none; }
+  body:has(.leaflet-popup) #topBtnRow #copyrightMenuBtn,
+  /* 최근 제보 시트를 펼쳐도 같은 이유로 숨긴다: 늘어난 줄이 GPS를 시트 쪽으로 밀고 항목이 시트·출처와 겹친다. */
+  body:has(#recentReportsBox.birdmap-sheet-expanded) #topBtnRow #copyrightMenuBtn { display: none; }
   body.reportPicking #topBtnRow #birdmapExploreMenuToggle,
   body.fieldMode #topBtnRow #birdmapExploreMenuToggle, body.fieldGuiding #topBtnRow #birdmapExploreMenuToggle { display: none; }
   body #reportPickWrap { position:static; grid-column:2; justify-self:end; gap:4px; }

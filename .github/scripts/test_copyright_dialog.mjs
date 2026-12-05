@@ -1,6 +1,6 @@
 /* 회귀: 저작권 안내는 PC 제목 상자의 저작권 링크, 모바일 탐조 메뉴의 '저작권 및 이용 안내'에서 화면 중앙 안내창으로 연다.
    - 제목 상자에는 펼치는 안내가 없고, 위치·크기는 기존 지도와 같다. 지도 위에 새 고정 저작권 문구·버튼이 없다.
-   - 모바일 메뉴 항목은 화면 안에서 가려지지 않고 다른 지도 UI와 겹치지 않으며, 탐조 메뉴를 접거나 지도 팝업 시트가 열리면 숨는다.
+   - 모바일 메뉴 항목은 화면 안에서 가려지지 않고 다른 지도 UI와 겹치지 않으며, 탐조 메뉴를 접거나 지도 팝업 시트가 열리거나 최근 제보 시트를 펼치면 숨는다.
    - 안내창은 가운데에 화면 안으로 열리고, 기존 문구 세 문장을 그대로 보여 준다.
    - 닫기 버튼, Esc, 바깥 클릭으로 닫히고 연 버튼으로 초점이 돌아오며, 닫은 뒤 지도 조작이 된다.
    - 모바일에서 필터 패널을 여는 순간(첫 그리기 전)부터 GPS 도구가 검색창·검색 결과를 가리지 않고, 실제 검색이 된다.
@@ -137,6 +137,9 @@ const LAYOUT = `(function(){
 })()`;
 const MENU_TOGGLE = `(function(){var e=document.getElementById('birdmapExploreMenuToggle');if(!e||!e.getClientRects().length||getComputedStyle(e).display==='none')return null;
   var r=e.getBoundingClientRect();return [Math.round((r.left+r.right)/2),Math.round((r.top+r.bottom)/2)];})()`;
+// 모바일 최근 제보 시트의 펼치기·접기 버튼(같은 버튼) 가운데 좌표와 현재 펼침 여부
+const SHEET_TOGGLE = `(function(){var s=document.getElementById('recentReportsBox'),e=s&&s.querySelector('.birdmap-sheet-actions button');if(!e||!e.getClientRects().length)return null;
+  var r=e.getBoundingClientRect();return {at:[Math.round((r.left+r.right)/2),Math.round((r.top+r.bottom)/2)],expanded:s.classList.contains('birdmap-sheet-expanded')};})()`;
 
 const DIALOG = `(function(){
   var d=document.getElementById('copyrightDialog'),r=d.getBoundingClientRect();
@@ -198,6 +201,16 @@ test('저작권 안내는 PC 제목 상자 링크·모바일 탐조 메뉴 항�
         await page.evaluate('void map_7010a44f6ac2025090f0fe07508ed485.closePopup()');
         await sleep(300);
         assert.deepEqual((await page.evaluate(LAYOUT)).menu?.rect, own.rect, where(viewport) + ' : 팝업을 닫아도 저작권 항목이 같은 자리에 나오지 않는다');
+        // 최근 제보 시트를 펼치면 숨고(늘어난 줄이 GPS를 시트 쪽으로 밀고 항목이 시트·출처와 겹치므로), 접으면 같은 자리에 돌아온다. 두 번 반복한다.
+        for (let i = 0; i < 2; i++) {
+          const sheet = await page.evaluate(SHEET_TOGGLE);
+          assert.ok(sheet && !sheet.expanded, where(viewport) + ' : 접힌 최근 제보 시트의 펼치기 버튼이 없다');
+          await page.click(sheet.at); await sleep(400);
+          assert.equal((await page.evaluate(SHEET_TOGGLE))?.expanded, true, where(viewport) + ' : 최근 제보 시트가 펼쳐지지 않았다');
+          assert.equal((await page.evaluate(LAYOUT)).menu, null, where(viewport) + ' : 최근 제보 시트를 펼쳤는데 저작권 항목이 보인다');
+          await page.click((await page.evaluate(SHEET_TOGGLE)).at); await sleep(400);
+          assert.deepEqual((await page.evaluate(LAYOUT)).menu?.rect, own.rect, where(viewport) + ' : 최근 제보 시트를 접어도 저작권 항목이 같은 자리에 나오지 않는다');
+        }
       }
     } finally { await page.close(); }
   }
