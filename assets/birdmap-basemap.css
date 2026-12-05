@@ -125,7 +125,7 @@ body.reportPicking #birdmapRecentReopen.birdmap-desktop { display: none; }
   body #todayToggleBtn { grid-column:2; justify-self:end; grid-row:3; }
   body #reportPickWrap { grid-row:4; }
   /* 저작권 안내는 지도 위 고정 문구 대신 탐조 메뉴 마지막 항목으로 연다. */
-  body #topBtnRow #copyrightMenuBtn { display:block; grid-column:2; grid-row:5; justify-self:end; width:182px; max-width:100%; margin:0; background:#fff; color:#33424c; font-weight:bold; cursor:pointer; }
+  body #topBtnRow #copyrightMenuBtn { display:block; grid-column:2; grid-row:5; justify-self:end; max-width:100%; margin:0; background:#fff; color:#33424c; font-weight:bold; cursor:pointer; }
   body #birdmapPanel { top:var(--birdmapTopUiH,261px); left:8px; width:min(300px,calc(100vw - 16px)); box-sizing:border-box; max-height:min(48dvh,calc(100dvh - var(--birdmapTopUiH,261px) - 16px)); overflow-y:auto; overscroll-behavior:contain; }
   body #birdmapPanelClose { display:none; }
   body #birdmapPanel input[type=text] { width:calc(100% - 58px); min-width:0; box-sizing:border-box; }

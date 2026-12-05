@@ -181,6 +181,9 @@ test('저작권 안내는 PC 제목 상자 링크·모바일 탐조 메뉴 항�
       assert.equal(own.onTop, true, where(viewport) + ' : 저작권 안내 버튼이 다른 요소에 가려졌다');
       if (viewport.mobile) {
         assert.deepEqual(m.overlaps, [], where(viewport) + ' : 탐조 메뉴 저작권 항목이 겹친다 ' + JSON.stringify(own.rect));
+        // 지도 가운데에 둔 마커의 44px 누름 영역(가운데 ±20px)은 저작권 항목이 덮지 않는다.
+        const centre = await page.evaluate("(function(){var c=map_7010a44f6ac2025090f0fe07508ed485.getContainer().getBoundingClientRect(),x=c.left+c.width/2,y=c.top+c.height/2,b=document.getElementById('copyrightMenuBtn');return [[0,0],[-20,0],[20,0],[0,-20],[0,20]].filter(function(d){var h=document.elementFromPoint(x+d[0],y+d[1]);return h&&b.contains(h);});})()");
+        assert.deepEqual(centre, [], where(viewport) + ' : 저작권 항목이 지도 가운데 마커 누름 영역을 덮는다 ' + JSON.stringify(own.rect));
         // 탐조 메뉴를 접으면 함께 숨고, 다시 펼치면 같은 자리에 나온다.
         const toggle = await page.evaluate(MENU_TOGGLE);
         assert.ok(toggle, where(viewport) + ' : 탐조 메뉴 버튼이 없다');
