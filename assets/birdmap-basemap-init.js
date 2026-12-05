@@ -246,7 +246,7 @@
       if (typeof global.updateMobileUiMetrics === 'function') global.updateMobileUiMetrics();
     });
     menuToggle.id = 'birdmapExploreMenuToggle'; menuToggle.setAttribute('aria-expanded', 'true');
-    menuToggle.setAttribute('aria-controls', 'noticeToggleBtn todayToggleBtn reportPickWrap');
+    menuToggle.setAttribute('aria-controls', 'noticeToggleBtn todayToggleBtn reportPickWrap copyrightMenuBtn');
     document.body.classList.remove('birdmap-explore-collapsed');
     document.getElementById('topBtnRow').appendChild(menuToggle);
     // Annotate existing metadata; desktop text and reporter statistics buttons stay in place.
