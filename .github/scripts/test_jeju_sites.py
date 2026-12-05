@@ -1,5 +1,4 @@
 """Jeju addition contracts: exact preservation, public access points and safe failure."""
-import hashlib
 import json
 import re
 import sqlite3
@@ -9,6 +8,7 @@ from unittest.mock import patch
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from test_central_sites import assert_historical_workbook
 from site_data import load_runtime_sites, load_worker_sites, compare_sites
 from site_data_contract import (assert_repository_sites, assert_external_resources,
                                 baseline_ref, baseline_bytes, historical_sites, assert_mapping_extension)
@@ -232,7 +232,7 @@ class JejuSitesTests(unittest.TestCase):
 
     def test_old_workbooks_automatic_data_security_and_engine_code_unchanged(self):
         for book in SOURCE['workbookComparison']:
-            self.assertEqual(hashlib.sha256((ROOT/'data'/book['file']).read_bytes()).hexdigest(),book['sha256'])
+            assert_historical_workbook(self, book)
             self.assertFalse(any(book['matches'].values()))
         # Current files follow this PR's exact main base, without historical count exceptions.
         ref=baseline_ref(ROOT)
