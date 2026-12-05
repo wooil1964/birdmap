@@ -135,7 +135,9 @@ body.reportPicking #birdmapRecentReopen.birdmap-desktop { display: none; }
   body #noticePanel,body #todayPanel { top:var(--birdmapTopUiH,261px); left:8px; right:8px; width:auto; box-sizing:border-box; max-height:calc(100dvh - var(--birdmapTopUiH,261px) - 12px); }
   body.birdmap-explore-collapsed #noticeToggleBtn, body.birdmap-explore-collapsed #todayToggleBtn,
   body.birdmap-explore-collapsed #reportPickWrap, body.birdmap-explore-collapsed #topBtnRow #copyrightMenuBtn,
-  body.reportPicking #topBtnRow #copyrightMenuBtn { display: none; }
+  body.reportPicking #topBtnRow #copyrightMenuBtn,
+  /* 지도 팝업 시트가 열리면 선택한 마커가 시트 바로 위로 오므로, 그 자리를 덮지 않게 저작권 항목만 숨긴다. */
+  body:has(.leaflet-popup) #topBtnRow #copyrightMenuBtn { display: none; }
   body.reportPicking #topBtnRow #birdmapExploreMenuToggle,
   body.fieldMode #topBtnRow #birdmapExploreMenuToggle, body.fieldGuiding #topBtnRow #birdmapExploreMenuToggle { display: none; }
   body #reportPickWrap { position:static; grid-column:2; justify-self:end; gap:4px; }

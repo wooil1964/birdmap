@@ -1,6 +1,6 @@
 /* 회귀: 저작권 안내는 PC 제목 상자의 저작권 링크, 모바일 탐조 메뉴의 '저작권 및 이용 안내'에서 화면 중앙 안내창으로 연다.
    - 제목 상자에는 펼치는 안내가 없고, 위치·크기는 기존 지도와 같다. 지도 위에 새 고정 저작권 문구·버튼이 없다.
-   - 모바일 메뉴 항목은 화면 안에서 가려지지 않고 다른 지도 UI와 겹치지 않으며, 탐조 메뉴를 접으면 함께 숨는다.
+   - 모바일 메뉴 항목은 화면 안에서 가려지지 않고 다른 지도 UI와 겹치지 않으며, 탐조 메뉴를 접거나 지도 팝업 시트가 열리면 숨는다.
    - 안내창은 가운데에 화면 안으로 열리고, 기존 문구 세 문장을 그대로 보여 준다.
    - 닫기 버튼, Esc, 바깥 클릭으로 닫히고 연 버튼으로 초점이 돌아오며, 닫은 뒤 지도 조작이 된다.
    - 모바일에서 필터 패널을 여는 순간(첫 그리기 전)부터 GPS 도구가 검색창·검색 결과를 가리지 않고, 실제 검색이 된다.
@@ -188,6 +188,13 @@ test('저작권 안내는 PC 제목 상자 링크·모바일 탐조 메뉴 항�
         assert.equal((await page.evaluate(LAYOUT)).menu, null, where(viewport) + ' : 탐조 메뉴를 접어도 저작권 항목이 보인다');
         await page.click(toggle);
         assert.deepEqual((await page.evaluate(LAYOUT)).menu?.rect, own.rect, where(viewport) + ' : 탐조 메뉴를 펼쳐도 저작권 항목이 같은 자리에 나오지 않는다');
+        // 지도 팝업 시트가 열려 있으면 시트 위로 옮긴 마커를 덮지 않도록 숨고, 닫으면 같은 자리에 돌아온다.
+        await page.evaluate("(function(){var s=siteData.find(function(s){return window[s.markerVar];});window[s.markerVar].addTo(map_7010a44f6ac2025090f0fe07508ed485).openPopup();})()");
+        await sleep(500);
+        assert.equal((await page.evaluate(LAYOUT)).menu, null, where(viewport) + ' : 지도 팝업 시트가 열려 있는데 저작권 항목이 보인다');
+        await page.evaluate('void map_7010a44f6ac2025090f0fe07508ed485.closePopup()');
+        await sleep(300);
+        assert.deepEqual((await page.evaluate(LAYOUT)).menu?.rect, own.rect, where(viewport) + ' : 팝업을 닫아도 저작권 항목이 같은 자리에 나오지 않는다');
       }
     } finally { await page.close(); }
   }
