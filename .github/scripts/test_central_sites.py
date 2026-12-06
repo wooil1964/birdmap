@@ -1,5 +1,6 @@
 """PR-relative site protection and historical public-area evidence."""
 import json
+import hashlib
 import copy
 import contextlib
 import os
@@ -17,6 +18,17 @@ from site_data_contract import (assert_repository_sites, baseline_ref,
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = json.loads((ROOT / 'data/central-birding-sites-20261018.json').read_text(encoding='utf-8'))
+
+
+def assert_historical_workbook(test, record):
+    path = Path('data') / record['file']
+    workbook = (ROOT / path).read_bytes()
+    if path.name == 'birdmap_latest_v24_MasterDB_조석연동_업데이트용.xlsx':
+        # The approved Olympic Park append changes only row 157 in the main sheet.
+        test.assertEqual(hashlib.sha256(workbook).hexdigest(),
+                         '80d251dc2a9ea6e6f6c3f308ac130740a7f744285edb36ca83557934e31d5a2d')
+        workbook = baseline_bytes(ROOT, '47daac78052212f0a92ba09b8ba23415ad51370d', path.as_posix())
+    test.assertEqual(hashlib.sha256(workbook).hexdigest(), record['sha256'])
 
 
 class CentralSitesTests(unittest.TestCase):
