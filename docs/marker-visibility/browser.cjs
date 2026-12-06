@@ -79,7 +79,7 @@ async function openPage(browser, origin, width, height, touch, before) {
     }
     network.blocked++; return route.abort();
   });
-  await page.goto(origin + '/index.html', { waitUntil: 'load' });
+  await page.goto(origin + '/index.html?from=deulmoe-cafe', { waitUntil: 'load' });
   // The pinned 'before' page is a visual baseline only; its own literal count is the readiness signal there.
   await page.waitForFunction(count => window.L && Object.keys(markerRegistry).length === (count || siteData.length) && publicationAllowed()
     && document.querySelectorAll('#recentReportsList .recentReportItem').length === 15 && document.querySelector('#recentReportsBox .birdmap-sheet-actions'), before ? 0 : SITE_COUNT).catch(async error=>{console.error(await page.evaluate(()=>({sites:siteData.length,markers:Object.keys(markerRegistry).length,allowed:publicationAllowed(),items:document.querySelectorAll('#recentReportsList .recentReportItem').length,sheet:!!document.querySelector('#recentReportsBox .birdmap-sheet-actions'),message:document.getElementById('recentReportsList').textContent.slice(0,100),publication:publicationState.status})));await page.screenshot({path:path.join(OUT,'readiness-failure.png')});throw error;});

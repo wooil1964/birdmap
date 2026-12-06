@@ -84,7 +84,7 @@ async function open({ width, height, mobile = false }) {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile }, sessionId);
   // 모바일 가로 화면은 (hover:none) and (pointer:coarse) 조건으로 모바일 배치가 된다.
   await send('Emulation.setTouchEmulationEnabled', mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false }, sessionId);
-  await send('Page.navigate', { url: PAGE_URL }, sessionId);
+  await send('Page.navigate', { url: PAGE_URL + '?from=deulmoe-cafe' }, sessionId);
   const evaluate = async (expression) => {
     const { result, exceptionDetails } = await send('Runtime.evaluate',
       { expression, returnByValue: true, awaitPromise: true }, sessionId);

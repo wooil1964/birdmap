@@ -98,7 +98,7 @@ class CDP{
   await this.send('Page.addScriptToEvaluateOnNewDocument',{source:guard.INIT_SCRIPT},sessionId);
   await this.send('Page.addScriptToEvaluateOnNewDocument',{source:'('+mockBeforeLoad.toString()+')()'},sessionId);
   const evaluate=async expression=>{const r=await this.send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true},sessionId);if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
-  await this.send('Page.navigate',{url:origin+'/index.html'},sessionId);
+  await this.send('Page.navigate',{url:origin+'/index.html?from=deulmoe-cafe'},sessionId);
   await waitFor(evaluate,"typeof L!=='undefined'&&typeof map_7010a44f6ac2025090f0fe07508ed485!=='undefined'&&Object.keys(markerRegistry).length==="+SITE_COUNT+"&&typeof PINNED_BIRDING_ISSUES!=='undefined'&&typeof birdmapLocation==='object'",40000);
   await evaluate('Promise.all([loadTideMonth(),loadWeatherWeek(),loadRecommendationWeatherRules()])');
   return {evaluate,sessionId,close:()=>this.send('Target.closeTarget',{targetId})};

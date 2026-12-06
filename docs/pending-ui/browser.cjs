@@ -84,7 +84,7 @@ async function openPage(browser, origin, width, height, touch) {
     }
     return route.abort();
   });
-  await page.goto(origin, { waitUntil: 'load' });
+  await page.goto(origin + '/?from=deulmoe-cafe', { waitUntil: 'load' });
   await page.waitForFunction(count => window.L && Object.keys(markerRegistry).length === count && publicationAllowed()
     && Object.keys(reportPendingLayers).length === 16 && recentReportEntries().filter(e => e.kind === 'pending').length === 16
     && document.querySelectorAll('#recentReportsList .recentReportItem').length === 15 && document.querySelectorAll('#recentReportsList .recentReportSpecies').length === 15, SITE_COUNT, { timeout: 30000 });

@@ -524,7 +524,7 @@ async function followupRegressions(page, label, width) {
       network.blocked++; return route.abort();
     });
     try {
-      await page.goto(origin, { waitUntil: 'load' });
+      await page.goto(origin + '/?from=deulmoe-cafe', { waitUntil: 'load' });
       await page.waitForFunction(count => window.birdmapLocation && window.L && Object.keys(markerRegistry).length === (count || siteData.length) && publicationAllowed(), SITE_COUNT);
       await page.evaluate(() => {
         window.__popupEvents = [];

@@ -114,7 +114,7 @@ class CDP{
   const pre=preset?'sessionStorage.setItem("publication-test-preset",'+JSON.stringify(JSON.stringify(preset))+');':'';
   await this.send('Page.addScriptToEvaluateOnNewDocument',{source:pre+'('+hook.toString()+')()'},sessionId);
   const evaluate=async expression=>{const r=await this.send('Runtime.evaluate',{expression:'(async function(){var v=await eval('+JSON.stringify(expression)+');try{return JSON.parse(JSON.stringify(v));}catch{return null;}})()',awaitPromise:true,returnByValue:true},sessionId);if(r.exceptionDetails)throw new Error(r.exceptionDetails.text+' '+String(r.exceptionDetails.exception?.description||'').split('\n')[0]);return r.result.value;};
-  await this.send('Page.navigate',{url:origin+'/index.html'},sessionId);
+  await this.send('Page.navigate',{url:origin+'/index.html?from=deulmoe-cafe'},sessionId);
   const until=Date.now()+40000;let ready=false;
   while(Date.now()<until){if(await evaluate("typeof L!=='undefined'&&typeof publicationFetch==='function'&&typeof map_7010a44f6ac2025090f0fe07508ed485!=='undefined'&&Object.keys(markerRegistry).length==="+SITE_COUNT_JS).catch(()=>false)){ready=true;break;}await new Promise(r=>setTimeout(r,200));}
   if(!ready)throw new Error('Actual Leaflet/publication page initialization unavailable');

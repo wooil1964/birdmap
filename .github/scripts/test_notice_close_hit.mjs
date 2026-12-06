@@ -75,7 +75,7 @@ class Browser {
     await this.send('Emulation.setDeviceMetricsOverride',
       { width, height, deviceScaleFactor: 1, mobile }, sessionId);
     const loaded = this.once('Page.loadEventFired');
-    await this.send('Page.navigate', { url: PAGE_URL }, sessionId);
+    await this.send('Page.navigate', { url: PAGE_URL + '?from=deulmoe-cafe' }, sessionId);
     await loaded;
     const evaluate = async (expression) => {
       const { result, exceptionDetails } = await this.send('Runtime.evaluate',

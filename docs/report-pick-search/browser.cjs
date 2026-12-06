@@ -158,7 +158,7 @@ async function openPage(browser, origin, width, height, touch, { sdk = 'ok', key
     }
     network.blocked++; return route.abort();
   });
-  await page.goto(origin, { waitUntil: 'load' });
+  await page.goto(origin + '/?from=deulmoe-cafe', { waitUntil: 'load' });
   await page.waitForFunction(count => window.L && Object.keys(markerRegistry).length === count && publicationAllowed() && !document.getElementById('reportToggleBtn').hidden, SITE_COUNT);
   await page.click('#reportToggleBtn');
   await page.waitForSelector('#reportPickPanel.rpsCompact', { state: 'visible' });
