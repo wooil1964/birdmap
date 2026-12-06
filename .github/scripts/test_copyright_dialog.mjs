@@ -85,6 +85,8 @@ async function open({ width, height, mobile = false }) {
   // 모바일 가로 화면은 (hover:none) and (pointer:coarse) 조건으로 모바일 배치가 된다.
   await send('Emulation.setTouchEmulationEnabled', mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false }, sessionId);
   // 접속 안내(assets/birdmap-entry.js)는 이 시험 범위 밖: 같은 탭에서 이미 본 것으로 두고 주소는 그대로 연다(전용 시험: test_birdmap_entry_browser.mjs).
+  // 문서 시작 스크립트는 Page 영역을 켜야 적용된다.
+  await send('Page.enable', {}, sessionId);
   await send('Page.addScriptToEvaluateOnNewDocument', { source: "try{sessionStorage.setItem('birdmap.cafeIntroSeen','1')}catch(e){}" }, sessionId);
   await send('Page.navigate', { url: PAGE_URL }, sessionId);
   const evaluate = async (expression) => {
