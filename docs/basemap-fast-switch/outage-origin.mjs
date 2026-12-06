@@ -132,6 +132,8 @@ class Browser {
     for (const d of ['Page', 'Runtime', 'Network', 'Log']) await this.send(d + '.enable', {}, sessionId);
     await this.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile }, sessionId);
     await this.send('Page.addScriptToEvaluateOnNewDocument', { source: INIT }, sessionId);
+    // 접속 안내(assets/birdmap-entry.js)는 이 시험 범위 밖: 같은 탭에서 이미 본 것으로 두고 주소는 그대로 연다(전용 시험: test_birdmap_entry_browser.mjs).
+    await this.send('Page.addScriptToEvaluateOnNewDocument', { source: "try{sessionStorage.setItem('birdmap.cafeIntroSeen','1')}catch(e){}" }, sessionId);
     const evaluate = async expression => { const { result, exceptionDetails } = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId); if (exceptionDetails) throw Error(exceptionDetails.text + ' ' + (exceptionDetails.exception?.description || '')); return result.value; };
     const p = { sessionId, evaluate, exceptions, consoleErrors, network, writes: [],
       async load() { await browser.send('Page.navigate', { url: PAGE }, sessionId); await sleep(300);

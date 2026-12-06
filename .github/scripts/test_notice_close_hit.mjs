@@ -75,7 +75,9 @@ class Browser {
     await this.send('Emulation.setDeviceMetricsOverride',
       { width, height, deviceScaleFactor: 1, mobile }, sessionId);
     const loaded = this.once('Page.loadEventFired');
-    await this.send('Page.navigate', { url: PAGE_URL + '?from=deulmoe-cafe' }, sessionId);
+    // 접속 안내(assets/birdmap-entry.js)는 이 시험 범위 밖: 같은 탭에서 이미 본 것으로 두고 주소는 그대로 연다(전용 시험: test_birdmap_entry_browser.mjs).
+    await this.send('Page.addScriptToEvaluateOnNewDocument', { source: "try{sessionStorage.setItem('birdmap.cafeIntroSeen','1')}catch(e){}" }, sessionId);
+    await this.send('Page.navigate', { url: PAGE_URL }, sessionId);
     await loaded;
     const evaluate = async (expression) => {
       const { result, exceptionDetails } = await this.send('Runtime.evaluate',

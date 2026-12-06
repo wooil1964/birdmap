@@ -524,7 +524,9 @@ async function followupRegressions(page, label, width) {
       network.blocked++; return route.abort();
     });
     try {
-      await page.goto(origin + '/?from=deulmoe-cafe', { waitUntil: 'load' });
+      // 접속 안내(assets/birdmap-entry.js)는 이 시험 범위 밖: 같은 탭에서 이미 본 것으로 두고 주소는 그대로 연다(전용 시험: test_birdmap_entry_browser.mjs).
+      await page.addInitScript({ content: "try{sessionStorage.setItem('birdmap.cafeIntroSeen','1')}catch(e){}" });
+      await page.goto(origin, { waitUntil: 'load' });
       await page.waitForFunction(count => window.birdmapLocation && window.L && Object.keys(markerRegistry).length === (count || siteData.length) && publicationAllowed(), SITE_COUNT);
       await page.evaluate(() => {
         window.__popupEvents = [];

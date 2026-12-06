@@ -56,6 +56,35 @@ test('공식 링크와 특정 카페 경로만 안내를 생략하고 유입 정
   }
 });
 
+test('확인된 들뫼 카페 게시글 주소(카페 ID 30520110)만 카페 경유로 본다', () => {
+  for (const referrer of [
+    'https://cafe.naver.com/ArticleRead.nhn?articleid=1&clubid=30520110',
+    'https://cafe.naver.com/ArticleRead.nhn?clubid=30520110&articleid=123&boardtype=L',
+    'https://cafe.naver.com/f-e/cafes/30520110/articles/1',
+    'https://cafe.naver.com/f-e/cafes/30520110/articles/1?boardtype=L&menuid=8',
+    'https://m.cafe.naver.com/ca-fe/web/cafes/30520110/articles/1',
+  ]) assert.equal(visit({ referrer }).opened, 0, referrer);
+  for (const referrer of [
+    'https://cafe.naver.com/ArticleRead.nhn?clubid=30520111&articleid=1',
+    'https://cafe.naver.com/ArticleRead.nhn?clubid=305201100&articleid=1',
+    'https://cafe.naver.com/ArticleRead.nhn?articleid=1',
+    'https://cafe.naver.com/ArticleRead.nhn?clubid=1&clubid=30520110',
+    'https://cafe.naver.com/ArticleRead.nhn/x?clubid=30520110',
+    'http://cafe.naver.com/ArticleRead.nhn?clubid=30520110&articleid=1',
+    'https://m.cafe.naver.com/ArticleRead.nhn?clubid=30520110&articleid=1',
+    'https://cafe.naver.com/f-e/cafes/305201101/articles/1',
+    'https://cafe.naver.com/f-e/cafes/30520110x/articles/1',
+    'https://cafe.naver.com/f-e/cafes/12345678/articles/1',
+    'https://cafe.naver.com/ca-fe/web/cafes/30520110/articles/1',
+    'https://m.cafe.naver.com/f-e/cafes/30520110/articles/1',
+    'https://m.cafe.naver.com/ca-fe/web/cafes/withbirds/articles/1',
+    'https://m.cafe.naver.com/ca-fe/web/cafes/12345678/articles/1',
+    'https://cafe.naver.com.example/f-e/cafes/30520110/articles/1',
+    'https://example.com/f-e/cafes/30520110/articles/1?u=https://cafe.naver.com/withbirds',
+    'not a url',
+  ]) assert.equal(visit({ referrer }).opened, 1, referrer);
+});
+
 test('저장소 접근 실패 시 현재 이력에서 새로고침을 기억하고 기존 이력 값을 보존한다', () => {
   const history = { state: { previous: true } };
   assert.equal(visit({ blockStorage: true, history }).opened, 1);

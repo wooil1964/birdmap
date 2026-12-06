@@ -79,7 +79,9 @@ async function openPage(browser, origin, width, height, touch, before) {
     }
     network.blocked++; return route.abort();
   });
-  await page.goto(origin + '/index.html?from=deulmoe-cafe', { waitUntil: 'load' });
+  // 접속 안내(assets/birdmap-entry.js)는 이 시험 범위 밖: 같은 탭에서 이미 본 것으로 두고 주소는 그대로 연다(전용 시험: test_birdmap_entry_browser.mjs).
+  await page.addInitScript({ content: "try{sessionStorage.setItem('birdmap.cafeIntroSeen','1')}catch(e){}" });
+  await page.goto(origin + '/index.html', { waitUntil: 'load' });
   // The pinned 'before' page is a visual baseline only; its own literal count is the readiness signal there.
   await page.waitForFunction(count => window.L && Object.keys(markerRegistry).length === (count || siteData.length) && publicationAllowed()
     && document.querySelectorAll('#recentReportsList .recentReportItem').length === 15 && document.querySelector('#recentReportsBox .birdmap-sheet-actions'), before ? 0 : SITE_COUNT).catch(async error=>{console.error(await page.evaluate(()=>({sites:siteData.length,markers:Object.keys(markerRegistry).length,allowed:publicationAllowed(),items:document.querySelectorAll('#recentReportsList .recentReportItem').length,sheet:!!document.querySelector('#recentReportsBox .birdmap-sheet-actions'),message:document.getElementById('recentReportsList').textContent.slice(0,100),publication:publicationState.status})));await page.screenshot({path:path.join(OUT,'readiness-failure.png')});throw error;});
