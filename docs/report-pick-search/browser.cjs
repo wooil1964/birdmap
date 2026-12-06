@@ -158,6 +158,8 @@ async function openPage(browser, origin, width, height, touch, { sdk = 'ok', key
     }
     network.blocked++; return route.abort();
   });
+  // 접속 안내(assets/birdmap-entry.js)는 이 시험 범위 밖: 같은 탭에서 이미 본 것으로 두고 주소는 그대로 연다(전용 시험: test_birdmap_entry_browser.mjs).
+  await page.addInitScript({ content: "try{sessionStorage.setItem('birdmap.cafeIntroSeen','1')}catch(e){}" });
   await page.goto(origin, { waitUntil: 'load' });
   await page.waitForFunction(count => window.L && Object.keys(markerRegistry).length === count && publicationAllowed() && !document.getElementById('reportToggleBtn').hidden, SITE_COUNT);
   await page.click('#reportToggleBtn');

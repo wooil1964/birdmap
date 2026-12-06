@@ -101,6 +101,7 @@
     <link rel="stylesheet" href="assets/birdmap-markers.css">
     <script src="assets/birdmap-markers.js"></script>
 <script src="assets/birdmap-bird-families.js"></script>
+<script defer src="assets/birdmap-entry.js"></script>
 </head>
 <body>
     
@@ -108,7 +109,9 @@
             <div class="folium-map" id="map_7010a44f6ac2025090f0fe07508ed485" ></div>
         
 <div id="topUiWrap">
-<div id="mapTitleBox"><b>전국 탐조지도</b><br><span>최종 업데이트: 2026.10.31<span class="titleDetail"> · 신규 11곳 추가</span> · <span id="mapTitleSiteCount">240</span>개 권역</span><br><button type="button" class="copyright" aria-haspopup="dialog" aria-controls="copyrightDialog">© 2026 들뫼생태연구회</button></div>
+<div id="mapTitleBox"><b>전국 탐조지도</b><br><span>최종 업데이트: 2026.10.31<span class="titleDetail"> · 신규 11곳 추가</span> · <span id="mapTitleSiteCount">240</span>개 권역</span><br><button type="button" class="copyright" aria-haspopup="dialog" aria-controls="copyrightDialog">© 2026 들뫼생태연구회</button>
+<a class="birdmapCafeLink" href="https://cafe.naver.com/withbirds" target="_blank" rel="noopener noreferrer">들뫼생태연구회</a>
+</div>
 <div id="topBtnRow">
 <button id="togglePanelBtn" type="button" aria-expanded="false" aria-controls="birdmapPanel" onclick="toggleBirdmapPanel()">☰ 필터 열기</button>
 <button id="noticeToggleBtn" onclick="toggleNoticePanel()">📢 지금 볼 만한 탐조 이슈 <span id="noticeBadge">0</span></button>
@@ -120,6 +123,16 @@
 <button id="copyrightMenuBtn" type="button" aria-haspopup="dialog" aria-controls="copyrightDialog">저작권 및 이용 안내</button>
 </div>
 </div>
+<dialog id="birdmapEntryDialog" aria-labelledby="birdmapEntryTitle" aria-describedby="birdmapEntryPurpose birdmapEntryInvitation">
+  <h2 id="birdmapEntryTitle">전국탐조지도</h2>
+  <p class="birdmapEntryCafe">들뫼생태연구회</p>
+  <p id="birdmapEntryPurpose">전국탐조지도는 들뫼생태연구회 회원들의 탐조 활동과 조류 관찰 기록의 공유를 위해 제작되었습니다.</p>
+  <p id="birdmapEntryInvitation">들뫼생태연구회에서 다양한 탐조 소식과 회원들의 관찰 기록을 만나보세요.</p>
+  <form method="dialog" class="birdmapEntryActions">
+    <a href="https://cafe.naver.com/withbirds" target="_blank" rel="noopener noreferrer">들뫼생태연구회 방문하기</a>
+    <button type="submit" autofocus>전국탐조지도 계속 이용하기</button>
+  </form>
+</dialog>
 <div id="reportPickPanel" role="region" aria-label="제보 위치 선택">
   <strong>제보 위치 선택</strong>
   <div id="reportPickStatus" role="status" aria-live="polite"></div>
@@ -344,13 +357,28 @@
 /* eBird 버튼 비노출 실험(임시): 복원 시 아래 한 줄과 SHOW_EBIRD_BUTTON 플래그를 함께 되돌릴 것 */
 a.ebird,.btn.ebird{display:none !important}
 .ksa{background:#fff3e0;color:#bf360c;border-color:#ef6c00}
-.share{background:#f3e8ff;color:#5B2C83;border-color:#9a6fc0;cursor:pointer;font:inherit;font-weight:bold}
-.shareBox{margin:0 0 8px}
-.shareBox .shareMsg{display:block;margin-top:4px;font-size:11px;color:#333}
-.shareBox .shareUrl{display:block;width:100%;margin-top:4px;padding:4px;font-size:11px;box-sizing:border-box}
 .cafe{font-weight:bold;color:#5B2C83;text-decoration:none}
 #mapTitleBox{position:fixed;top:10px;left:50px;z-index:9999;background:white;padding:10px 14px;border:2px solid #555;border-radius:6px;font-family:Arial,'Malgun Gothic',sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 #mapTitleBox span{font-size:12px}
+#mapTitleBox .birdmapCafeLink{position:absolute;top:0;left:calc(100% + 8px);display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:36px;padding:0 7px;border:1px solid #91ab98;border-radius:6px;background:#eef6ee;color:#224d33;font-size:12px;font-weight:bold;text-decoration:none;white-space:nowrap}
+#mapTitleBox .birdmapCafeLink:hover{background:#dceee0;text-decoration:underline}
+#mapTitleBox .birdmapCafeLink:focus-visible,#birdmapEntryDialog :is(a,button):focus-visible{outline:2px solid #175d96;outline-offset:2px}
+@media (max-width:700px),(hover:none) and (pointer:coarse) and (max-width:1023px) and (max-height:500px){
+  #mapTitleBox .birdmapCafeLink{left:auto;right:5px;top:50%;transform:translateY(-50%);min-height:44px;padding:0 5px;font-size:11px}
+}
+@media (max-width:375px){
+  #mapTitleBox .birdmapCafeLink{top:0;transform:none;min-height:28px}
+}
+#birdmapEntryDialog{box-sizing:border-box;width:min(510px,calc(100% - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:clamp(14px,4vw,26px);border:1px solid #91ab98;border-radius:12px;background:#fff;color:#203329;font:16px/1.55 Arial,'Malgun Gothic',sans-serif}
+#birdmapEntryDialog:not([open]){display:none}
+#birdmapEntryDialog::backdrop{background:rgba(20,37,28,.55)}
+#birdmapEntryDialog h2{margin:0 0 4px;font-size:clamp(22px,5vw,28px);line-height:1.2}
+#birdmapEntryDialog p{margin:0 0 10px}
+#birdmapEntryDialog .birdmapEntryCafe{margin:0 0 12px;color:#375d45;font-size:14px;font-weight:bold}
+.birdmapEntryActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.birdmapEntryActions :is(a,button){box-sizing:border-box;display:inline-flex;flex:1 1 auto;justify-content:center;align-items:center;min-height:44px;padding:6px 10px;border:1px solid #28583b;border-radius:7px;font:inherit;font-size:14px;font-weight:bold;text-align:center;text-decoration:none}
+.birdmapEntryActions a{background:#28583b;color:#fff}
+.birdmapEntryActions button{background:#fff;color:#224d33;cursor:pointer}
 /* 저작권 안내: PC는 제목 상자의 저작권 줄(링크), 모바일은 탐조 메뉴 항목(assets/birdmap-basemap.css)에서 가운데 안내창을 연다. */
 #mapTitleBox .copyright{display:block;margin:2px 0 0;padding:0;border:0;background:none;font:11px/1.4 Arial,'Malgun Gothic',sans-serif;color:#595959;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 #copyrightMenuBtn{display:none}
@@ -3244,53 +3272,6 @@ function showYubudoAccessMap(){
   map.fitBounds(points.map(function(p){return [Number(p.lat),Number(p.lon)];}),{padding:[70,70],maxZoom:14});
   return false;
 }
-/* 탐조지 공유 링크(?site=<ID>). 팝업 버튼은 v23ButtonsFromLegacy 한 곳에서만 만든다. */
-function birdmapShareUrl(site){
-  /* 미리보기 수집기가 읽을 수 있는 탐조지별 정적 페이지를 복사한다.
-     기존 ?site=<ID> 주소도 계속 동작하므로 이미 공유된 링크는 그대로 열린다. */
-  var base=location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/,'');
-  return base+'share/'+encodeURIComponent(site.id)+'/';
-}
-function birdmapLegacyCopy(text){
-  try{
-    var area=document.createElement('textarea');
-    area.value=text;
-    area.setAttribute('readonly','readonly');
-    area.style.cssText='position:fixed;top:-1000px;left:0;opacity:0';
-    document.body.appendChild(area);
-    area.select();
-    var done=document.execCommand('copy');
-    document.body.removeChild(area);
-    return done===true;
-  }catch(e){return false;}
-}
-/* 실제로 복사됐을 때만 성공을 알리고, 실패하면 주소를 직접 선택해 복사할 수 있게 보여 준다. */
-function birdmapShareResult(button,url,copied){
-  var box=button.parentNode;
-  if(!box)return;
-  var note=box.querySelector('.shareMsg');
-  if(!note){note=document.createElement('div');note.className='shareMsg';box.appendChild(note);}
-  note.textContent=copied?'링크가 복사되었습니다':'복사하지 못했습니다. 아래 주소를 직접 선택해 복사하세요.';
-  var field=box.querySelector('.shareUrl');
-  if(copied){if(field)box.removeChild(field);return;}
-  if(!field){field=document.createElement('input');field.className='shareUrl';field.type='text';field.setAttribute('readonly','readonly');box.appendChild(field);}
-  field.value=url;
-  field.focus();
-  field.select();
-  if(field.setSelectionRange)field.setSelectionRange(0,url.length);
-}
-function copyShareLink(button,id){
-  var site=siteData.find(function(s){return String(s.id)===String(id);});
-  if(!site)return false;
-  var url=birdmapShareUrl(site);
-  function done(copied){birdmapShareResult(button,url,copied);}
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(url).then(function(){done(true);},function(){done(birdmapLegacyCopy(url));});
-  }else{
-    done(birdmapLegacyCopy(url));
-  }
-  return false;
-}
 /* 공유 링크로 들어오면 필터를 초기화하지 않고 그 탐조지만 지도에 올려 팝업을 연다. */
 function openSharedSiteFromUrl(){
   var raw=new URLSearchParams(location.search).get('site');
@@ -3347,7 +3328,6 @@ function v23ButtonsFromLegacy(source,site){
     +link('a.windy','btn windy','🌬️ Windy',site.windyUrl||'https://www.windy.com/'+site.lat+'/'+site.lon+'?'+site.lat+','+site.lon+',10',true)
     +link('a.ksa','btn ksa','🚢 KSA 섬여객선 예매',site.ksaUrl||'https://island.theksa.co.kr',site.island)
     +'</div>'
-    +'<div class="shareBox"><button type="button" class="btn share" onclick="return copyShareLink(this,&#39;'+escapeHtml(String(site.id).replace(/[^0-9A-Za-z_-]/g,''))+'&#39;)">🔗 공유 링크 복사</button></div>'
     +(isGukhwado?'<div class="smallText">국화도는 카카오맵 섬 직행 길찾기가 제한될 수 있어 장고항 기준으로 안내합니다.<br>배편은 현장 운항 정보를 확인하세요.</div>':'');
 }
 /* 다른 탐조지 팝업과 같이 문자열이 아니라 요소를 돌려준다.

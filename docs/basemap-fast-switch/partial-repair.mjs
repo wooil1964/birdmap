@@ -96,6 +96,8 @@ class Browser {
     if (touch) await this.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
     await this.send('Page.addScriptToEvaluateOnNewDocument', { source: CONFIG + "window.__repairLog=[];var off=0;window.performance.now=()=>Date.now()+off;window.Math.random=()=>0;var nt=setTimeout;window.setTimeout=(f,ms,...a)=>ms>15000?nt(()=>{off+=ms-ms/50;f(...a)},ms/50):nt(f,ms,...a);"+ "try{localStorage.setItem('birdmap.basemap.preference','satellite')}catch(e){}" }, sessionId);
     const evaluate = async expression => { const { result, exceptionDetails } = await this.send('Runtime.evaluate', { expression: /^m\./.test(expression)?expression+";void 0":expression, returnByValue: true, awaitPromise: true }, sessionId); if (exceptionDetails) throw Error(exceptionDetails.text); return result.value; };
+    // 접속 안내(assets/birdmap-entry.js)는 이 시험 범위 밖: 같은 탭에서 이미 본 것으로 두고 주소는 그대로 연다(전용 시험: test_birdmap_entry_browser.mjs).
+    await this.send('Page.addScriptToEvaluateOnNewDocument', { source: "try{sessionStorage.setItem('birdmap.cafeIntroSeen','1')}catch(e){}" }, sessionId);
     await this.send('Page.navigate', { url: PAGE }, sessionId);
     for (let i = 0; i < 100 && !(await evaluate("typeof birdmapBasemap!=='undefined'&&!!birdmapBasemap").catch(() => false)); i++) await sleep(200);
     return { sessionId, evaluate, log, exceptions, consoleErrors, close: async () => { this.listeners = this.listeners.filter(l => l !== listener); await this.send('Target.closeTarget', { targetId }); } };
