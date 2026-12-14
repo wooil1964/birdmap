@@ -1,0 +1,37 @@
+name: Diagnose KHOA from runner (P1 2-A-1)
+
+# One-shot, read-only connectivity diagnosis. Runs only on the first push that CREATES
+# this diagnostics branch (first attempt). No schedule, no dispatch, no retries.
+on:
+  push:
+    branches:
+      - diagnostics/khoa-p1-2a-20261214
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diagnose-khoa-p1-2a-20261214
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    if: >-
+      github.repository == 'wooil1964/birdmap' &&
+      github.ref == 'refs/heads/diagnostics/khoa-p1-2a-20261214' &&
+      github.event.created == true &&
+      github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout (script only, no credentials kept)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/diagnose_khoa.py
+          sparse-checkout-cone-mode: false
+
+      - name: Diagnose KHOA connectivity
+        env:
+          KHOA_API_KEY: ${{ secrets.KHOA_API_KEY }}
+        run: python3 -I .github/scripts/diagnose_khoa.py
