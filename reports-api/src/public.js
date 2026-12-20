@@ -1,5 +1,6 @@
 import { reportWithdrawalEnabled, submissionProof, withdrawReport, withdrawalBrake, withdrawnAnchorColumn, keepDependentMapReports } from './report-withdrawal.js';
 import { strictWriterDb } from './writer-fence.js';
+import { memberChannel } from './member-channel.js';
 // 공개 제보 접수 Worker.
 // - POST /reports              로그인 없이 누구나 제보한다. 항상 status='pending' 으로만 들어간다.
 // - GET  /reports/approved     승인된 제보의 종과 공개 좌표만 내보낸다(붉은 점).
@@ -116,17 +117,18 @@ async function enforceRateLimit(db, hash, now) {
   }
 }
 
-async function handleCanonicalSubmit(request,env,ctx) {
+async function handleCanonicalSubmit(request,env,ctx,member=null) {
   const binding=database(env),db=applicationDb(binding);
   const body=await readJsonBody(request),{report,input}=quickInput(body);
   const proofHash=await submissionProof(body,env);
   const saved=await replayQuick(db,body.request_id,input,env,proofHash);
   if(saved)return reportReceipt(request,env,{...saved,ownerWithdrawal:!!proofHash},201);
-  const now=new Date(),ip=request.headers.get('CF-Connecting-IP')||'';
-  const hash=await ipHash(ip,env.REPORT_IP_SALT);
+  const now=new Date(),ip=member?'':request.headers.get('CF-Connecting-IP')||'';
+  // R14: the member channel limits per member (an opaque reference from the member Worker), never per shared IP
+  const hash=await ipHash(member?'member:'+member.ref:ip,env.REPORT_IP_SALT);
   try {
     await enforceRateLimit(db,hash,now);
-    await verifyTurnstile(body.turnstileToken,ip,env.TURNSTILE_SECRET_KEY,(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(8000)}),body.request_id);
+    if(!member)await verifyTurnstile(body.turnstileToken,ip,env.TURNSTILE_SECRET_KEY,(url,options)=>fetch(url,{...options,signal:AbortSignal.timeout(8000)}),body.request_id);
   } catch(error) {
     // A concurrent call may have committed while a single-use CAPTCHA was being verified.
     const committed=await replayQuick(db,body.request_id,input,env,proofHash);
@@ -136,7 +138,7 @@ async function handleCanonicalSubmit(request,env,ctx) {
   // 승인 전 공개는 자동 판정(일반종 허용 목록 등)을 통과한 경우뿐이다. 스위치가 꺼져 있으면 현행과 같다(전부 비공개).
   // 가림점은 접수 때 한 번 만들고, 자동 공개·승인 후 공개 모두 그 점만 쓴다.
   const id=body.request_id,hide=report.hideLocation,approx=hide?approximateCoordinate(report.lat,report.lon):{lat:report.lat,lon:report.lon};
-  const dedupe=await dedupeHash(report),tokenHash=await sha256Hex(body.turnstileToken);
+  const dedupe=await dedupeHash(report),tokenHash=await sha256Hex(member?'member:'+id:body.turnstileToken);
   // 판정 결과 하나로 접수증·reports·판정 기록을 함께 만든다(셋이 항상 같은 판정을 담는다).
   const build=auto=>{
     const open=!!auto?.eligible;
@@ -169,8 +171,9 @@ async function handleCanonicalSubmit(request,env,ctx) {
   return reportReceipt(request,env,{...result,ownerWithdrawal:!!proofHash},201);
 }
 
-async function handleSubmit(request, env, dual=false, ctx) {
-  if(dual)return handleCanonicalSubmit(request,env,ctx);
+async function handleSubmit(request, env, dual=false, ctx, member=null) {
+  if(dual)return handleCanonicalSubmit(request,env,ctx,member);
+  if(member)throw new WorkerError('MEMBER_CHANNEL_UNAVAILABLE','회원 제보 경로는 현재 쓰기 방식에서 쓸 수 없습니다.',503);
   const db = database(env);
   const now = new Date();
   const body = await readJsonBody(request);
@@ -416,7 +419,8 @@ async function handleMonthlyContributors(request, env, url) {
 export async function handleLegacyRequest(request, env, ctx) {
   try {
     if(request.method==='GET'&&new URL(request.url).pathname==='/_internal/reports-capability')return await internalCapability(request,env,'public');
-    if (!allowedOrigin(request, env)) {
+    const member = await memberChannel(request, env, new URL(request.url)); // R14
+    if (!member && !allowedOrigin(request, env)) {
       throw new WorkerError(
         "ORIGIN_NOT_ALLOWED",
         "Origin is not allowed",
@@ -503,7 +507,7 @@ export async function handleLegacyRequest(request, env, ctx) {
       return await handleStatus(request, env, status[1]);
     }
     if (request.method === "POST" && url.pathname === "/reports") {
-      return await handleSubmit(request, env, await assertWriteGate(env,'public'), ctx);
+      return await handleSubmit(request, env, await assertWriteGate(env,'public'), ctx, member);
     }
     if (
       url.pathname !== "/reports" &&
