@@ -182,7 +182,10 @@ export async function handleRequest(request, env) {
     if(request.method==="GET"&&url.pathname==="/admin/api/capabilities")return jsonResponse(request,env,{ok:true,...await capability(env,"admin")},200,{"Cache-Control":"no-store"});
 
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/admin")) {
-      return new Response(ADMIN_PAGE, {
+      // SITE_LIST_SOURCE=registry: the site picker reads this deployment's own registry (the `sites` table, the same ids the server
+      // validates against) instead of the public map page, so it keeps working whatever that page's address serves.
+      const page = env.SITE_LIST_SOURCE === 'registry' ? ADMIN_PAGE.replace("var SITE_LIST_URL='https://wooil1964.github.io/birdmap/index.html';", "var SITE_LIST_URL='/admin/api/site-list';") : ADMIN_PAGE;
+      return new Response(page, {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
@@ -190,6 +193,11 @@ export async function handleRequest(request, env) {
           "Referrer-Policy": "no-referrer",
         },
       });
+    }
+    if (request.method === 'GET' && url.pathname === '/admin/api/site-list') { // in the siteData form the picker already reads
+      const rows = (await database(env).prepare('SELECT site_id,site_name,lat,lon,source_record_json FROM sites WHERE retired_at IS NULL ORDER BY site_id').all()).results;
+      const list = rows.map(r => { let o = {}; try { o = JSON.parse(r.source_record_json); } catch {} return { ...o, id: String(r.site_id), name: r.site_name, lat: r.lat, lon: r.lon }; });
+      return new Response('var siteData = ' + JSON.stringify(list) + ';', { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
     }
     if (request.method === "GET" && url.pathname === "/admin/api/reports") {
       return await listReports(request, env, url);
