@@ -1,21 +1,21 @@
 {
-  "checkedAt": "2026-12-21 04:15 KST",
+  "checkedAt": "2026-12-21 06:41 KST",
   "today": "2026-12-21",
   "tideTodayDate": "2026-12-21",
   "tideTodayFresh": true,
   "tideTodayStatus": "ok",
   "tideTodaySiteCount": 104,
   "siteCount": 104,
-  "status": "partial_api_success",
-  "apiLiveWarning": true,
+  "status": "ok",
+  "apiLiveWarning": false,
   "targetSiteCount": 104,
   "linkedSiteCount": 104,
   "uniqueStationCount": 43,
   "metricsDate": "2026-12-21",
   "liveSuccessCount": 104,
-  "tomorrowLiveSuccessCount": 83,
-  "tomorrowReusedCount": 3,
-  "tomorrowUnavailableSiteCount": 18,
+  "tomorrowLiveSuccessCount": 104,
+  "tomorrowReusedCount": 0,
+  "tomorrowUnavailableSiteCount": 0,
   "liveSuccessStationCount": 43,
   "failedCount": 0,
   "fallbackCount": 0,
@@ -26,8 +26,8 @@
   "staleSites": [],
   "monthFallbackCount": 0,
   "timeoutCount": 0,
-  "apiRequestCount": 43,
-  "requestedStationDateCount": 43,
+  "apiRequestCount": 6,
+  "requestedStationDateCount": 6,
   "retryCount": 0,
   "budgetSkippedRequestCount": 0,
   "noStationCount": 0,
@@ -214,7 +214,7 @@
   "tomorrowDateMatches": true,
   "dailyDateMismatchSiteIds": [],
   "tomorrowDateMismatchSiteIds": [],
-  "tideMonthGeneratedAt": "2026-12-20 06:23 KST",
+  "tideMonthGeneratedAt": "2026-12-21 06:40 KST",
   "tideMonthStatus": "partial",
   "tideMonthTargetCount": 28,
   "dailyOnlySiteIds": [
@@ -299,58 +299,13 @@
   "sitesWithoutTodayFallback": [],
   "monthStaleEntries": [
     {
-      "siteId": "9",
-      "name": "동검도",
-      "date": "2027-01-11",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "107",
-      "name": "매향리",
-      "date": "2026-12-27",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "107",
-      "name": "매향리",
-      "date": "2027-01-11",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "12",
-      "name": "시화호 대부도",
-      "date": "2026-12-27",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
       "siteId": "12",
       "name": "시화호 대부도",
       "date": "2027-01-11",
       "error": "RemoteDisconnected",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "156",
-      "name": "국화도",
-      "date": "2026-12-27",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
+      "refreshedAt": "2026-12-21 06:40 KST"
     },
     {
       "siteId": "156",
@@ -359,7 +314,7 @@
       "error": "RemoteDisconnected",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
+      "refreshedAt": "2026-12-21 06:40 KST"
     },
     {
       "siteId": "156",
@@ -368,25 +323,7 @@
       "error": "RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "14",
-      "name": "아산만 삽교호",
-      "date": "2026-12-27",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "14",
-      "name": "아산만 삽교호",
-      "date": "2027-01-01",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-10 16:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
+      "refreshedAt": "2026-12-21 06:40 KST"
     },
     {
       "siteId": "14",
@@ -395,241 +332,25 @@
       "error": "RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
+      "refreshedAt": "2026-12-21 06:40 KST"
+    },
+    {
+      "siteId": "14",
+      "name": "아산만 삽교호",
+      "date": "2027-01-20",
+      "error": "RemoteDisconnected",
+      "fallbackSource": "none",
+      "generatedAt": "",
+      "refreshedAt": "2026-12-21 06:40 KST"
     },
     {
       "siteId": "17",
       "name": "태안 해안",
-      "date": "2027-01-19",
+      "date": "2027-01-20",
       "error": "RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "122",
-      "name": "송림갯벌",
-      "date": "2027-01-03",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-11 18:16 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "122",
-      "name": "송림갯벌",
-      "date": "2027-01-19",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "19",
-      "name": "유부도",
-      "date": "2027-01-03",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-11 18:16 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "19",
-      "name": "유부도",
-      "date": "2027-01-19",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "146",
-      "name": "수라갯벌",
-      "date": "2027-01-03",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-11 18:16 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "146",
-      "name": "수라갯벌",
-      "date": "2027-01-19",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "20",
-      "name": "새만금",
-      "date": "2027-01-03",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-11 18:16 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "20",
-      "name": "새만금",
-      "date": "2027-01-19",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "21",
-      "name": "동진강 만경강",
-      "date": "2027-01-03",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-11 18:16 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "21",
-      "name": "동진강 만경강",
-      "date": "2027-01-19",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "22",
-      "name": "고창갯벌",
-      "date": "2027-01-19",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "96",
-      "name": "함평만",
-      "date": "2027-01-19",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "95",
-      "name": "무안갯벌",
-      "date": "2027-01-19",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "68",
-      "name": "증도 지도갯벌",
-      "date": "2027-01-19",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "99",
-      "name": "진도 해안",
-      "date": "2027-01-01",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-11 18:16 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "99",
-      "name": "진도 해안",
-      "date": "2027-01-19",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "26",
-      "name": "여자만",
-      "date": "2026-12-20",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "25",
-      "name": "순천만",
-      "date": "2026-12-20",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "71",
-      "name": "보성 벌교갯벌",
-      "date": "2026-12-20",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "72",
-      "name": "남해 창선 강진만",
-      "date": "2026-12-20",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "76",
-      "name": "다대포 몰운대",
-      "date": "2026-12-20",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "27",
-      "name": "낙동강",
-      "date": "2026-12-20",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "75",
-      "name": "부산 오륙도 이기대",
-      "date": "2026-12-20",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "43",
-      "name": "경포호",
-      "date": "2026-12-20",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
-    },
-    {
-      "siteId": "188",
-      "name": "이천항",
-      "date": "2026-12-20",
-      "error": "RemoteDisconnected",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-12 18:40 KST",
-      "refreshedAt": "2026-12-20 06:23 KST"
+      "refreshedAt": "2026-12-21 06:40 KST"
     }
   ]
 }
