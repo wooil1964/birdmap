@@ -1,7 +1,7 @@
 {
   "date": "2026-12-23",
   "tomorrowDate": "2026-12-24",
-  "updated": "2026-12-23 05:47 KST",
+  "updated": "2026-12-23 08:11 KST",
   "source": "KHOA Tide Forecast OpenAPI",
   "status": "ok",
   "targetSiteCount": 104,
@@ -199,12 +199,12 @@
       "reason": "신규 등록 초안(2026-10-31). 관측소 코드는 공식 목록과 일치. 2026-10-31 15:58 KST 수동 API 확인(10/31·11/1) 통과 기록이 별도 검토 자료에 있으나 workflow 저장 응답으로 기록되지 않았다. 탐조지-관측소 현장 적합성은 검토 전."
     }
   ],
-  "tomorrowSuccessCount": 97,
-  "tomorrowFailedCount": 17,
-  "tomorrowLiveSuccessCount": 87,
-  "tomorrowReusedCount": 10,
-  "tomorrowFallbackCount": 10,
-  "tomorrowStatus": "partial",
+  "tomorrowSuccessCount": 104,
+  "tomorrowFailedCount": 0,
+  "tomorrowLiveSuccessCount": 104,
+  "tomorrowReusedCount": 87,
+  "tomorrowFallbackCount": 0,
+  "tomorrowStatus": "ok",
   "sites": {
     "1": {
       "name": "어청도",
@@ -220,9 +220,9 @@
       "lowTideLevel": "22.0, 100.0",
       "highTide": "01:50, 14:39",
       "highTideLevel": "455.0, 570.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "어청도",
         "stationName": "어청도",
@@ -237,7 +237,9 @@
         "lowTideLevel": "-3.0, 83.0",
         "highTide": "02:41, 15:28",
         "highTideLevel": "472.0, 595.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "2": {
@@ -254,9 +256,9 @@
       "lowTideLevel": "22.0, 100.0",
       "highTide": "01:50, 14:39",
       "highTideLevel": "455.0, 570.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "외연도",
         "stationName": "어청도",
@@ -271,7 +273,9 @@
         "lowTideLevel": "-3.0, 83.0",
         "highTide": "02:41, 15:28",
         "highTideLevel": "472.0, 595.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "101": {
@@ -288,9 +292,9 @@
       "lowTideLevel": "22.0, 100.0",
       "highTide": "01:50, 14:39",
       "highTideLevel": "455.0, 570.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "어청도",
         "stationName": "어청도",
@@ -305,7 +309,9 @@
         "lowTideLevel": "-3.0, 83.0",
         "highTide": "02:41, 15:28",
         "highTideLevel": "472.0, 595.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "102": {
@@ -322,9 +328,9 @@
       "lowTideLevel": "22.0, 100.0",
       "highTide": "01:50, 14:39",
       "highTideLevel": "455.0, 570.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "어청도",
         "stationName": "어청도",
@@ -339,7 +345,9 @@
         "lowTideLevel": "-3.0, 83.0",
         "highTide": "02:41, 15:28",
         "highTideLevel": "472.0, 595.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "103": {
@@ -356,9 +364,9 @@
       "lowTideLevel": "22.0, 100.0",
       "highTide": "01:50, 14:39",
       "highTideLevel": "455.0, 570.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "어청도",
         "stationName": "어청도",
@@ -373,7 +381,9 @@
         "lowTideLevel": "-3.0, 83.0",
         "highTide": "02:41, 15:28",
         "highTideLevel": "472.0, 595.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "104": {
@@ -390,9 +400,9 @@
       "lowTideLevel": "22.0, 100.0",
       "highTide": "01:50, 14:39",
       "highTideLevel": "455.0, 570.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "외연도",
         "stationName": "어청도",
@@ -407,7 +417,9 @@
         "lowTideLevel": "-3.0, 83.0",
         "highTide": "02:41, 15:28",
         "highTideLevel": "472.0, 595.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "105": {
@@ -424,9 +436,9 @@
       "lowTideLevel": "22.0, 100.0",
       "highTide": "01:50, 14:39",
       "highTideLevel": "455.0, 570.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "외연도",
         "stationName": "어청도",
@@ -441,7 +453,9 @@
         "lowTideLevel": "-3.0, 83.0",
         "highTide": "02:41, 15:28",
         "highTideLevel": "472.0, 595.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "106": {
@@ -458,9 +472,9 @@
       "lowTideLevel": "22.0, 100.0",
       "highTide": "01:50, 14:39",
       "highTideLevel": "455.0, 570.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "외연도",
         "stationName": "어청도",
@@ -475,7 +489,9 @@
         "lowTideLevel": "-3.0, 83.0",
         "highTide": "02:41, 15:28",
         "highTideLevel": "472.0, 595.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "3": {
@@ -492,9 +508,9 @@
       "lowTideLevel": "45.0, 140.0",
       "highTide": "03:18, 16:05",
       "highTideLevel": "571.0, 711.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "굴업도",
         "stationName": "굴업도",
@@ -509,7 +525,9 @@
         "lowTideLevel": "15.0, 119.0",
         "highTide": "04:12, 16:57",
         "highTideLevel": "592.0, 738.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "4": {
@@ -526,9 +544,9 @@
       "lowTideLevel": "45.0, 140.0",
       "highTide": "03:18, 16:05",
       "highTideLevel": "571.0, 711.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "백령도",
         "stationName": "굴업도",
@@ -543,7 +561,9 @@
         "lowTideLevel": "15.0, 119.0",
         "highTide": "04:12, 16:57",
         "highTideLevel": "592.0, 738.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "5": {
@@ -560,9 +580,9 @@
       "lowTideLevel": "45.0, 140.0",
       "highTide": "03:18, 16:05",
       "highTideLevel": "571.0, 711.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "대청도",
         "stationName": "굴업도",
@@ -577,7 +597,9 @@
         "lowTideLevel": "15.0, 119.0",
         "highTide": "04:12, 16:57",
         "highTideLevel": "592.0, 738.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "6": {
@@ -594,9 +616,9 @@
       "lowTideLevel": "45.0, 140.0",
       "highTide": "03:18, 16:05",
       "highTideLevel": "571.0, 711.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "연평도",
         "stationName": "굴업도",
@@ -611,7 +633,9 @@
         "lowTideLevel": "15.0, 119.0",
         "highTide": "04:12, 16:57",
         "highTideLevel": "592.0, 738.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "100": {
@@ -628,9 +652,9 @@
       "lowTideLevel": "45.0, 140.0",
       "highTide": "03:18, 16:05",
       "highTideLevel": "571.0, 711.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "백아도 덕적군도",
         "stationName": "굴업도",
@@ -645,7 +669,9 @@
         "lowTideLevel": "15.0, 119.0",
         "highTide": "04:12, 16:57",
         "highTideLevel": "592.0, 738.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "110": {
@@ -662,9 +688,9 @@
       "lowTideLevel": "45.0, 140.0",
       "highTide": "03:18, 16:05",
       "highTideLevel": "571.0, 711.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "소청도예동마을",
         "stationName": "굴업도",
@@ -679,7 +705,9 @@
         "lowTideLevel": "15.0, 119.0",
         "highTide": "04:12, 16:57",
         "highTideLevel": "592.0, 738.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "111": {
@@ -696,9 +724,9 @@
       "lowTideLevel": "45.0, 140.0",
       "highTide": "03:18, 16:05",
       "highTideLevel": "571.0, 711.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "소청도등대",
         "stationName": "굴업도",
@@ -713,7 +741,9 @@
         "lowTideLevel": "15.0, 119.0",
         "highTide": "04:12, 16:57",
         "highTideLevel": "592.0, 738.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "117": {
@@ -730,9 +760,9 @@
       "lowTideLevel": "45.0, 140.0",
       "highTide": "03:18, 16:05",
       "highTideLevel": "571.0, 711.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "백령도",
         "stationName": "굴업도",
@@ -747,7 +777,9 @@
         "lowTideLevel": "15.0, 119.0",
         "highTide": "04:12, 16:57",
         "highTideLevel": "592.0, 738.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "118": {
@@ -764,9 +796,9 @@
       "lowTideLevel": "45.0, 140.0",
       "highTide": "03:18, 16:05",
       "highTideLevel": "571.0, 711.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "백령도",
         "stationName": "굴업도",
@@ -781,7 +813,9 @@
         "lowTideLevel": "15.0, 119.0",
         "highTide": "04:12, 16:57",
         "highTideLevel": "592.0, 738.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "119": {
@@ -798,9 +832,9 @@
       "lowTideLevel": "45.0, 140.0",
       "highTide": "03:18, 16:05",
       "highTideLevel": "571.0, 711.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "백령도",
         "stationName": "굴업도",
@@ -815,7 +849,9 @@
         "lowTideLevel": "15.0, 119.0",
         "highTide": "04:12, 16:57",
         "highTideLevel": "592.0, 738.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "8": {
@@ -832,9 +868,9 @@
       "lowTideLevel": "61.0",
       "highTide": "04:53, 17:30",
       "highTideLevel": "537.0, 677.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "석모도",
         "stationName": "강화대교",
@@ -849,7 +885,9 @@
         "lowTideLevel": "124.0, 58.0",
         "highTide": "05:45, 18:19",
         "highTideLevel": "561.0, 702.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "37": {
@@ -866,9 +904,9 @@
       "lowTideLevel": "61.0",
       "highTide": "04:53, 17:30",
       "highTideLevel": "537.0, 677.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "공릉천",
         "stationName": "강화대교",
@@ -883,7 +921,9 @@
         "lowTideLevel": "124.0, 58.0",
         "highTide": "05:45, 18:19",
         "highTideLevel": "561.0, 702.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "7": {
@@ -900,9 +940,9 @@
       "lowTideLevel": "61.0",
       "highTide": "04:53, 17:30",
       "highTideLevel": "537.0, 677.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "교동도",
         "stationName": "강화대교",
@@ -917,7 +957,9 @@
         "lowTideLevel": "124.0, 58.0",
         "highTide": "05:45, 18:19",
         "highTideLevel": "561.0, 702.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "9": {
@@ -934,9 +976,9 @@
       "lowTideLevel": "50.0, 148.0",
       "highTide": "03:44, 16:26",
       "highTideLevel": "730.0, 876.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "동검도",
         "stationName": "영종대교",
@@ -951,7 +993,9 @@
         "lowTideLevel": "13.0, 118.0",
         "highTide": "04:40, 17:18",
         "highTideLevel": "758.0, 908.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "10": {
@@ -968,9 +1012,9 @@
       "lowTideLevel": "50.0, 148.0",
       "highTide": "03:44, 16:26",
       "highTideLevel": "730.0, 876.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "강화도",
         "stationName": "영종대교",
@@ -985,7 +1029,9 @@
         "lowTideLevel": "13.0, 118.0",
         "highTide": "04:40, 17:18",
         "highTideLevel": "758.0, 908.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "11": {
@@ -1002,9 +1048,9 @@
       "lowTideLevel": "50.0, 137.0",
       "highTide": "03:31, 16:11",
       "highTideLevel": "682.0, 828.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "영종도",
         "stationName": "소무의도",
@@ -1019,7 +1065,9 @@
         "lowTideLevel": "14.0, 111.0",
         "highTide": "04:25, 17:03",
         "highTideLevel": "708.0, 857.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "12": {
@@ -1036,9 +1084,9 @@
       "lowTideLevel": "53.0, 148.0",
       "highTide": "03:29, 16:10",
       "highTideLevel": "696.0, 844.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "시화호 대부도",
         "stationName": "인천송도",
@@ -1053,7 +1101,9 @@
         "lowTideLevel": "19.0, 121.0",
         "highTide": "04:23, 17:02",
         "highTideLevel": "722.0, 873.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "14": {
@@ -1070,9 +1120,9 @@
       "lowTideLevel": "69.0, 171.0",
       "highTide": "03:20, 16:01",
       "highTideLevel": "741.0, 880.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "아산만 삽교호",
         "stationName": "평택",
@@ -1087,7 +1137,9 @@
         "lowTideLevel": "32.0, 141.0",
         "highTide": "04:15, 16:54",
         "highTideLevel": "769.0, 909.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "13": {
@@ -1104,9 +1156,9 @@
       "lowTideLevel": "69.0, 171.0",
       "highTide": "03:20, 16:01",
       "highTideLevel": "741.0, 880.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "화옹호",
         "stationName": "평택",
@@ -1121,7 +1173,9 @@
         "lowTideLevel": "32.0, 141.0",
         "highTide": "04:15, 16:54",
         "highTideLevel": "769.0, 909.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "17": {
@@ -1138,9 +1192,9 @@
       "lowTideLevel": "38.0, 132.0",
       "highTide": "02:25, 15:17",
       "highTideLevel": "525.0, 654.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "태안 해안",
         "stationName": "안흥",
@@ -1155,7 +1209,9 @@
         "lowTideLevel": "12.0, 112.0",
         "highTide": "03:18, 16:07",
         "highTideLevel": "543.0, 678.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "114": {
@@ -1172,9 +1228,9 @@
       "lowTideLevel": "38.0, 132.0",
       "highTide": "02:25, 15:17",
       "highTideLevel": "525.0, 654.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "마도",
         "stationName": "안흥",
@@ -1189,7 +1245,9 @@
         "lowTideLevel": "12.0, 112.0",
         "highTide": "03:18, 16:07",
         "highTideLevel": "543.0, 678.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "115": {
@@ -1206,9 +1264,9 @@
       "lowTideLevel": "38.0, 132.0",
       "highTide": "02:25, 15:17",
       "highTideLevel": "525.0, 654.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "가의도",
         "stationName": "안흥",
@@ -1223,7 +1281,9 @@
         "lowTideLevel": "12.0, 112.0",
         "highTide": "03:18, 16:07",
         "highTideLevel": "543.0, 678.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "18": {
@@ -1240,9 +1300,9 @@
       "lowTideLevel": "43.0, 117.0",
       "highTide": "01:45, 14:33",
       "highTideLevel": "538.0, 666.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "금강호 금강하구",
         "stationName": "군산",
@@ -1257,7 +1317,9 @@
         "lowTideLevel": "15.0, 97.0",
         "highTide": "02:37, 15:23",
         "highTideLevel": "560.0, 692.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "19": {
@@ -1274,9 +1336,9 @@
       "lowTideLevel": "43.0, 117.0",
       "highTide": "01:45, 14:33",
       "highTideLevel": "538.0, 666.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "유부도",
         "stationName": "군산외항",
@@ -1291,7 +1353,9 @@
         "lowTideLevel": "15.0, 97.0",
         "highTide": "02:37, 15:23",
         "highTideLevel": "560.0, 692.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "20": {
@@ -1308,9 +1372,9 @@
       "lowTideLevel": "43.0, 117.0",
       "highTide": "01:45, 14:33",
       "highTideLevel": "538.0, 666.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "새만금",
         "stationName": "군산",
@@ -1325,7 +1389,9 @@
         "lowTideLevel": "15.0, 97.0",
         "highTide": "02:37, 15:23",
         "highTideLevel": "560.0, 692.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "146": {
@@ -1342,9 +1408,9 @@
       "lowTideLevel": "43.0, 117.0",
       "highTide": "01:45, 14:33",
       "highTideLevel": "538.0, 666.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "수라갯벌",
         "stationName": "군산",
@@ -1359,7 +1425,9 @@
         "lowTideLevel": "15.0, 97.0",
         "highTide": "02:37, 15:23",
         "highTideLevel": "560.0, 692.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "21": {
@@ -1376,9 +1444,9 @@
       "lowTideLevel": "42.0, 115.0",
       "highTide": "01:49, 14:35",
       "highTideLevel": "567.0, 689.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "동진강 만경강",
         "stationName": "장항",
@@ -1393,7 +1461,9 @@
         "lowTideLevel": "16.0, 94.0",
         "highTide": "02:41, 15:26",
         "highTideLevel": "586.0, 716.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "122": {
@@ -1410,9 +1480,9 @@
       "lowTideLevel": "42.0, 115.0",
       "highTide": "01:49, 14:35",
       "highTideLevel": "567.0, 689.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "송림갯벌",
         "stationName": "장항",
@@ -1427,7 +1497,9 @@
         "lowTideLevel": "16.0, 94.0",
         "highTide": "02:41, 15:26",
         "highTideLevel": "586.0, 716.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "193": {
@@ -1444,9 +1516,9 @@
       "lowTideLevel": "42.0, 115.0",
       "highTide": "01:49, 14:35",
       "highTideLevel": "567.0, 689.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "월포리해변",
         "stationName": "장항",
@@ -1461,7 +1533,9 @@
         "lowTideLevel": "16.0, 94.0",
         "highTide": "02:41, 15:26",
         "highTideLevel": "586.0, 716.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "22": {
@@ -1478,9 +1552,9 @@
       "lowTideLevel": "44.0, 122.0",
       "highTide": "01:24, 14:09",
       "highTideLevel": "515.0, 640.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "고창갯벌",
         "stationName": "영광",
@@ -1495,7 +1569,9 @@
         "lowTideLevel": "18.0, 104.0",
         "highTide": "02:15, 14:58",
         "highTideLevel": "535.0, 666.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "126": {
@@ -1512,9 +1588,9 @@
       "lowTideLevel": "44.0, 122.0",
       "highTide": "01:24, 14:09",
       "highTideLevel": "515.0, 640.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "해리천습지",
         "stationName": "영광",
@@ -1529,7 +1605,9 @@
         "lowTideLevel": "18.0, 104.0",
         "highTide": "02:15, 14:58",
         "highTideLevel": "535.0, 666.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "25": {
@@ -1546,9 +1624,9 @@
       "lowTideLevel": "10.0, 61.0",
       "highTide": "09:01, 21:00",
       "highTideLevel": "362.0, 288.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "순천만",
         "stationName": "여호항",
@@ -1563,7 +1641,9 @@
         "lowTideLevel": "-9.0, 47.0",
         "highTide": "09:50, 21:51",
         "highTideLevel": "384.0, 299.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "26": {
@@ -1580,9 +1660,9 @@
       "lowTideLevel": "10.0, 61.0",
       "highTide": "09:01, 21:00",
       "highTideLevel": "362.0, 288.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "여자만",
         "stationName": "여호항",
@@ -1597,7 +1677,9 @@
         "lowTideLevel": "-9.0, 47.0",
         "highTide": "09:50, 21:51",
         "highTideLevel": "384.0, 299.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "71": {
@@ -1614,9 +1696,9 @@
       "lowTideLevel": "10.0, 61.0",
       "highTide": "09:01, 21:00",
       "highTideLevel": "362.0, 288.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "보성 벌교갯벌",
         "stationName": "여호항",
@@ -1631,7 +1713,9 @@
         "lowTideLevel": "-9.0, 47.0",
         "highTide": "09:50, 21:51",
         "highTideLevel": "384.0, 299.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "27": {
@@ -1648,33 +1732,24 @@
       "lowTideLevel": "6.0, 11.0",
       "highTide": "07:56, 20:00",
       "highTideLevel": "132.0, 114.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
+        "name": "낙동강",
+        "stationName": "다대포항",
+        "stationCode": "SO_1272",
         "date": "2026-12-24",
-        "highTide": "08:45, 20:51",
-        "highTideLevel": "141.0, 118.0",
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
         "lowTide": "02:01, 14:38",
         "lowTideLevel": "0.0, 4.0",
-        "stationCode": "SO_1272",
-        "generatedAt": "2026-12-17 09:09 KST",
-        "stale": true,
-        "refreshedAt": "2026-12-23 05:47 KST",
-        "cacheReused": true,
-        "cacheSource": "monthly_cache",
-        "stationName": "다대포항",
-        "name": "낙동강",
-        "fallbackSource": "tide_month",
-        "updated": "2026-12-17 09:09 KST",
-        "generationTimeUnknown": false,
-        "summary": "재사용 조석예보 자료입니다. 생성 시각과 출처를 확인하세요.",
-        "staleDaily": true,
-        "staleDailyDate": "2026-12-17",
-        "monthFallback": true,
-        "monthFallbackStale": true,
-        "monthlyGeneratedAt": "2026-12-17 09:09 KST",
-        "error": "RemoteDisconnected"
+        "highTide": "08:45, 20:51",
+        "highTideLevel": "141.0, 118.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "76": {
@@ -1691,33 +1766,24 @@
       "lowTideLevel": "6.0, 11.0",
       "highTide": "07:56, 20:00",
       "highTideLevel": "132.0, 114.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
+        "name": "다대포 몰운대",
+        "stationName": "다대포항",
+        "stationCode": "SO_1272",
         "date": "2026-12-24",
-        "highTide": "08:45, 20:51",
-        "highTideLevel": "141.0, 118.0",
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
         "lowTide": "02:01, 14:38",
         "lowTideLevel": "0.0, 4.0",
-        "stationCode": "SO_1272",
-        "generatedAt": "2026-12-17 09:09 KST",
-        "stale": true,
-        "refreshedAt": "2026-12-23 05:47 KST",
-        "cacheReused": true,
-        "cacheSource": "monthly_cache",
-        "stationName": "다대포항",
-        "name": "다대포 몰운대",
-        "fallbackSource": "tide_month",
-        "updated": "2026-12-17 09:09 KST",
-        "generationTimeUnknown": false,
-        "summary": "재사용 조석예보 자료입니다. 생성 시각과 출처를 확인하세요.",
-        "staleDaily": true,
-        "staleDailyDate": "2026-12-17",
-        "monthFallback": true,
-        "monthFallbackStale": true,
-        "monthlyGeneratedAt": "2026-12-17 09:09 KST",
-        "error": "RemoteDisconnected"
+        "highTide": "08:45, 20:51",
+        "highTideLevel": "141.0, 118.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "36": {
@@ -1734,9 +1800,9 @@
       "lowTideLevel": "59.0, 145.0",
       "highTide": "03:43, 16:24",
       "highTideLevel": "728.0, 870.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "한강 하구 장항습지",
         "stationName": "경인항",
@@ -1751,7 +1817,9 @@
         "lowTideLevel": "18.0, 116.0",
         "highTide": "04:37, 17:16",
         "highTideLevel": "759.0, 905.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "43": {
@@ -1768,9 +1836,9 @@
       "lowTideLevel": "-1.0, 21.0",
       "highTide": "00:52, 16:27",
       "highTideLevel": "31.0, 24.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "경포호",
         "stationName": "묵호",
@@ -1785,7 +1853,9 @@
         "lowTideLevel": "-2.0, 21.0",
         "highTide": "01:41, 17:17",
         "highTideLevel": "34.0, 24.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "54": {
@@ -1802,9 +1872,9 @@
       "lowTideLevel": "-1.0, 21.0",
       "highTide": "00:52, 16:27",
       "highTideLevel": "31.0, 24.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "어달항",
         "stationName": "묵호",
@@ -1819,7 +1889,9 @@
         "lowTideLevel": "-2.0, 21.0",
         "highTide": "01:41, 17:17",
         "highTideLevel": "34.0, 24.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "44": {
@@ -1836,33 +1908,24 @@
       "lowTideLevel": "-7.0, 15.0",
       "highTide": "00:49, 16:00",
       "highTideLevel": "27.0, 19.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
+        "name": "양양남대천",
+        "stationName": "속초",
+        "stationCode": "DT_0012",
         "date": "2026-12-24",
-        "highTide": "01:41, 16:47",
-        "highTideLevel": "29.0, 19.0",
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
         "lowTide": "09:32, 20:38",
         "lowTideLevel": "-10.0, 15.0",
-        "stationCode": "DT_0012",
-        "generatedAt": "2026-12-16 17:38 KST",
-        "stale": true,
-        "refreshedAt": "2026-12-23 05:47 KST",
-        "cacheReused": true,
-        "cacheSource": "monthly_cache",
-        "stationName": "속초",
-        "name": "양양남대천",
-        "fallbackSource": "tide_month",
-        "updated": "2026-12-16 17:38 KST",
-        "generationTimeUnknown": false,
-        "summary": "재사용 조석예보 자료입니다. 생성 시각과 출처를 확인하세요.",
-        "staleDaily": true,
-        "staleDailyDate": "2026-12-16",
-        "monthFallback": true,
-        "monthFallbackStale": true,
-        "monthlyGeneratedAt": "2026-12-16 17:38 KST",
-        "error": "RemoteDisconnected"
+        "highTide": "01:41, 16:47",
+        "highTideLevel": "29.0, 19.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "45": {
@@ -1879,33 +1942,24 @@
       "lowTideLevel": "-7.0, 15.0",
       "highTide": "00:49, 16:00",
       "highTideLevel": "27.0, 19.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
+        "name": "속초 영랑호 청초호",
+        "stationName": "속초",
+        "stationCode": "DT_0012",
         "date": "2026-12-24",
-        "highTide": "01:41, 16:47",
-        "highTideLevel": "29.0, 19.0",
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
         "lowTide": "09:32, 20:38",
         "lowTideLevel": "-10.0, 15.0",
-        "stationCode": "DT_0012",
-        "generatedAt": "2026-12-16 17:38 KST",
-        "stale": true,
-        "refreshedAt": "2026-12-23 05:47 KST",
-        "cacheReused": true,
-        "cacheSource": "monthly_cache",
-        "stationName": "속초",
-        "name": "속초 영랑호 청초호",
-        "fallbackSource": "tide_month",
-        "updated": "2026-12-16 17:38 KST",
-        "generationTimeUnknown": false,
-        "summary": "재사용 조석예보 자료입니다. 생성 시각과 출처를 확인하세요.",
-        "staleDaily": true,
-        "staleDailyDate": "2026-12-16",
-        "monthFallback": true,
-        "monthFallbackStale": true,
-        "monthlyGeneratedAt": "2026-12-16 17:38 KST",
-        "error": "RemoteDisconnected"
+        "highTide": "01:41, 16:47",
+        "highTideLevel": "29.0, 19.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "46": {
@@ -1922,33 +1976,24 @@
       "lowTideLevel": "-7.0, 15.0",
       "highTide": "00:49, 16:00",
       "highTideLevel": "27.0, 19.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
+        "name": "고성 화진포",
+        "stationName": "속초",
+        "stationCode": "DT_0012",
         "date": "2026-12-24",
-        "highTide": "01:41, 16:47",
-        "highTideLevel": "29.0, 19.0",
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
         "lowTide": "09:32, 20:38",
         "lowTideLevel": "-10.0, 15.0",
-        "stationCode": "DT_0012",
-        "generatedAt": "2026-12-16 17:38 KST",
-        "stale": true,
-        "refreshedAt": "2026-12-23 05:47 KST",
-        "cacheReused": true,
-        "cacheSource": "monthly_cache",
-        "stationName": "속초",
-        "name": "고성 화진포",
-        "fallbackSource": "tide_month",
-        "updated": "2026-12-16 17:38 KST",
-        "generationTimeUnknown": false,
-        "summary": "재사용 조석예보 자료입니다. 생성 시각과 출처를 확인하세요.",
-        "staleDaily": true,
-        "staleDailyDate": "2026-12-16",
-        "monthFallback": true,
-        "monthFallbackStale": true,
-        "monthlyGeneratedAt": "2026-12-16 17:38 KST",
-        "error": "RemoteDisconnected"
+        "highTide": "01:41, 16:47",
+        "highTideLevel": "29.0, 19.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "48": {
@@ -1965,33 +2010,24 @@
       "lowTideLevel": "-7.0, 15.0",
       "highTide": "00:49, 16:00",
       "highTideLevel": "27.0, 19.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
+        "name": "대진항",
+        "stationName": "속초",
+        "stationCode": "DT_0012",
         "date": "2026-12-24",
-        "highTide": "01:41, 16:47",
-        "highTideLevel": "29.0, 19.0",
+        "summary": "조석과 파고, 출항 공지를 함께 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
         "lowTide": "09:32, 20:38",
         "lowTideLevel": "-10.0, 15.0",
-        "stationCode": "DT_0012",
-        "generatedAt": "2026-12-16 17:38 KST",
-        "stale": true,
-        "refreshedAt": "2026-12-23 05:47 KST",
-        "cacheReused": true,
-        "cacheSource": "monthly_cache",
-        "stationName": "속초",
-        "name": "대진항",
-        "fallbackSource": "tide_month",
-        "updated": "2026-12-16 17:38 KST",
-        "generationTimeUnknown": false,
-        "summary": "재사용 조석예보 자료입니다. 생성 시각과 출처를 확인하세요.",
-        "staleDaily": true,
-        "staleDailyDate": "2026-12-16",
-        "monthFallback": true,
-        "monthFallbackStale": true,
-        "monthlyGeneratedAt": "2026-12-16 17:38 KST",
-        "error": "RemoteDisconnected"
+        "highTide": "01:41, 16:47",
+        "highTideLevel": "29.0, 19.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "53": {
@@ -2008,33 +2044,24 @@
       "lowTideLevel": "-7.0, 15.0",
       "highTide": "00:49, 16:00",
       "highTideLevel": "27.0, 19.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
+        "name": "주문진항",
+        "stationName": "속초",
+        "stationCode": "DT_0012",
         "date": "2026-12-24",
-        "highTide": "01:41, 16:47",
-        "highTideLevel": "29.0, 19.0",
+        "summary": "조석과 파고, 출항 공지를 함께 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
         "lowTide": "09:32, 20:38",
         "lowTideLevel": "-10.0, 15.0",
-        "stationCode": "DT_0012",
-        "generatedAt": "2026-12-16 17:38 KST",
-        "stale": true,
-        "refreshedAt": "2026-12-23 05:47 KST",
-        "cacheReused": true,
-        "cacheSource": "monthly_cache",
-        "stationName": "속초",
-        "name": "주문진항",
-        "fallbackSource": "tide_month",
-        "updated": "2026-12-16 17:38 KST",
-        "generationTimeUnknown": false,
-        "summary": "재사용 조석예보 자료입니다. 생성 시각과 출처를 확인하세요.",
-        "staleDaily": true,
-        "staleDailyDate": "2026-12-16",
-        "monthFallback": true,
-        "monthFallbackStale": true,
-        "monthlyGeneratedAt": "2026-12-16 17:38 KST",
-        "error": "RemoteDisconnected"
+        "highTide": "01:41, 16:47",
+        "highTideLevel": "29.0, 19.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "174": {
@@ -2051,33 +2078,24 @@
       "lowTideLevel": "-7.0, 15.0",
       "highTide": "00:49, 16:00",
       "highTideLevel": "27.0, 19.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
+        "name": "송지호",
+        "stationName": "속초",
+        "stationCode": "DT_0012",
         "date": "2026-12-24",
-        "highTide": "01:41, 16:47",
-        "highTideLevel": "29.0, 19.0",
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
         "lowTide": "09:32, 20:38",
         "lowTideLevel": "-10.0, 15.0",
-        "stationCode": "DT_0012",
-        "generatedAt": "2026-12-16 17:38 KST",
-        "stale": true,
-        "refreshedAt": "2026-12-23 05:47 KST",
-        "cacheReused": true,
-        "cacheSource": "monthly_cache",
-        "stationName": "속초",
-        "name": "송지호",
-        "fallbackSource": "tide_month",
-        "updated": "2026-12-16 17:38 KST",
-        "generationTimeUnknown": false,
-        "summary": "재사용 조석예보 자료입니다. 생성 시각과 출처를 확인하세요.",
-        "staleDaily": true,
-        "staleDailyDate": "2026-12-16",
-        "monthFallback": true,
-        "monthFallbackStale": true,
-        "monthlyGeneratedAt": "2026-12-16 17:38 KST",
-        "error": "RemoteDisconnected"
+        "highTide": "01:41, 16:47",
+        "highTideLevel": "29.0, 19.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "49": {
@@ -2094,26 +2112,24 @@
       "lowTideLevel": "14.0, 0.0",
       "highTide": "06:44, 19:31",
       "highTideLevel": "46.0, 50.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "호미곶",
         "stationName": "울산",
         "stationCode": "DT_0020",
         "date": "2026-12-24",
-        "lowTide": "정보 없음",
-        "highTide": "정보 없음",
-        "lowTideLevel": "정보 없음",
-        "highTideLevel": "정보 없음",
-        "summary": "조석정보 없음",
-        "stale": true,
-        "fallbackSource": "none",
-        "generatedAt": "",
-        "updated": "",
-        "dataUnavailable": true,
-        "error": "RemoteDisconnected",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
+        "lowTide": "01:16, 13:34",
+        "lowTideLevel": "13.0, -3.0",
+        "highTide": "07:34, 20:23",
+        "highTideLevel": "49.0, 52.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "56": {
@@ -2130,26 +2146,24 @@
       "lowTideLevel": "14.0, 0.0",
       "highTide": "06:44, 19:31",
       "highTideLevel": "46.0, 50.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "태화강",
         "stationName": "울산",
         "stationCode": "DT_0020",
         "date": "2026-12-24",
-        "lowTide": "정보 없음",
-        "highTide": "정보 없음",
-        "lowTideLevel": "정보 없음",
-        "highTideLevel": "정보 없음",
-        "summary": "조석정보 없음",
-        "stale": true,
-        "fallbackSource": "none",
-        "generatedAt": "",
-        "updated": "",
-        "dataUnavailable": true,
-        "error": "RemoteDisconnected",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
+        "lowTide": "01:16, 13:34",
+        "lowTideLevel": "13.0, -3.0",
+        "highTide": "07:34, 20:23",
+        "highTideLevel": "49.0, 52.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "74": {
@@ -2166,26 +2180,24 @@
       "lowTideLevel": "14.0, 0.0",
       "highTide": "06:44, 19:31",
       "highTideLevel": "46.0, 50.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "울산 앞바다 선상",
         "stationName": "울산",
         "stationCode": "DT_0020",
         "date": "2026-12-24",
-        "lowTide": "정보 없음",
-        "highTide": "정보 없음",
-        "lowTideLevel": "정보 없음",
-        "highTideLevel": "정보 없음",
-        "summary": "조석정보 없음",
-        "stale": true,
-        "fallbackSource": "none",
-        "generatedAt": "",
-        "updated": "",
-        "dataUnavailable": true,
-        "error": "RemoteDisconnected",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "summary": "조석과 파고, 출항 공지를 함께 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
+        "lowTide": "01:16, 13:34",
+        "lowTideLevel": "13.0, -3.0",
+        "highTide": "07:34, 20:23",
+        "highTideLevel": "49.0, 52.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "134": {
@@ -2202,26 +2214,24 @@
       "lowTideLevel": "14.0, 0.0",
       "highTide": "06:44, 19:31",
       "highTideLevel": "46.0, 50.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "솔개공원",
         "stationName": "울산",
         "stationCode": "DT_0020",
         "date": "2026-12-24",
-        "lowTide": "정보 없음",
-        "highTide": "정보 없음",
-        "lowTideLevel": "정보 없음",
-        "highTideLevel": "정보 없음",
-        "summary": "조석정보 없음",
-        "stale": true,
-        "fallbackSource": "none",
-        "generatedAt": "",
-        "updated": "",
-        "dataUnavailable": true,
-        "error": "RemoteDisconnected",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
+        "lowTide": "01:16, 13:34",
+        "lowTideLevel": "13.0, -3.0",
+        "highTide": "07:34, 20:23",
+        "highTideLevel": "49.0, 52.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "50": {
@@ -2238,33 +2248,24 @@
       "lowTideLevel": "6.0",
       "highTide": "00:04",
       "highTideLevel": "27.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
+        "name": "청림운동장",
+        "stationName": "포항",
+        "stationCode": "DT_0091",
         "date": "2026-12-24",
-        "highTide": "01:20",
-        "highTideLevel": "30.0",
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
         "lowTide": "10:20",
         "lowTideLevel": "5.0",
-        "stationCode": "DT_0091",
-        "generatedAt": "2026-12-16 17:38 KST",
-        "stale": true,
-        "refreshedAt": "2026-12-23 05:47 KST",
-        "cacheReused": true,
-        "cacheSource": "monthly_cache",
-        "stationName": "포항",
-        "name": "청림운동장",
-        "fallbackSource": "tide_month",
-        "updated": "2026-12-16 17:38 KST",
-        "generationTimeUnknown": false,
-        "summary": "재사용 조석예보 자료입니다. 생성 시각과 출처를 확인하세요.",
-        "staleDaily": true,
-        "staleDailyDate": "2026-12-16",
-        "monthFallback": true,
-        "monthFallbackStale": true,
-        "monthlyGeneratedAt": "2026-12-16 17:38 KST",
-        "error": "RemoteDisconnected"
+        "highTide": "01:20",
+        "highTideLevel": "30.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "182": {
@@ -2281,33 +2282,24 @@
       "lowTideLevel": "6.0",
       "highTide": "00:04",
       "highTideLevel": "27.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
+        "name": "포항 형산강 하구",
+        "stationName": "포항",
+        "stationCode": "DT_0091",
         "date": "2026-12-24",
-        "highTide": "01:20",
-        "highTideLevel": "30.0",
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
         "lowTide": "10:20",
         "lowTideLevel": "5.0",
-        "stationCode": "DT_0091",
-        "generatedAt": "2026-12-16 17:38 KST",
-        "stale": true,
-        "refreshedAt": "2026-12-23 05:47 KST",
-        "cacheReused": true,
-        "cacheSource": "monthly_cache",
-        "stationName": "포항",
-        "name": "포항 형산강 하구",
-        "fallbackSource": "tide_month",
-        "updated": "2026-12-16 17:38 KST",
-        "generationTimeUnknown": false,
-        "summary": "재사용 조석예보 자료입니다. 생성 시각과 출처를 확인하세요.",
-        "staleDaily": true,
-        "staleDailyDate": "2026-12-16",
-        "monthFallback": true,
-        "monthFallbackStale": true,
-        "monthlyGeneratedAt": "2026-12-16 17:38 KST",
-        "error": "RemoteDisconnected"
+        "highTide": "01:20",
+        "highTideLevel": "30.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "51": {
@@ -2324,9 +2316,9 @@
       "lowTideLevel": "-6.0, 15.0",
       "highTide": "00:02, 16:13",
       "highTideLevel": "24.0, 16.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "울릉도",
         "stationName": "울릉도",
@@ -2341,7 +2333,9 @@
         "lowTideLevel": "-7.0, 15.0",
         "highTide": "00:52, 16:56",
         "highTideLevel": "26.0, 16.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "52": {
@@ -2358,9 +2352,9 @@
       "lowTideLevel": "-5.0",
       "highTide": "정보 없음",
       "highTideLevel": "정보 없음",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "독도",
         "stationName": "독도",
@@ -2375,7 +2369,9 @@
         "lowTideLevel": "-8.0",
         "highTide": "00:30",
         "highTideLevel": "27.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "55": {
@@ -2392,9 +2388,9 @@
       "lowTideLevel": "-4.0, 17.0",
       "highTide": "00:39, 17:34",
       "highTideLevel": "22.0, 18.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "후포항",
         "stationName": "후포",
@@ -2409,7 +2405,9 @@
         "lowTideLevel": "-5.0, 18.0",
         "highTide": "01:31, 18:24",
         "highTideLevel": "24.0, 19.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "183": {
@@ -2426,9 +2424,9 @@
       "lowTideLevel": "-4.0, 17.0",
       "highTide": "00:39, 17:34",
       "highTideLevel": "22.0, 18.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "영덕 오십천 하구",
         "stationName": "후포",
@@ -2443,7 +2441,9 @@
         "lowTideLevel": "-5.0, 18.0",
         "highTide": "01:31, 18:24",
         "highTideLevel": "24.0, 19.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "57": {
@@ -2460,9 +2460,9 @@
       "lowTideLevel": "-8.0, 65.0",
       "highTide": "09:22, 20:58",
       "highTideLevel": "246.0, 188.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "제주 하도리 성산포",
         "stationName": "성산포",
@@ -2477,7 +2477,9 @@
         "lowTideLevel": "-23.0, 58.0",
         "highTide": "10:10, 21:48",
         "highTideLevel": "260.0, 195.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "125": {
@@ -2494,9 +2496,9 @@
       "lowTideLevel": "-8.0, 65.0",
       "highTide": "09:22, 20:58",
       "highTideLevel": "246.0, 188.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "오조리철새도래지",
         "stationName": "성산포",
@@ -2511,7 +2513,9 @@
         "lowTideLevel": "-23.0, 58.0",
         "highTide": "10:10, 21:48",
         "highTideLevel": "260.0, 195.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "58": {
@@ -2528,9 +2532,9 @@
       "lowTideLevel": "11.0, 81.0",
       "highTide": "10:14, 21:50",
       "highTideLevel": "276.0, 210.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "제주 용수저수지",
         "stationName": "제주",
@@ -2545,7 +2549,9 @@
         "lowTideLevel": "-5.0, 72.0",
         "highTide": "11:00, 22:39",
         "highTideLevel": "290.0, 218.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "59": {
@@ -2562,9 +2568,9 @@
       "lowTideLevel": "11.0, 81.0",
       "highTide": "10:14, 21:50",
       "highTideLevel": "276.0, 210.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "동백동산 선흘곶자왈",
         "stationName": "제주",
@@ -2579,7 +2585,9 @@
         "lowTideLevel": "-5.0, 72.0",
         "highTide": "11:00, 22:39",
         "highTideLevel": "290.0, 218.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "150": {
@@ -2596,9 +2604,9 @@
       "lowTideLevel": "11.0, 81.0",
       "highTide": "10:14, 21:50",
       "highTideLevel": "276.0, 210.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "한라수목원",
         "stationName": "제주",
@@ -2613,7 +2621,9 @@
         "lowTideLevel": "-5.0, 72.0",
         "highTide": "11:00, 22:39",
         "highTideLevel": "290.0, 218.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "60": {
@@ -2630,9 +2640,9 @@
       "lowTideLevel": "3.0, 84.0",
       "highTide": "09:21, 20:59",
       "highTideLevel": "293.0, 226.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "한라산 선덕사",
         "stationName": "서귀포",
@@ -2647,7 +2657,9 @@
         "lowTideLevel": "-14.0, 76.0",
         "highTide": "10:10, 21:49",
         "highTideLevel": "309.0, 234.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "62": {
@@ -2664,9 +2676,9 @@
       "lowTideLevel": "3.0, 84.0",
       "highTide": "09:21, 20:59",
       "highTideLevel": "293.0, 226.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "제주 남방",
         "stationName": "서귀포",
@@ -2681,7 +2693,9 @@
         "lowTideLevel": "-14.0, 76.0",
         "highTide": "10:10, 21:49",
         "highTideLevel": "309.0, 234.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "61": {
@@ -2698,9 +2712,9 @@
       "lowTideLevel": "-5.0, 78.0",
       "highTide": "10:07, 21:34",
       "highTideLevel": "270.0, 207.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "마라도 가파도",
         "stationName": "모슬포",
@@ -2715,7 +2729,9 @@
         "lowTideLevel": "-22.0, 69.0",
         "highTide": "10:54, 22:23",
         "highTideLevel": "285.0, 215.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "112": {
@@ -2732,9 +2748,9 @@
       "lowTideLevel": "-5.0, 78.0",
       "highTide": "10:07, 21:34",
       "highTideLevel": "270.0, 207.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "알뜨르비행장",
         "stationName": "모슬포",
@@ -2749,7 +2765,9 @@
         "lowTideLevel": "-22.0, 69.0",
         "highTide": "10:54, 22:23",
         "highTideLevel": "285.0, 215.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "181": {
@@ -2766,9 +2784,9 @@
       "lowTideLevel": "-5.0, 78.0",
       "highTide": "10:07, 21:34",
       "highTideLevel": "270.0, 207.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "제주 예래생태공원·논짓물 하천",
         "stationName": "모슬포",
@@ -2783,7 +2801,9 @@
         "lowTideLevel": "-22.0, 69.0",
         "highTide": "10:54, 22:23",
         "highTideLevel": "285.0, 215.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "63": {
@@ -2800,9 +2820,9 @@
       "lowTideLevel": "5.0, 82.0",
       "highTide": "00:13, 13:14",
       "highTideLevel": "264.0, 352.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "흑산도",
         "stationName": "흑산도",
@@ -2817,7 +2837,9 @@
         "lowTideLevel": "-9.0, 75.0",
         "highTide": "01:05, 14:04",
         "highTideLevel": "274.0, 367.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "64": {
@@ -2834,9 +2856,9 @@
       "lowTideLevel": "5.0, 82.0",
       "highTide": "00:13, 13:14",
       "highTideLevel": "264.0, 352.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "홍도",
         "stationName": "흑산도",
@@ -2851,7 +2873,9 @@
         "lowTideLevel": "-9.0, 75.0",
         "highTide": "01:05, 14:04",
         "highTideLevel": "274.0, 367.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "65": {
@@ -2868,9 +2892,9 @@
       "lowTideLevel": "5.0, 82.0",
       "highTide": "00:13, 13:14",
       "highTideLevel": "264.0, 352.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "가거도",
         "stationName": "흑산도",
@@ -2885,7 +2909,9 @@
         "lowTideLevel": "-9.0, 75.0",
         "highTide": "01:05, 14:04",
         "highTideLevel": "274.0, 367.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "127": {
@@ -2902,9 +2928,9 @@
       "lowTideLevel": "5.0, 82.0",
       "highTide": "00:13, 13:14",
       "highTideLevel": "264.0, 352.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "흑산도",
         "stationName": "흑산도",
@@ -2919,7 +2945,9 @@
         "lowTideLevel": "-9.0, 75.0",
         "highTide": "01:05, 14:04",
         "highTideLevel": "274.0, 367.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "128": {
@@ -2936,9 +2964,9 @@
       "lowTideLevel": "5.0, 82.0",
       "highTide": "00:13, 13:14",
       "highTideLevel": "264.0, 352.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "흑산도",
         "stationName": "흑산도",
@@ -2953,7 +2981,9 @@
         "lowTideLevel": "-9.0, 75.0",
         "highTide": "01:05, 14:04",
         "highTideLevel": "274.0, 367.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "129": {
@@ -2970,9 +3000,9 @@
       "lowTideLevel": "5.0, 82.0",
       "highTide": "00:13, 13:14",
       "highTideLevel": "264.0, 352.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "흑산도",
         "stationName": "흑산도",
@@ -2987,7 +3017,9 @@
         "lowTideLevel": "-9.0, 75.0",
         "highTide": "01:05, 14:04",
         "highTideLevel": "274.0, 367.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "130": {
@@ -3004,9 +3036,9 @@
       "lowTideLevel": "5.0, 82.0",
       "highTide": "00:13, 13:14",
       "highTideLevel": "264.0, 352.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "흑산도",
         "stationName": "흑산도",
@@ -3021,7 +3053,9 @@
         "lowTideLevel": "-9.0, 75.0",
         "highTide": "01:05, 14:04",
         "highTideLevel": "274.0, 367.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "66": {
@@ -3038,9 +3072,9 @@
       "lowTideLevel": "-19.0, 58.0",
       "highTide": "00:34, 13:35",
       "highTideLevel": "338.0, 457.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "비금도",
         "stationName": "목포",
@@ -3055,7 +3089,9 @@
         "lowTideLevel": "-44.0, 41.0",
         "highTide": "01:30, 14:30",
         "highTideLevel": "350.0, 477.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "67": {
@@ -3072,9 +3108,9 @@
       "lowTideLevel": "-19.0, 58.0",
       "highTide": "00:34, 13:35",
       "highTideLevel": "338.0, 457.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "도초도",
         "stationName": "목포",
@@ -3089,7 +3125,9 @@
         "lowTideLevel": "-44.0, 41.0",
         "highTide": "01:30, 14:30",
         "highTideLevel": "350.0, 477.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "69": {
@@ -3106,9 +3144,9 @@
       "lowTideLevel": "-19.0, 58.0",
       "highTide": "00:34, 13:35",
       "highTideLevel": "338.0, 457.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "목포 남항 영산강",
         "stationName": "목포",
@@ -3123,7 +3161,9 @@
         "lowTideLevel": "-44.0, 41.0",
         "highTide": "01:30, 14:30",
         "highTideLevel": "350.0, 477.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "180": {
@@ -3140,9 +3180,9 @@
       "lowTideLevel": "-19.0, 58.0",
       "highTide": "00:34, 13:35",
       "highTideLevel": "338.0, 457.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "목포 남항·갓바위 해안",
         "stationName": "목포",
@@ -3157,7 +3197,9 @@
         "lowTideLevel": "-44.0, 41.0",
         "highTide": "01:30, 14:30",
         "highTideLevel": "350.0, 477.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "68": {
@@ -3174,9 +3216,9 @@
       "lowTideLevel": "24.0, 109.0",
       "highTide": "01:26, 14:15",
       "highTideLevel": "489.0, 613.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "증도 지도갯벌",
         "stationName": "향화도",
@@ -3191,7 +3233,9 @@
         "lowTideLevel": "-1.0, 92.0",
         "highTide": "02:19, 15:05",
         "highTideLevel": "513.0, 643.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "95": {
@@ -3208,9 +3252,9 @@
       "lowTideLevel": "24.0, 109.0",
       "highTide": "01:26, 14:15",
       "highTideLevel": "489.0, 613.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "무안갯벌",
         "stationName": "향화도",
@@ -3225,7 +3269,9 @@
         "lowTideLevel": "-1.0, 92.0",
         "highTide": "02:19, 15:05",
         "highTideLevel": "513.0, 643.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "96": {
@@ -3242,9 +3288,9 @@
       "lowTideLevel": "24.0, 109.0",
       "highTide": "01:26, 14:15",
       "highTideLevel": "489.0, 613.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "함평만",
         "stationName": "향화도",
@@ -3259,7 +3305,9 @@
         "lowTideLevel": "-1.0, 92.0",
         "highTide": "02:19, 15:05",
         "highTideLevel": "513.0, 643.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "70": {
@@ -3276,9 +3324,9 @@
       "lowTideLevel": "7.0, 78.0",
       "highTide": "09:37, 21:35",
       "highTideLevel": "394.0, 314.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "강진만",
         "stationName": "사초항",
@@ -3293,7 +3341,9 @@
         "lowTideLevel": "-14.0, 63.0",
         "highTide": "10:26, 22:23",
         "highTideLevel": "418.0, 327.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "72": {
@@ -3310,9 +3360,9 @@
       "lowTideLevel": "13.0, 46.0",
       "highTide": "08:28, 20:29",
       "highTideLevel": "308.0, 247.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "남해 창선 강진만",
         "stationName": "삼천포",
@@ -3327,7 +3377,9 @@
         "lowTideLevel": "-4.0, 33.0",
         "highTide": "09:17, 21:17",
         "highTideLevel": "327.0, 258.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "185": {
@@ -3344,9 +3396,9 @@
       "lowTideLevel": "13.0, 46.0",
       "highTide": "08:28, 20:29",
       "highTideLevel": "308.0, 247.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "사천 광포만",
         "stationName": "삼천포",
@@ -3361,7 +3413,9 @@
         "lowTideLevel": "-4.0, 33.0",
         "highTide": "09:17, 21:17",
         "highTideLevel": "327.0, 258.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "73": {
@@ -3378,9 +3432,9 @@
       "lowTideLevel": "2.0, 19.0",
       "highTide": "08:09, 20:07",
       "highTideLevel": "192.0, 159.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "거제 해안",
         "stationName": "거제도",
@@ -3395,7 +3449,9 @@
         "lowTideLevel": "-8.0, 11.0",
         "highTide": "08:59, 20:58",
         "highTideLevel": "204.0, 164.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "75": {
@@ -3412,9 +3468,9 @@
       "lowTideLevel": "5.0, 5.0",
       "highTide": "07:45, 19:57",
       "highTideLevel": "119.0, 104.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "부산 오륙도 이기대",
         "stationName": "부산",
@@ -3429,7 +3485,9 @@
         "lowTideLevel": "-2.0, -2.0",
         "highTide": "08:35, 20:48",
         "highTideLevel": "125.0, 108.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "188": {
@@ -3446,9 +3504,9 @@
       "lowTideLevel": "5.0, 5.0",
       "highTide": "07:45, 19:57",
       "highTideLevel": "119.0, 104.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "이천항",
         "stationName": "부산",
@@ -3463,7 +3521,9 @@
         "lowTideLevel": "-2.0, -2.0",
         "highTide": "08:35, 20:48",
         "highTideLevel": "125.0, 108.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "97": {
@@ -3480,9 +3540,9 @@
       "lowTideLevel": "28.0, 71.0",
       "highTide": "08:32, 20:34",
       "highTideLevel": "331.0, 270.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "여수 돌산 향일암 해안",
         "stationName": "여수",
@@ -3497,7 +3557,9 @@
         "lowTideLevel": "10.0, 57.0",
         "highTide": "09:21, 21:23",
         "highTideLevel": "351.0, 281.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "98": {
@@ -3514,9 +3576,9 @@
       "lowTideLevel": "11.0, 75.0",
       "highTide": "09:32, 21:29",
       "highTideLevel": "376.0, 291.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "완도 청산도",
         "stationName": "완도",
@@ -3531,7 +3593,9 @@
         "lowTideLevel": "-10.0, 62.0",
         "highTide": "10:20, 22:17",
         "highTideLevel": "395.0, 301.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "99": {
@@ -3548,9 +3612,9 @@
       "lowTideLevel": "-7.0, 65.0",
       "highTide": "10:28, 22:21",
       "highTideLevel": "380.0, 287.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "진도 해안",
         "stationName": "진도",
@@ -3565,7 +3629,9 @@
         "lowTideLevel": "-30.0, 52.0",
         "highTide": "11:16, 23:09",
         "highTideLevel": "398.0, 295.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "107": {
@@ -3582,9 +3648,9 @@
       "lowTideLevel": "54.0, 149.0",
       "highTide": "03:20, 16:02",
       "highTideLevel": "679.0, 821.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "매향리",
         "stationName": "궁평항",
@@ -3599,7 +3665,9 @@
         "lowTideLevel": "17.0, 121.0",
         "highTide": "04:13, 16:54",
         "highTideLevel": "704.0, 854.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "120": {
@@ -3616,9 +3684,9 @@
       "lowTideLevel": "49.0, 142.0",
       "highTide": "03:25, 16:07",
       "highTideLevel": "610.0, 748.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "덕적도",
         "stationName": "덕적도",
@@ -3633,7 +3701,9 @@
         "lowTideLevel": "16.0, 119.0",
         "highTide": "04:18, 16:59",
         "highTideLevel": "632.0, 777.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "124": {
@@ -3650,9 +3720,9 @@
       "lowTideLevel": "3.0, 78.0",
       "highTide": "10:36, 22:17",
       "highTideLevel": "327.0, 245.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "추자도",
         "stationName": "추자도",
@@ -3667,7 +3737,9 @@
         "lowTideLevel": "-17.0, 68.0",
         "highTide": "11:23, 23:04",
         "highTideLevel": "342.0, 253.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "156": {
@@ -3684,9 +3756,9 @@
       "lowTideLevel": "50.0, 145.0",
       "highTide": "03:20, 16:01",
       "highTideLevel": "668.0, 813.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "국화도",
         "stationName": "국화도",
@@ -3701,7 +3773,9 @@
         "lowTideLevel": "16.0, 121.0",
         "highTide": "04:13, 16:51",
         "highTideLevel": "692.0, 842.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "236": {
@@ -3718,9 +3792,9 @@
       "lowTideLevel": "48.0, 138.0",
       "highTide": "03:09, 15:52",
       "highTideLevel": "633.0, 772.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "가로림만·웅도",
         "stationName": "대산",
@@ -3735,7 +3809,9 @@
         "lowTideLevel": "16.0, 116.0",
         "highTide": "04:02, 16:43",
         "highTideLevel": "656.0, 803.0",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "refreshedAt": "2026-12-23 08:11 KST",
+        "cacheReused": true,
+        "cacheSource": "previous_tomorrow"
       }
     },
     "242": {
@@ -3752,26 +3828,24 @@
       "lowTideLevel": "26.0, 97.0",
       "highTide": "09:08, 20:54",
       "highTideLevel": "326.0, 260.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "거문도",
         "stationName": "거문도",
         "stationCode": "DT_0031",
         "date": "2026-12-24",
-        "lowTide": "정보 없음",
-        "highTide": "정보 없음",
-        "lowTideLevel": "정보 없음",
-        "highTideLevel": "정보 없음",
-        "summary": "조석정보 없음",
-        "stale": true,
-        "fallbackSource": "none",
-        "generatedAt": "",
-        "updated": "",
-        "dataUnavailable": true,
-        "error": "RemoteDisconnected",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "summary": "조석은 참고하고 여객선 운항 여부를 함께 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
+        "lowTide": "03:14, 16:17",
+        "lowTideLevel": "9.0, 87.0",
+        "highTide": "09:56, 21:43",
+        "highTideLevel": "345.0, 271.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "243": {
@@ -3788,26 +3862,24 @@
       "lowTideLevel": "28.0, 67.0",
       "highTide": "08:33, 20:40",
       "highTideLevel": "370.0, 306.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "광양 망덕포구·섬진강 하구",
         "stationName": "광양",
         "stationCode": "DT_0049",
         "date": "2026-12-24",
-        "lowTide": "정보 없음",
-        "highTide": "정보 없음",
-        "lowTideLevel": "정보 없음",
-        "highTideLevel": "정보 없음",
-        "summary": "조석정보 없음",
-        "stale": true,
-        "fallbackSource": "none",
-        "generatedAt": "",
-        "updated": "",
-        "dataUnavailable": true,
-        "error": "RemoteDisconnected",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "summary": "탐조지별 검증된 조석 기준과 현장 여건을 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
+        "lowTide": "02:42, 15:27",
+        "lowTideLevel": "8.0, 51.0",
+        "highTide": "09:22, 21:29",
+        "highTideLevel": "390.0, 316.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     },
     "245": {
@@ -3824,77 +3896,39 @@
       "lowTideLevel": "2.0, 38.0",
       "highTide": "08:20, 20:13",
       "highTideLevel": "245.0, 197.0",
-      "refreshedAt": "2026-12-23 05:47 KST",
+      "refreshedAt": "2026-12-23 08:11 KST",
       "cacheReused": true,
-      "cacheSource": "previous_tomorrow",
+      "cacheSource": "previous_today",
       "tomorrow": {
         "name": "소매물도",
         "stationName": "소매물도",
         "stationCode": "SO_0578",
         "date": "2026-12-24",
-        "lowTide": "정보 없음",
-        "highTide": "정보 없음",
-        "lowTideLevel": "정보 없음",
-        "highTideLevel": "정보 없음",
-        "summary": "조석정보 없음",
-        "stale": true,
-        "fallbackSource": "none",
-        "generatedAt": "",
-        "updated": "",
-        "dataUnavailable": true,
-        "error": "RemoteDisconnected",
-        "refreshedAt": "2026-12-23 05:47 KST"
+        "summary": "조석은 참고하고 여객선 운항 여부를 함께 확인하세요.",
+        "updated": "2026-12-23 08:11 KST",
+        "generatedAt": "2026-12-23 08:11 KST",
+        "stale": false,
+        "source": "KHOA Tide Forecast OpenAPI",
+        "lowTide": "02:20, 15:05",
+        "lowTideLevel": "-11.0, 28.0",
+        "highTide": "09:09, 21:02",
+        "highTideLevel": "259.0, 204.0",
+        "refreshedAt": "2026-12-23 08:11 KST"
       }
     }
   },
-  "apiRequestCount": 45,
-  "requestedStationDateCount": 43,
-  "retryCount": 2,
+  "apiRequestCount": 7,
+  "requestedStationDateCount": 7,
+  "retryCount": 0,
   "timeoutCount": 0,
   "budgetSkippedRequestCount": 0,
   "requestAttemptsByStationDate": {
-    "DT_0002:20261224": 1,
-    "DT_0003:20261224": 1,
-    "DT_0004:20261224": 1,
-    "DT_0005:20261224": 1,
-    "DT_0006:20261224": 1,
-    "DT_0007:20261224": 1,
-    "DT_0010:20261224": 1,
-    "DT_0011:20261224": 1,
-    "DT_0012:20261224": 2,
-    "DT_0013:20261224": 1,
-    "DT_0016:20261224": 1,
-    "DT_0017:20261224": 1,
-    "DT_0018:20261224": 1,
+    "DT_0012:20261224": 1,
     "DT_0020:20261224": 1,
-    "DT_0021:20261224": 1,
-    "DT_0022:20261224": 1,
-    "DT_0023:20261224": 1,
-    "DT_0024:20261224": 1,
-    "DT_0027:20261224": 1,
-    "DT_0028:20261224": 1,
-    "DT_0029:20261224": 1,
     "DT_0031:20261224": 1,
-    "DT_0032:20261224": 1,
-    "DT_0035:20261224": 1,
-    "DT_0037:20261224": 1,
-    "DT_0038:20261224": 1,
-    "DT_0044:20261224": 1,
     "DT_0049:20261224": 1,
-    "DT_0052:20261224": 1,
-    "DT_0058:20261224": 1,
-    "DT_0061:20261224": 1,
-    "DT_0065:20261224": 1,
-    "DT_0066:20261224": 1,
-    "DT_0067:20261224": 1,
     "DT_0091:20261224": 1,
-    "DT_0092:20261224": 1,
-    "DT_0093:20261224": 1,
-    "DT_0903:20261224": 1,
-    "SO_0564:20261224": 1,
     "SO_0578:20261224": 1,
-    "SO_0756:20261224": 1,
-    "SO_1268:20261224": 1,
-    "SO_1272:20261224": 2
+    "SO_1272:20261224": 1
   }
 }
