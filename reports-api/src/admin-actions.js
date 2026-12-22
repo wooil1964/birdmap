@@ -1,4 +1,5 @@
 // Pure action plan extracted from the existing admin handler. Both writers share it.
+import { disclosureEnabled, planDisclosure } from './disclosure.js';
 import { WorkerError, approximateCoordinate, hiddenCoordinate, normalizeCoordinate, normalizeObservedOn, normalizeSpecies } from './shared.js';
 export const ACTIONS=['approve','reject','unpublish','link','unlink','consent','visibility','site','hide','identify','restore-owner-withdrawal'];
 // 반려 사유. 감사 이력(reviews.reason_code)에 'reject:<코드>'로 남는다. 지정하지 않으면 예전과 같이 'reject'.
@@ -8,11 +9,12 @@ export async function loadReport(db,id) {
   if(!row)throw new WorkerError('NOT_FOUND','제보를 찾을 수 없습니다.',404);
   return row;
 }
-export async function planAction(db,body,row,admin,now) {
+export async function planAction(db,body,row,admin,now,env={}) {
   const action=String(body?.action||''),id=row.id;
   if(!ACTIONS.includes(action))throw new WorkerError('ACTION_INVALID','알 수 없는 처리입니다.',400);
   const admin_note=body.adminNote===undefined?row.admin_note:String(body.adminNote||'').slice(0,1000);
   const base={ok:true,id};
+  if(!disclosureEnabled(env)&&(body.disclosure!==undefined||body.ground!==undefined))throw new WorkerError('DISCLOSURE_DISABLED','공개 범위 선택이 켜져 있지 않습니다.',400);
   if(action==='restore-owner-withdrawal') {
     if(!String(body.adminNote||'').trim())throw new WorkerError('RESTORE_REASON_REQUIRED','관리자 메모에 복구 사유를 적어 주세요.',400);
     // An admin rejection stays rejected; anything else goes back to private review.
@@ -62,6 +64,8 @@ export async function planAction(db,body,row,admin,now) {
   }
   if(action==='unlink')return {patch:{spot_key:null,admin_note},result:{...base,spotKey:null}};
   if(action==='link') {
+    // Linking publishes: a report whose disclosure is undecided, limited or held is decided first.
+    if(disclosureEnabled(env)&&row.status!=='approved')throw new WorkerError('DISCLOSURE_REQUIRED','먼저 공개로 승인한 제보만 지점에 연결할 수 있습니다.',409);
     const spotKey=String(body.spotKey||'');let linkTarget=null;
     if(!spotKey||spotKey===id)throw new WorkerError('TARGET_INVALID','연결할 지점을 선택해 주세요.',400);
     if(/^fixed:[0-9]{1,6}:[0-9]{1,3}$/.test(spotKey)) { /* Preserve current fixed-key syntax contract. */ }
@@ -79,5 +83,10 @@ export async function planAction(db,body,row,admin,now) {
   const siteId=body.siteId===undefined?row.site_id:String(body.siteId||'')||null;
   const observedOn=body.observedOn===undefined?String(row.observed_on):normalizeObservedOn(body.observedOn);
   const namePublic=body.namePublic===undefined?(Number(row.name_public)===1?1:0):(body.namePublic===true||body.namePublic===1?1:0);
-  return {patch:{status:'approved',species,lat:coordinate.lat,lon:coordinate.lon,public_lat:publicCoordinate.lat,public_lon:publicCoordinate.lon,site_id:siteId,observed_on:observedOn,name_public:namePublic,decided_at:now,admin_note},result:{...base,status:'approved',by:admin.email}};
+  const plan={patch:{status:'approved',species,lat:coordinate.lat,lon:coordinate.lon,public_lat:publicCoordinate.lat,public_lon:publicCoordinate.lon,site_id:siteId,observed_on:observedOn,name_public:namePublic,decided_at:now,admin_note},result:{...base,status:'approved',by:admin.email}};
+  if(!disclosureEnabled(env))return plan;
+  plan.disclosure=await planDisclosure(db,body,row,plan.patch);
+  if(plan.disclosure.choice!=='open')Object.assign(plan.patch,{status:'pending',pending_public:0,spot_key:null});
+  Object.assign(plan.result,{status:plan.patch.status,disclosure:plan.disclosure});
+  return plan;
 }

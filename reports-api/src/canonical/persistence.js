@@ -73,7 +73,7 @@ export async function persistQuick(binding,row,input,accepted,tokenHash,{env={},
   }
   return accepted;
 }
-const ADMIN_KEYS=['action','expected_revision','adminNote','reasonCode','species','lat','lon','publicLat','publicLon','siteId','observedOn','namePublic','public','hide','spotKey','sightingReviews'];
+const ADMIN_KEYS=['action','expected_revision','adminNote','reasonCode','species','lat','lon','publicLat','publicLon','siteId','observedOn','namePublic','public','hide','spotKey','sightingReviews','disclosure','ground'];
 export async function adminIdentity(body,id,actor) {
   requestId(body.request_id);revision(body.expected_revision);
   const input=Object.fromEntries(ADMIN_KEYS.filter(k=>body[k]!==undefined).map(k=>[k,body[k]]));
@@ -124,8 +124,8 @@ export async function persistAdmin(binding,{id,body,actor,identity,plan,before,n
   }
   statements.push(db.prepare(`UPDATE reports SET ${Object.keys(plan.patch).map(k=>k+'=?').join(',')} WHERE id=?`).bind(...Object.values(plan.patch),id),assertion(db,key+':report'),clearAssertion(db,key+':report'));
   const sequence=Number((await first(db,'SELECT COALESCE(MAX(sequence),0) AS n FROM reviews WHERE checklist_id=?',id)).n);
-  const decision=body.action==='reject'?'rejected':body.action==='unpublish'?'unpublished':['approve','link'].includes(body.action)?(before.status==='rejected'?'reapproved':'approved'):'corrected';
-  const events=[{decision,sighting_id:null,validated_taxon_id:null,validated_count:null,validated_count_accuracy:null,from_status:before.status,to_status:after.status,actor_id:actor,reason_code:body.action==='restore-owner-withdrawal'?'owner_withdrawal_restored':body.action==='reject'&&body.reasonCode?'reject:'+body.reasonCode:body.action,event_index:0}];
+  const decision=plan.disclosure&&after.status!=='approved'?'corrected':body.action==='reject'?'rejected':body.action==='unpublish'?'unpublished':['approve','link'].includes(body.action)?(before.status==='rejected'?'reapproved':'approved'):'corrected';
+  const events=[{decision,sighting_id:null,validated_taxon_id:null,validated_count:null,validated_count_accuracy:null,from_status:before.status,to_status:after.status,actor_id:actor,reason_code:plan.disclosure?'disclose:'+plan.disclosure.choice:body.action==='restore-owner-withdrawal'?'owner_withdrawal_restored':body.action==='reject'&&body.reasonCode?'reject:'+body.reasonCode:body.action,event_index:0}];
   const sightings=await rows(db,'SELECT * FROM sightings WHERE checklist_id=? ORDER BY source_ordinal',id);
   const changed=new Map(),added=[];
   const parsed=after.species!==before.species?parseSpeciesItems(splitSpecies(after.species)):null;

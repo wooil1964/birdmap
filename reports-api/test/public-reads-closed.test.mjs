@@ -81,3 +81,23 @@ test('production config keeps public reads open by default and documents the swi
   const toml = readFileSync(new URL('../wrangler.public.toml', import.meta.url), 'utf8');
   assert.match(toml, /^REPORTS_PUBLIC_READS_CLOSED = "false"$/m);
 });
+
+// R19: ways around the closure. Whatever the method, spelling, query or header, nothing but submission, status and capability answers.
+test('closed: no method, path spelling, query or header brings a read back', async t => {
+  const auth = await installAuthStubs(); t.after(auth.restore);
+  const db = canonicalDb(), {pub, admin} = environments(db);
+  pub.REPORTS_PUBLICATION_REQUIRED = 'true';
+  const body = input(921, {species:'참새', lat:37.523456, lon:127.065432, note:'먹이활동', namePublic:true});
+  assert.equal((await post(pub, body)).status, 201);
+  assert.equal((await adminPost(admin, auth.token, body.request_id, {action:'approve', request_id:input(922).request_id, expected_revision:1})).status, 200);
+  pub.REPORTS_PUBLIC_READS_CLOSED = 'true';
+  const spelled = READS.flatMap(p => { const [path, q = ''] = p.split('?'), s = q && '?' + q;
+    return [p, path + '/' + s, '/' + path + s, path.toUpperCase() + s, path.replace('/r', '/%72').replace('/c', '/%63') + s, '/x/..' + path + s, path + '%2f' + s, path + ';a=1' + s, path + (s ? s + '&' : '?') + 'birdingIssues=1&closed=false&contract=publication-v1']; });
+  for (const path of [...spelled, '/reports/' + body.request_id, '/reports', '/reports/' + body.request_id + '/status/', '/'])
+    for (const method of ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT']) for (const headers of [{Origin:ORIGIN}, {}, {Origin:ORIGIN, 'X-HTTP-Method-Override':'GET', 'X-Original-URL':'/reports/approved', 'If-None-Match':'*'}]) {
+      const r = await handleRequest(new Request('https://test' + path, {method, headers, ...(method === 'POST' || method === 'PUT' ? {body:'{}'} : {})}), pub), text = await r.text();
+      assert.doesNotMatch(text, /37\.52|127\.06|참새|합성테스터/, method + ' ' + path);
+      if (r.status === 200) assert.ok(method === 'OPTIONS' && text === '', method + ' ' + path + ' answered 200');
+    }
+  assert.equal((await get(pub, '/reports/' + body.request_id + '/status')).status, 200); // the reporter's own receipt stays
+});

@@ -63,10 +63,11 @@ export const SENSITIVE_TEXT = /유조|새끼|이소|번식지|집단번식|비�
 const DISCOVERED_PRIORITY = { notable: 4, rare: 4, identification: 3, wintering: 2, research: 2, migration: 1, seasonal: 1 };
 
 const baseEnabled = env => env.REPORTS_PUBLICATION_REQUIRED === 'true' &&
-  env.REPORTS_WRITE_MODE === 'CANONICAL_DUAL_WRITE' && env.REPORTS_PUBLIC_READS_CLOSED !== 'true';
-// Display of the existing cards. Independent of the daily update below.
+  env.REPORTS_WRITE_MODE === 'CANONICAL_DUAL_WRITE';
+// Public display of the existing cards. Independent of the daily update below: closing the public reads
+// (membership change) ends the display here only; the 07:00 ledger goes on for the member map.
 export function birdingIssuesEnabled(env) {
-  return env.BIRDING_ISSUES_ENABLED === 'true' && baseEnabled(env);
+  return env.BIRDING_ISSUES_ENABLED === 'true' && env.REPORTS_PUBLIC_READS_CLOSED !== 'true' && baseEnabled(env);
 }
 // Daily ledger update. Unset keeps the 0011 behaviour (follows the display flag).
 export function birdingIssueUpdatesEnabled(env) {

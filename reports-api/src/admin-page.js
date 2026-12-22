@@ -116,6 +116,7 @@ select.f-site optgroup{font-size:12px;color:#5a666e}
   <button type="button" data-status="unverified" aria-pressed="false">자동 공개 · 미검증 <b id="unverifiedCount">-</b>건</button>
   <button type="button" data-status="pending" aria-pressed="true">검토 대기 <b id="pendingCount">-</b>건</button>
   <button type="button" data-status="approved" aria-pressed="false">승인됨</button>
+  <button type="button" data-status="disclosed" id="disclosedTab" aria-pressed="false" hidden>위치 제한·보류</button>
   <button type="button" data-status="rejected" aria-pressed="false">반려됨</button>
   <button type="button" data-status="all" aria-pressed="false">전체</button>
   <button type="button" id="statsTab" aria-pressed="false">통계</button>
@@ -223,7 +224,7 @@ function coords(r){return [r.public_lat==null?r.lat:r.public_lat, r.public_lon==
 function locationHidden(r){return r.public_lat!=null&&r.public_lon!=null&&(Number(r.public_lat)!==Number(r.lat)||Number(r.public_lon)!==Number(r.lon));}
 function locationHtml(r){
   var hidden=locationHidden(r),asked=Number(r.hide_requested)===1;
-  return '<br><b>위치 공개: '+(hidden?(asked?'가림 요청(제보자)':'가림(관리자 지정)'):(asked?'공개(제보자 가림 요청을 관리자가 해제)':'공개'))+'</b>'
+  return '<br><b>'+(DISCLOSURE?'지도 좌표(공개일 때 적용): ':'위치 공개: ')+(hidden?(asked?'가림 요청(제보자)':'가림(관리자 지정)'):(asked?'공개(제보자 가림 요청을 관리자가 해제)':'공개'))+'</b>'
     +'<br>실제 좌표 '+Number(r.lat).toFixed(6)+', '+Number(r.lon).toFixed(6)
     +(hidden?'<br>공개 좌표 '+Number(r.public_lat).toFixed(6)+', '+Number(r.public_lon).toFixed(6):'');
 }
@@ -281,6 +282,22 @@ var DISPLAY_LABEL={unverified:'자동 공개 · 미검증',auto_stopped:'자동 
   withdrawn:'공개 취소',owner_withdrawn:'제보자 철회 · 비공개',approved:'확인 완료',rejected:'반려 · 비공개',pending:'검토 대기 · 비공개'};
 var HOLD_LABEL={auto_public_disabled:'자동 공개 꺼짐',breeding:'번식',protected:'보호종',location_sensitive:'위치 민감종',rare_review:'희귀종·혼동종',name_unconfirmed:'종명 확인',
   species_parse:'종명·개체수 확인',count_anomaly:'개체수',stale_observation:'관찰일',possible_duplicate:'중복 의심',rate_review:'제보량',global_cap:'일일 한도',note_review:'설명 내용'};
+// 승인 한 번에 공개 범위까지 정한다. 서버 설정이 켜져 있을 때만 true 로 바뀌어 내려온다.
+var DISCLOSURE=false;
+DISPLAY_LABEL.staff_limited='위치 제한 공개 · 회원에게 장소 비공개';DISPLAY_LABEL.staff_held='공개 보류 · 아무에게도 보이지 않음';
+var CHOICES=[['open','공개'],['limited','위치 제한 공개'],['held','공개 보류']];
+if(DISCLOSURE)document.getElementById('disclosedTab').hidden=false;
+function choiceLabel(value){var hit=CHOICES.filter(function(c){return c[0]===value;})[0];return hit?hit[1]:value;}
+function disclosureHtml(r){
+  if(!DISCLOSURE)return '';
+  var history=[];try{history=JSON.parse(r.disclosure_history||'[]');}catch(e){}
+  return '<fieldset class="disclosure"><legend>공개 범위 (필수)</legend>'
+    +'<div class="meta">종, 시기, 장소, 번식 여부를 보고 정합니다. 위치 제한은 종명·날짜·지역만, 보류는 아무것도 보이지 않습니다. 보호종도 여기서 정하면 따로 승인할 필요가 없습니다.</div>'
+    +CHOICES.map(function(c){return '<label class="consentRow"><input type="radio" class="f-disclosure" name="disclosure-'+esc(r.id)+'" value="'+c[0]+'"> '+c[1]+'</label>';}).join('')
+    +'<label>판단 근거 (위치 제한·보류·보호종 공개·제한 해제는 10자 이상)</label><textarea class="f-ground" maxlength="500"></textarea>'
+    +(history.length?'<div class="meta">판단 이력<br>'+history.map(function(h){return esc(String(h.at).slice(0,16).replace('T',' '))+' UTC · '+esc(choiceLabel(h.choice))+' · '+esc(h.by)+(h.ground?' · '+esc(h.ground):'');}).join('<br>')+'</div>':'')
+    +'</fieldset>';
+}
 var OWNER_PREVIOUS={pending:'검토 대기',approved:'승인(복구 시 다시 검토)',rejected:'반려'};
 var REJECT_LABEL=[['misidentification','오동정'],['location_error','위치 오류'],['duplicate','중복'],['inappropriate','부적절한 내용'],['sensitive_location','민감 위치'],['other','기타(메모 필수)']];
 // 종별 관찰 요약: 같은 종은 1종으로, 개체수는 입력된 단일 종 값만 더한다(미입력·중복·불확실은 더하지 않음).
@@ -348,14 +365,15 @@ function cardHtml(r){
     +(r.spot_key?'<div class="meta">현재 연결: '+esc(r.spot_key)+'</div>':'')
     +duplicateHint(r)
     +historyHtml(r)
+    +(r.owner_withdrawn_at?'':disclosureHtml(r))
     +'<div class="actions">'
     +(r.owner_withdrawn_at?'<span>철회 시각 '+esc(r.owner_withdrawn_at)+' · 철회 전 '+esc(OWNER_PREVIOUS[r.owner_previous_status]||r.owner_previous_status)+'</span> <button type="button" class="merge" data-act="restore-owner-withdrawal">'+(r.owner_previous_status==='rejected'?'반려 상태로 복구':'비공개 복구')+'</button>':
-    '<button type="button" class="approve" data-act="approve">'+(r.display_state==='unverified'?'확인 완료(승인)':'승인')+'</button>'
+    '<button type="button" class="approve" data-act="approve">'+(DISCLOSURE?'선택한 범위로 승인':r.display_state==='unverified'?'확인 완료(승인)':'승인')+'</button>'
     +(r.display_state==='unverified'?'<button type="button" class="unpublish" data-act="visibility" data-public="0">공개 중지</button>':'')
     +'<select class="f-reason" aria-label="반려 사유"><option value="">반려 사유 선택</option>'
     +REJECT_LABEL.map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>';}).join('')+'</select>'
     +'<button type="button" class="reject" data-act="reject">반려</button>'
-    +(r.status==='approved'?'<button type="button" class="unpublish" data-act="unpublish">공개 취소</button>':'')
+    +(r.status==='approved'||/^staff_/.test(r.display_state)?'<button type="button" class="unpublish" data-act="unpublish">'+(r.status==='approved'?'공개 취소':'판단 취소(검토 대기로)')+'</button>':'')
     +(r.status==='approved'&&(r.identification||[]).some(function(x){return x.required&&x.single&&x.sightingId&&x.taxonId;})
       ?'<button type="button" class="approve" data-act="identify">동정 확인 저장</button>':'')
     +'<button type="button" class="merge" data-act="link">선택 지점에 연결</button>'
@@ -415,7 +433,7 @@ function doneMessage(act,payload,result){
     var where=picked?(siteChoiceLabel(picked)||('ID '+picked)):'지정하지 않음(독립 출현 지점)';
     return act==='site'
       ? '탐조 지역을 저장했습니다 — '+where
-      : '승인했습니다 · 탐조 지역 '+where;
+      : (payload.disclosure?'공개 범위를 정했습니다: '+choiceLabel(payload.disclosure):'승인했습니다')+' · 탐조 지역 '+where;
   }
   var labels={'restore-owner-withdrawal':result&&result.status==='rejected'?'철회 전 반려 상태로 복구했습니다.':'비공개 검토 대기로 복구했습니다.',reject:'반려했습니다.',unpublish:'공개를 취소했습니다.',
     link:'선택한 지점에 연결했습니다.',unlink:'연결을 해제했습니다.',
@@ -449,6 +467,11 @@ document.getElementById('list').addEventListener('click',async function(event){
     payload.publicLat=numberOrNull(card.querySelector('.f-plat').value);
     payload.publicLon=numberOrNull(card.querySelector('.f-plon').value);
     payload.namePublic=card.querySelector('.f-consent').checked;
+    if(DISCLOSURE){
+      var chosen=card.querySelector('.f-disclosure:checked');
+      if(!chosen){toast('공개, 위치 제한 공개, 공개 보류 중 하나를 선택해 주세요.',false);return;}
+      payload.disclosure=chosen.value;payload.ground=card.querySelector('.f-ground').value.trim();
+    }
   }
   if(act==='approve'||act==='identify'){
     var reviews=identificationChanges(card);
