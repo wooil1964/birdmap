@@ -294,7 +294,6 @@ function disclosureHtml(r){
   return '<fieldset class="disclosure"><legend>공개 범위 (필수)</legend>'
     +'<div class="meta">종, 시기, 장소, 번식 여부를 보고 정합니다. 위치 제한은 종명·날짜·지역만, 보류는 아무것도 보이지 않습니다. 보호종도 여기서 정하면 따로 승인할 필요가 없습니다.</div>'
     +CHOICES.map(function(c){return '<label class="consentRow"><input type="radio" class="f-disclosure" name="disclosure-'+esc(r.id)+'" value="'+c[0]+'"> '+c[1]+'</label>';}).join('')
-    +'<label>판단 근거 (위치 제한·보류·보호종 공개·제한 해제는 10자 이상)</label><textarea class="f-ground" maxlength="500"></textarea>'
     +(history.length?'<div class="meta">판단 이력<br>'+history.map(function(h){return esc(String(h.at).slice(0,16).replace('T',' '))+' UTC · '+esc(choiceLabel(h.choice))+' · '+esc(h.by)+(h.ground?' · '+esc(h.ground):'');}).join('<br>')+'</div>':'')
     +'</fieldset>';
 }
@@ -470,7 +469,7 @@ document.getElementById('list').addEventListener('click',async function(event){
     if(DISCLOSURE){
       var chosen=card.querySelector('.f-disclosure:checked');
       if(!chosen){toast('공개, 위치 제한 공개, 공개 보류 중 하나를 선택해 주세요.',false);return;}
-      payload.disclosure=chosen.value;payload.ground=card.querySelector('.f-ground').value.trim();
+      payload.disclosure=chosen.value;
     }
   }
   if(act==='approve'||act==='identify'){
