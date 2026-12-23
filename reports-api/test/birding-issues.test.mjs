@@ -406,6 +406,20 @@ test('승인 철회와 위치 보호를 재검증하고 운영 긴급 차단을 
   await f.run();
 });
 
+// R19: after the public map closes, the 07:00 run still writes the ledger the member map reads; the public answer stays closed.
+test('공개 읽기를 닫아도 07:00 탐조 이슈는 생성되고 공개 응답에는 나오지 않는다', async t => {
+  const f = fixture(t);
+  await f.submit();
+  f.env.REPORTS_PUBLIC_READS_CLOSED = 'true';
+  await f.run();
+  assert.ok(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries') > 0);
+  assert.equal((await f.read()).status, 503);
+  f.env.BIRDING_ISSUES_UPDATES_ENABLED = 'false'; // its own stop switch still works
+  f.db.sqlite.exec('DELETE FROM birding_issue_entries');
+  await f.run();
+  assert.equal(f.db.count('SELECT COUNT(*) AS n FROM birding_issue_entries'), 0);
+});
+
 test('정지 플래그, 조회 실패 또는 원본 변경은 발행하지 않고 기존 추천 조회는 유지한다', async t => {
   const f = fixture(t, { migrate: false, enabled: false });
   const id = await f.submit();

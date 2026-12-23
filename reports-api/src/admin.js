@@ -23,6 +23,7 @@ import { assertWriteGate, internalCapability, capability, writeMode } from "./ca
 import { adminIdentity, replayAdmin, persistAdmin } from "./canonical/persistence.js";
 import { applicationDb, first } from "./canonical/data.js";
 import { locationEvidenceColumns } from "./location-evidence.js";
+import { disclosureEnabled, disclosureHistorySql, disclosureOf, disclosureSql } from "./disclosure.js";
 import { AUTO_DECISION_SQL, holdReasonsOf, unverifiedState } from "./autopublic.js";
 import { identificationStatus, verifiedTaxonSql } from "./birding-issues.js";
 import { DISCOVERED_SOURCE_ID, ISSUE_SOURCE_ID, storeIssueSource, withdrawIssueSource } from "./birding-issue-sources.js";
@@ -72,7 +73,7 @@ async function listReports(request, env, url) {
     const exists=await first(db,"SELECT name FROM sqlite_schema WHERE type='table' AND name='checklists'");
     // hide_requested: 제보자가 접수 때 위치 가리기를 체크했는지(변경되지 않는 원자료 기준). 관리자 지정과 구분해 보여 준다.
     selection=exists?"reports.*,(SELECT revision FROM checklists WHERE checklist_id=reports.id) AS revision,(SELECT json_extract(payload_json,'$.input.hideLocation') FROM raw_submissions WHERE raw_id='raw:'||reports.id) AS hide_requested,"
-      +locationEvidenceColumns(env)+','+AUTO_DECISION_SQL+",(SELECT reason_code FROM reviews WHERE checklist_id=reports.id ORDER BY sequence DESC LIMIT 1) AS last_reason"
+      +locationEvidenceColumns(env)+','+AUTO_DECISION_SQL+(disclosureEnabled(env)?','+disclosureSql('reports.id')+' AS disclosure,'+disclosureHistorySql('reports.id')+' AS disclosure_history':'')+",(SELECT reason_code FROM reviews WHERE checklist_id=reports.id ORDER BY sequence DESC LIMIT 1) AS last_reason"
       // 종별 관찰(신규 구조화 자료만): 식별 국명·개체수·해석 상태와, 탐조 이슈와 같은 기준의 동정 확인 결과.
       +",(SELECT json_group_array(json_object('name',species_identified,'count',count_value,'state',interpretation,'id',sighting_id,'verified',verified)) FROM (SELECT s.species_identified,s.count_value,s.interpretation,s.sighting_id,"+verifiedTaxonSql('reports.id')+" AS verified FROM sightings s WHERE s.checklist_id=reports.id AND s.species_identified IS NOT NULL ORDER BY s.source_ordinal)) AS sightings_json":'reports.*,NULL AS revision';
   }
@@ -113,19 +114,24 @@ async function listReports(request, env, url) {
           .prepare(
             `SELECT ${selection} FROM reports WHERE status = ?1 ORDER BY received_at DESC`,
           )
-          .bind(status==='unverified'?'pending':status);
+          .bind(status==='unverified'||status==='disclosed'?'pending':status);
   const { results } = await statement.all();
   let reports=withDisplay(results);
   // 미검증 탭: 오래된 것부터(사후 확인이 밀리지 않게). 검토 대기 탭에서는 미검증을 뺀다.
   if(status==='unverified')reports=reports.filter(r=>r.display_state==='unverified').reverse();
-  else if(status==='pending')reports=reports.filter(r=>r.display_state!=='unverified');
+  // 이미 판단이 끝난 위치 제한·보류는 검토 대기가 아니라 별도 탭에서 본다.
+  else if(status==='disclosed')reports=reports.filter(r=>STAFF_DECIDED.has(r.display_state));
+  else if(status==='pending')reports=reports.filter(r=>r.display_state!=='unverified'&&!STAFF_DECIDED.has(r.display_state));
   return jsonResponse(request, env, { ok: true, reports });
 }
 
 // 화면 표시 상태. DB 상태(pending/approved/rejected)와 섞지 않고 계산만 한다.
+const STAFF_DECIDED=new Set(['staff_limited','staff_held']);
 function displayState(row,now) {
   if(row.owner_withdrawn_at)return 'owner_withdrawn';
   if(row.status!=='pending')return row.status;
+  const decided=disclosureOf(row.disclosure)?.choice;
+  if(decided==='limited'||decided==='held')return 'staff_'+decided;
   const auto=unverifiedState(row,now);
   if(auto==='public')return 'unverified';
   if(auto==='stopped')return 'auto_stopped';
@@ -163,7 +169,7 @@ async function applyAction(request,env,id,admin,dual) {
   const restoring=body.action==='restore-owner-withdrawal';
   if(ownerWithdrawn&&!restoring)throw new WorkerError('REPORT_OWNER_WITHDRAWN','제보자가 철회한 제보입니다. 비공개 복구를 먼저 진행해 주세요.',409);
   if(restoring&&(!dual||!ownerWithdrawn))throw new WorkerError('REPORT_NOT_WITHDRAWN','복구할 철회 기록을 찾을 수 없습니다.',409);
-  const plan=await planAction(db,body,row,admin,now);
+  const plan=await planAction(db,body,row,admin,now,env);
   if(dual) {
     const result=await persistAdmin(binding,{id,body,actor:admin.email,identity,plan,before:row,now});
     return jsonResponse(request,env,result);
@@ -185,7 +191,7 @@ export async function handleRequest(request, env) {
       // SITE_LIST_SOURCE=registry: the site picker reads this deployment's own registry (the `sites` table, the same ids the server
       // validates against) instead of the public map page, so it keeps working whatever that page's address serves.
       const page = env.SITE_LIST_SOURCE === 'registry' ? ADMIN_PAGE.replace("var SITE_LIST_URL='https://wooil1964.github.io/birdmap/index.html';", "var SITE_LIST_URL='/admin/api/site-list';") : ADMIN_PAGE;
-      return new Response(page, {
+      return new Response(disclosureEnabled(env) ? page.replace('var DISCLOSURE=false;', 'var DISCLOSURE=true;') : page, {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
