@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import math
 import os
@@ -335,6 +336,9 @@ def request_prediction(
             reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
             timed_out = isinstance(reason, TimeoutError) or "timed out" in str(reason).lower()
             error = PredictionError("KHOA timeout" if timed_out else f"KHOA transport error: {type(reason).__name__}", True, timed_out)
+        except (http.client.RemoteDisconnected, ConnectionResetError) as exc:
+            # urllib can propagate these connection failures without wrapping them in URLError.
+            error = PredictionError(f"KHOA transport error: {type(exc).__name__}", True)
         except (json.JSONDecodeError, ET.ParseError):
             error = PredictionError("KHOA malformed JSON/XML", True)
         except PredictionError as exc:
