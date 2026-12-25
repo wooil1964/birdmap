@@ -1,5 +1,6 @@
 """Regression tests for tide identity, date, cache and outage handling."""
 import copy
+import http.client
 import io
 import json
 import tempfile
@@ -227,6 +228,108 @@ class TideTests(unittest.TestCase):
         self.assertEqual(stats.snapshot()["timeoutCount"], 1)
         self.assertEqual(stats.snapshot()["retryCount"], 1)
 
+    def test_connection_close_or_reset_retries_and_recovers(self):
+        for error_type in (http.client.RemoteDisconnected, ConnectionResetError):
+            with self.subTest(error=error_type.__name__):
+                stats = daily.RequestStats()
+                response = unittest.mock.MagicMock()
+                response.__enter__.return_value.read.return_value = json.dumps(payload()).encode()
+                with patch.object(daily.urllib.request, "urlopen", side_effect=[error_type("synthetic"), response]) as call, \
+                     patch.object(daily.time, "sleep") as sleep:
+                    actual = daily.request_prediction("test", "DT_0018", "20260906", stats=stats)
+                self.assertEqual(actual, payload())
+                self.assertEqual(call.call_count, 2)
+                sleep.assert_called_once_with(daily.RETRY_DELAYS_SECONDS[0])
+                counts = stats.snapshot()
+                self.assertEqual(counts["apiRequestCount"], 2)
+                self.assertEqual(counts["retryCount"], 1)
+                self.assertEqual(counts["timeoutCount"], 0)
+
+    def test_repeated_connection_close_stops_at_retry_limit_and_hides_secret(self):
+        stats = daily.RequestStats()
+        key = "synthetic/secret+value="
+        error = http.client.RemoteDisconnected("https://example.test/?serviceKey=" + key)
+        with patch.object(daily.urllib.request, "urlopen", side_effect=error) as call, \
+             patch.object(daily.time, "sleep") as sleep:
+            with self.assertRaises(daily.PredictionError) as caught:
+                daily.request_prediction(key, "DT_0018", "20260906", stats=stats)
+        self.assertEqual(str(caught.exception), "KHOA transport error: RemoteDisconnected")
+        self.assertNotIn(key, str(caught.exception))
+        self.assertEqual(call.call_count, 2)
+        sleep.assert_called_once_with(daily.RETRY_DELAYS_SECONDS[0])
+        counts = stats.snapshot()
+        self.assertEqual(counts["apiRequestCount"], 2)
+        self.assertEqual(counts["retryCount"], 1)
+        self.assertEqual(counts["timeoutCount"], 0)
+
+    def test_timeout_then_connection_close_does_not_add_a_third_attempt(self):
+        stats = daily.RequestStats()
+        with patch.object(daily.urllib.request, "urlopen", side_effect=[TimeoutError(), http.client.RemoteDisconnected()]) as call, \
+             patch.object(daily.time, "sleep"):
+            with self.assertRaisesRegex(daily.PredictionError, "KHOA transport error: RemoteDisconnected"):
+                daily.request_prediction("test", "DT_0018", "20260906", stats=stats)
+        self.assertEqual(call.call_count, 2)
+        counts = stats.snapshot()
+        self.assertEqual(counts["apiRequestCount"], 2)
+        self.assertEqual(counts["retryCount"], 1)
+        self.assertEqual(counts["timeoutCount"], 1)
+
+    def test_connection_close_does_not_retry_when_budget_is_insufficient(self):
+        stats = daily.RequestStats()
+        with patch.object(stats, "remaining", side_effect=[600, 600, 2]), \
+             patch.object(daily.urllib.request, "urlopen", side_effect=http.client.RemoteDisconnected()) as call, \
+             patch.object(daily.time, "sleep") as sleep:
+            with self.assertRaisesRegex(daily.PredictionError, "KHOA transport error: RemoteDisconnected"):
+                daily.request_prediction("test", "DT_0018", "20260906", stats=stats)
+        call.assert_called_once()
+        sleep.assert_not_called()
+        counts = stats.snapshot()
+        self.assertEqual(counts["apiRequestCount"], 1)
+        self.assertEqual(counts["retryCount"], 0)
+        self.assertEqual(counts["budgetSkippedRequestCount"], 1)
+
+    def test_http_auth_errors_do_not_retry(self):
+        for code in (401, 403):
+            with self.subTest(status=code):
+                stats = daily.RequestStats()
+                error = urllib.error.HTTPError("https://example.test/?serviceKey=synthetic", code, "auth", {}, None)
+                with patch.object(daily.urllib.request, "urlopen", side_effect=error) as call, \
+                     patch.object(daily.time, "sleep") as sleep:
+                    with self.assertRaisesRegex(daily.PredictionError, f"KHOA HTTP {code}"):
+                        daily.request_prediction("synthetic", "DT_0018", "20260906", stats=stats)
+                call.assert_called_once()
+                sleep.assert_not_called()
+                self.assertEqual(stats.snapshot()["retryCount"], 0)
+
+    def test_monthly_connection_close_recovers_shared_station_date(self):
+        second = dict(SITE, id="20", name="새만금")
+        response = unittest.mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(payload()).encode()
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "month.json"
+            args = Namespace(days=1, list_targets=False, target_site_ids="19,20", output=str(output))
+            with patch.object(monthly, "parse_args", return_value=args), \
+                 patch.object(monthly, "resolve_targets", return_value=[SITE, second]), \
+                 patch.dict(monthly.os.environ, {"KHOA_API_KEY": "test"}), \
+                 patch.object(monthly, "datetime", frozen(NOW)), \
+                 patch.object(daily.urllib.request, "urlopen", side_effect=[http.client.RemoteDisconnected(), response]) as call, \
+                 patch.object(daily.time, "sleep"), redirect_stdout(io.StringIO()):
+                monthly.main()
+            actual = json.loads(output.read_text(encoding="utf-8"))
+        self.assertEqual(call.call_count, 2)
+        self.assertEqual(actual["status"], "ok")
+        self.assertEqual(actual["apiRequestCount"], 2)
+        self.assertEqual(actual["retryCount"], 1)
+        self.assertEqual(actual["timeoutCount"], 0)
+        self.assertEqual(actual["successfulRequestCount"], 1)
+        self.assertEqual(actual["failedRequestCount"], 0)
+        for site in actual["sites"].values():
+            day = site["days"][0]
+            self.assertEqual(day["date"], "2026-09-06")
+            self.assertEqual(day["stationCode"], "DT_0018")
+            self.assertFalse(day["stale"])
+            self.assertTrue(daily.has_tide_data(day))
+
     def test_gateway_timeout_retries_and_permanent_auth_does_not(self):
         for code, attempts in (("05", 2), ("30", 1)):
             stats = daily.RequestStats()
@@ -250,6 +353,7 @@ class TideTests(unittest.TestCase):
         day = result()
         self.assertTrue(monthly.reusable_month_day(day, "DT_0018", NOW))
         self.assertFalse(monthly.reusable_month_day(day, "DT_0024", NOW))
+        self.assertTrue(monthly.reusable_month_day(day, "DT_0018", NOW + timedelta(days=7, seconds=-1)))
         self.assertFalse(monthly.reusable_month_day(day, "DT_0018", NOW + timedelta(days=7)))
         self.assertFalse(monthly.reusable_month_day(dict(day, stale=True), "DT_0018", NOW))
         self.assertTrue(monthly.reusable_month_day(dict(day, stale=True, fallbackSource="monthly_cache"), "DT_0018", NOW))
