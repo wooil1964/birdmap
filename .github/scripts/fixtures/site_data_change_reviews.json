@@ -64,6 +64,45 @@
           "source": "https://news.nate.com/view/20210331n29306"
         }
       ]
+    },
+    {
+      "kind": "new_site",
+      "id": "250",
+      "baseCommit": "7dd9de58de96c91dd8a11a8ea325cc65ee6428dc",
+      "reason": "운영자 지정 일반 권역 안내용 지번을 지도 2종으로 대조. 카카오 지도 공유 중심좌표 WCONGNAMUL을 WGS84로 변환하였으며 실제 통행·정차 가능 여부는 미확인. 개별 조류 관찰지점으로 사용하지 않음.",
+      "sources": [
+        "https://map.kakao.com/?map_type=TYPE_MAP&q=%EC%B6%A9%EB%82%A8%20%ED%83%9C%EC%95%88%EA%B5%B0%20%EC%9D%B4%EC%9B%90%EB%A9%B4%20%ED%8F%AC%EC%A7%80%EB%A6%AC%201316&urlLevel=4&urlX=334542&urlY=941615",
+        "https://map.naver.com/p/search/%EC%B6%A9%EB%82%A8%20%ED%83%9C%EC%95%88%EA%B5%B0%20%EC%9D%B4%EC%9B%90%EB%A9%B4%20%ED%8F%AC%EC%A7%80%EB%A6%AC%201316",
+        "https://devtalk.kakao.com/t/drawing-library/139708",
+        "https://www.mafra.go.kr/bbs/home/795/594145/download.do#page=34",
+        "https://species.nibr.go.kr/ris/board/downloadFile.do?boardNo=249&fileNm=20231020142429324471.pdf&fileRnm=2022-2023%EB%85%84%EB%8F%84+%EA%B2%A8%EC%9A%B8%EC%B2%A0+%EC%A1%B0%EB%A5%98+%EB%8F%99%EC%8B%9C+%EC%84%BC%EC%84%9C%EC%8A%A4.pdf"
+      ],
+      "recordDigest": "4461a50d64a7ada7f30543d9fe2d7db9157d6e60e94924de4e2b5af8033cba6d",
+      "coordinateChecks": {
+        "source": [
+          36.886243,
+          126.257576
+        ],
+        "excel": [
+          36.886243,
+          126.257576
+        ],
+        "kakao": [
+          36.886243,
+          126.257576
+        ],
+        "windy": [
+          36.886243,
+          126.257576
+        ],
+        "worker": [
+          36.886243,
+          126.257576
+        ]
+      },
+      "excelReference": "data/birdmap_latest_v24_MasterDB_조석연동_업데이트용.xlsx / 전국탐조지DB!A157:BX157",
+      "speciesStatus": "unconfirmed",
+      "speciesSources": {}
     }
   ],
   "protectedApprovals": []
