@@ -221,6 +221,52 @@ class WeatherWeekTests(unittest.TestCase):
         self.assertTrue(all(s["scoreEligible"] for s in samples))
         self.assertTrue(all(s["precipitation3h"] == 1.5 for s in samples))
 
+    def test_daily_and_weekly_generation_cover_the_full_registry(self):
+        import validate_weather as daily_validator
+        import validate_weather_week as weekly_validator
+
+        target = self.now
+
+        class FixedClock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return target.astimezone(tz) if tz else target.replace(tzinfo=None)
+
+        def forecast(api_key, lat, lon, parameters, model):
+            return self.wave if model == "gfsWave" else self.atmosphere
+
+        runtime = {site["id"]: site for site in load_runtime_sites()}
+        park = runtime["249"]
+        with tempfile.TemporaryDirectory() as directory:
+            daily_path = Path(directory) / "weather_today.json"
+            weekly_path = Path(directory) / "weather_week.json"
+            with patch.object(weather, "OUTPUT_PATH", daily_path), \
+                    patch.object(weather, "WEEK_OUTPUT_PATH", weekly_path), \
+                    patch.object(weather, "datetime", FixedClock), \
+                    patch.object(weather, "request_forecast", side_effect=forecast) as provider, \
+                    patch.object(weather, "request_open_meteo", side_effect=AssertionError("Unexpected network")), \
+                    patch.object(daily_validator, "datetime", FixedClock), \
+                    patch.object(weekly_validator, "datetime", FixedClock), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                weather.main()
+                daily_validator.validate(daily_path)
+                weekly_validator.validate(weekly_path)
+            daily = json.loads(daily_path.read_text(encoding="utf-8"))
+            weekly = json.loads(weekly_path.read_text(encoding="utf-8"))
+
+        self.assertEqual(set(daily["sites"]), set(runtime))
+        self.assertEqual(set(weekly["sites"]), set(runtime))
+        self.assertEqual(daily["successCount"], len(runtime))
+        self.assertEqual(weekly["siteWithSamplesCount"], len(runtime))
+        self.assertEqual(daily["sites"]["249"]["name"], park["name"])
+        self.assertTrue(daily["sites"]["249"]["scoreEligible"])
+        self.assertEqual(weekly["sites"]["249"]["name"], park["name"])
+        self.assertTrue(weekly["sites"]["249"]["days"])
+        park_requests = [call.args for call in provider.call_args_list
+                         if call.args[1:3] == (park["lat"], park["lon"])]
+        self.assertEqual(len(park_requests), 1)
+        self.assertEqual(park_requests[0][4], "icon")
+
     def test_previous_saved_never_becomes_a_weekly_forecast(self):
         with tempfile.TemporaryDirectory() as directory:
             path, week_path = Path(directory) / "weather.json", Path(directory) / "weather_week.json"
