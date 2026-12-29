@@ -52,8 +52,23 @@ try{
     if(!await page.locator('#recentReportsList').isVisible())await page.locator('#recentReportsBox .birdmap-sheet-actions button:first-child').click();
     await page.locator('#recentReportsList .recentSpeciesSummary').waitFor({state:'visible'});
     const groups=await page.locator('#recentReportsList .recentSpeciesGroup').count();assert.equal(groups,2);
+    // The summary is taller than one standard report row on mobile. It must occupy
+    // its own max-content grid track rather than overlap the actionable report rows.
+    async function assertSummaryLayout(){
+      const layout=await page.locator('#recentReportsList').evaluate(list=>{
+        const summary=list.querySelector('.recentSpeciesSummary'),first=list.querySelector('.recentReportItem:not([hidden])');
+        const s=summary.getBoundingClientRect(),r=first.getBoundingClientRect();
+        const buttons=[...summary.querySelectorAll('button')].map(node=>node.getBoundingClientRect());
+        return {summaryBottom:s.bottom,firstTop:r.top,lastButtonBottom:Math.max(...buttons.map(b=>b.bottom))};
+      });
+      assert.ok(layout.firstTop>=layout.summaryBottom-1,JSON.stringify(layout));
+      assert.ok(layout.lastButtonBottom<=layout.summaryBottom+1,JSON.stringify(layout));
+    }
+    await assertSummaryLayout();
     await page.getByRole('button',{name:'까치 2건 보기',exact:true}).click();
     assert.equal(await page.locator('#recentReportsList .recentReportItem:not([hidden])').count(),2);
+    await assertSummaryLayout();
+    assert.equal(await page.locator('#recentReportsList').evaluate(list=>list.scrollTop),0);
     await page.getByRole('button',{name:'개별 제보 보기',exact:true}).click();
     assert.equal(await page.locator('#recentReportsList .recentReportItem:not([hidden])').count(),3);
     await page.locator('#reportArchiveOpen').click();
