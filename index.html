@@ -101,7 +101,6 @@
     <link rel="stylesheet" href="assets/birdmap-markers.css">
     <script src="assets/birdmap-markers.js"></script>
 <script src="assets/birdmap-bird-families.js"></script>
-<script defer src="assets/birdmap-entry.js"></script>
 </head>
 <body>
     
@@ -123,16 +122,6 @@
 <button id="copyrightMenuBtn" type="button" aria-haspopup="dialog" aria-controls="copyrightDialog">저작권 및 이용 안내</button>
 </div>
 </div>
-<dialog id="birdmapEntryDialog" aria-labelledby="birdmapEntryTitle" aria-describedby="birdmapEntryPurpose birdmapEntryInvitation">
-  <h2 id="birdmapEntryTitle">전국탐조지도</h2>
-  <p class="birdmapEntryCafe">들뫼생태연구회</p>
-  <p id="birdmapEntryPurpose">전국탐조지도는 들뫼생태연구회 회원들의 탐조 활동과 조류 관찰 기록의 공유를 위해 제작되었습니다.</p>
-  <p id="birdmapEntryInvitation">들뫼생태연구회에서 다양한 탐조 소식과 회원들의 관찰 기록을 만나보세요.</p>
-  <form method="dialog" class="birdmapEntryActions">
-    <a href="https://cafe.naver.com/withbirds" target="_blank" rel="noopener noreferrer">들뫼생태연구회 방문하기</a>
-    <button type="submit" autofocus>전국탐조지도 계속 이용하기</button>
-  </form>
-</dialog>
 <div id="reportPickPanel" role="region" aria-label="제보 위치 선택">
   <strong>제보 위치 선택</strong>
   <div id="reportPickStatus" role="status" aria-live="polite"></div>
@@ -362,23 +351,13 @@ a.ebird,.btn.ebird{display:none !important}
 #mapTitleBox span{font-size:12px}
 #mapTitleBox .birdmapCafeLink{position:absolute;top:0;left:calc(100% + 8px);display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:36px;padding:0 7px;border:1px solid #91ab98;border-radius:6px;background:#eef6ee;color:#224d33;font-size:12px;font-weight:bold;text-decoration:none;white-space:nowrap}
 #mapTitleBox .birdmapCafeLink:hover{background:#dceee0;text-decoration:underline}
-#mapTitleBox .birdmapCafeLink:focus-visible,#birdmapEntryDialog :is(a,button):focus-visible{outline:2px solid #175d96;outline-offset:2px}
+#mapTitleBox .birdmapCafeLink:focus-visible{outline:2px solid #175d96;outline-offset:2px}
 @media (max-width:700px),(hover:none) and (pointer:coarse) and (max-width:1023px) and (max-height:500px){
   #mapTitleBox .birdmapCafeLink{left:auto;right:5px;top:50%;transform:translateY(-50%);min-height:44px;padding:0 5px;font-size:11px}
 }
 @media (max-width:375px){
   #mapTitleBox .birdmapCafeLink{top:0;transform:none;min-height:28px}
 }
-#birdmapEntryDialog{box-sizing:border-box;width:min(510px,calc(100% - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:clamp(14px,4vw,26px);border:1px solid #91ab98;border-radius:12px;background:#fff;color:#203329;font:16px/1.55 Arial,'Malgun Gothic',sans-serif}
-#birdmapEntryDialog:not([open]){display:none}
-#birdmapEntryDialog::backdrop{background:rgba(20,37,28,.55)}
-#birdmapEntryDialog h2{margin:0 0 4px;font-size:clamp(22px,5vw,28px);line-height:1.2}
-#birdmapEntryDialog p{margin:0 0 10px}
-#birdmapEntryDialog .birdmapEntryCafe{margin:0 0 12px;color:#375d45;font-size:14px;font-weight:bold}
-.birdmapEntryActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.birdmapEntryActions :is(a,button){box-sizing:border-box;display:inline-flex;flex:1 1 auto;justify-content:center;align-items:center;min-height:44px;padding:6px 10px;border:1px solid #28583b;border-radius:7px;font:inherit;font-size:14px;font-weight:bold;text-align:center;text-decoration:none}
-.birdmapEntryActions a{background:#28583b;color:#fff}
-.birdmapEntryActions button{background:#fff;color:#224d33;cursor:pointer}
 /* 저작권 안내: PC는 제목 상자의 저작권 줄(링크), 모바일은 탐조 메뉴 항목(assets/birdmap-basemap.css)에서 가운데 안내창을 연다. */
 #mapTitleBox .copyright{display:block;margin:2px 0 0;padding:0;border:0;background:none;font:11px/1.4 Arial,'Malgun Gothic',sans-serif;color:#595959;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 #copyrightMenuBtn{display:none}
