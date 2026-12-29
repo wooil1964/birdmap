@@ -740,6 +740,96 @@ class TideRefreshOrderTests(unittest.TestCase):
             self.assertEqual(self.pipe.daily_job(kst(2027, 7, 2, 0, 5), khoa()), "failed")
         self.assertEqual(self.pipe.snapshot(), before)
 
+    def test_corrected_station_replaces_a_still_current_daily_file(self):
+        # Site 68 is in both files. Its new station must reach them together, on the day of the correction.
+        old = copy.deepcopy(daily.load_station_mapping())
+        old["68"].update(tideStationCode="DT_0066", tideStationName="향화도")
+        now = kst(2027, 1, 5, 0, 30)
+        with patch.object(daily, "load_station_mapping", return_value=old), \
+             patch.object(monthly, "load_station_mapping", return_value=old):
+            self.start(now)
+        before = self.pipe.snapshot()
+        # The run triggered by the mapping push cannot pair new daily codes with the old monthly file.
+        self.assertEqual(self.pipe.daily_job(now + timedelta(hours=1), khoa(), schedule=False), "failed")
+        self.assertEqual(self.pipe.snapshot(), before, "nothing committed while the pair disagrees")
+        # The daily file still has today's dates, but only for the old station: the monthly run must rebuild both.
+        self.assertEqual(self.pipe.monthly_job(now + timedelta(hours=2), khoa()), "committed", self.pipe.log[-1:])
+        self.pipe.assert_consistent(self, now + timedelta(hours=2))
+        for name in DATA_FILES:
+            self.assertEqual(self.pipe._json(name, self.pipe.repo)["sites"]["68"]["stationCode"], "SO_0752", name)
+        self.assertEqual(self.pipe.daily_job(now + timedelta(hours=3), khoa()), "skipped")
+
+
+class StationChoiceTests(unittest.TestCase):
+    """Audit 2026-12-29: valid code and name, wrong waters (백령도 used 굴업도, 145 km away)."""
+    REPLACED = {"4": "DT_0038", "117": "DT_0038", "118": "DT_0038", "119": "DT_0038", "5": "DT_0038", "110": "DT_0038",
+                "111": "DT_0038", "6": "DT_0038", "7": "DT_0032", "8": "DT_0032", "49": "DT_0020", "58": "DT_0004",
+                "65": "DT_0035", "68": "DT_0066"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = json.loads(daily.MAPPING_PATH.read_text(encoding="utf-8"))
+        cls.catalog = mapping.load_catalog()
+        cls.targets = daily.load_tide_sites()
+        cls.reviews = daily.read_optional_json(mapping.REVIEWS_PATH)
+
+    def with_station(self, sid, code):
+        data = copy.deepcopy(self.data)
+        site, station = data["sites"][sid], self.catalog[code]
+        site.update(tideStationCode=code, tideStationName=station["name"], stationLat=station["lat"],
+                    stationLon=station["lon"], distanceKm=round(mapping.distance_km(site, station), 2))
+        return data
+
+    def test_each_replaced_station_would_now_be_rejected(self):
+        mapping.validate_mapping(self.data, self.targets, self.catalog)
+        for sid, code in self.REPLACED.items():
+            with self.subTest(site=sid), self.assertRaisesRegex(RuntimeError, f"Site {sid}: .* clearly nearer than {code}"):
+                mapping.validate_mapping(self.with_station(sid, code), self.targets, self.catalog)
+
+    def test_nearer_point_needs_a_close_match_or_a_written_reason(self):
+        site, review = self.data["sites"]["71"], self.reviews["71"]
+        check = lambda **change: mapping.validate_station_choice("71", dict(site, **change.pop("site", {})), self.catalog,
+                                                                 {"71": dict(review, **change)})
+        check()
+        check(reason="", medianMinutes=20, p90Minutes=40)
+        for bad in ({"reason": ""}, {"reason": "", "medianMinutes": 21, "p90Minutes": 40},
+                    {"reason": "", "medianMinutes": 20, "p90Minutes": 41}, {"nearest": "DT_0001"}, {"mapped": "DT_0001"},
+                    {"site": {"distanceKm": 2.0}}):
+            with self.subTest(change=bad), self.assertRaises(RuntimeError):
+                check(**bad)
+        with self.assertRaises(RuntimeError):
+            mapping.validate_station_choice("71", site, self.catalog, {})
+
+    def test_comparison_pairs_the_same_kind_of_water(self):
+        base = datetime(2027, 1, 1)
+        tide = [("고" if i % 2 else "저", base + timedelta(minutes=372 * i), 700 if i % 2 else 50) for i in range(40)]
+        late = [(kind, moment + timedelta(minutes=25), level + 9) for kind, moment, level in tide]
+        self.assertEqual(mapping.compare_forecasts(tide, late), {"medianMinutes": 25, "p90Minutes": 25, "medianCm": 9})
+
+    def test_daily_and_monthly_use_only_the_reviewed_mapping(self):
+        # update_tide.py still carries older station tables; they must never win over the mapping.
+        reviewed = {sid: site["tideStationCode"] for sid, site in self.data["sites"].items()}
+        resolved, _ = daily.resolve_tide_sites(self.targets, self.data["sites"])
+        self.assertEqual({site["id"]: site["stationCode"] for site in resolved}, reviewed)
+        for site in monthly.resolve_targets(list(monthly.DEFAULT_TARGET_SITE_IDS)):
+            self.assertEqual(site["stationCode"], reviewed[site["id"]], site["name"])
+
+    def test_notice_reaches_both_days_of_marked_sites_only(self):
+        notices = {sid: site["tideNotice"] for sid, site in self.data["sites"].items() if "tideNotice" in site}
+        self.assertEqual(set(notices), {"49", "58"})
+        self.assertFalse(set(notices) & set(monthly.DEFAULT_TARGET_SITE_IDS), "the monthly dialog shows no notice")
+        plain = copy.deepcopy(self.data["sites"])
+        for sid in notices:
+            del plain[sid]["tideNotice"]
+        with patch.object(daily, "request_prediction", side_effect=khoa()), redirect_stdout(io.StringIO()):
+            built = daily.build_daily_output("test", NOW)
+            with patch.object(daily, "read_optional_json", return_value=built), \
+                 patch.object(daily, "load_station_mapping", return_value=plain):
+                later = daily.build_daily_output("test", NOW)
+        for sid, day in built["sites"].items():
+            self.assertEqual([day.get("notice"), day["tomorrow"].get("notice")], [notices.get(sid)] * 2, sid)
+        self.assertNotIn('"notice"', json.dumps(later), "a withdrawn notice must not survive in reused days")
+
 
 class TideWorkflowOrderTests(unittest.TestCase):
     """The pipeline above models these step orders; fail if the workflows drift from them."""

@@ -118,3 +118,14 @@ test('tide: stale daily keeps the monthly hint only for the 28 monthly sites', (
     assert.doesNotMatch(html, /월간/);
   }
 });
+
+test('tide: a reviewed station notice is shown, escaped, and silences the high-tide advice', () => {
+  const today = '2026-10-31', events = { date: today, highTide: '07:14', highTideLevel: '9', lowTide: '01:26', lowTideLevel: '3' };
+  const now = load(CURRENT, { today });
+  const site = now.siteData.find(s => s.id === '49');
+  const plain = now.v24TideHtml(events, site), marked = now.v24TideHtml({ ...events, notice: '참고용<b>' }, site);
+  assert.doesNotMatch(plain, /v26TideStaleWarning/);
+  assert.match(marked, /v26TideStaleWarning">참고용&lt;b&gt;</);
+  assert.match(marked, /만조 07:14/);
+  assert.match(CURRENT, /tide&&tide\.notice\?'':v25TideSentence\(site\)/);
+});
