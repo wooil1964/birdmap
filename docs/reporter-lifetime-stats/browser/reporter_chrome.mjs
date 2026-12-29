@@ -263,13 +263,32 @@ try{
    const s=await e("({items:document.querySelectorAll('#reporterSpeciesList .reporterSpeciesName').length,data:reporterSpeciesData})");await e("__mock.speciesFail=false;");
    return {pass:s.items===0&&s.data===null,evidence:s};
   });
-  await e(refresh);
   await scenario(page,width,'species-list-cleared-on-expiry',async e=>{
-   await e("buildReportSearchIndex(__mock.approved);renderRecentReports();await openReporterStats(recentReportsList.querySelector('.reporterStatsLink'));document.getElementById('reporterSpeciesOpen').click();");await e("new Promise(r=>setTimeout(r,300))");
-   const before=await e("document.querySelectorAll('#reporterSpeciesList .reporterSpeciesName').length");
-   await e("publicationState.until=Date.now()-1;publicationState.checkedMono=performance.now()-5001;publicationAllowed();");
-   const s=await e("({items:document.querySelectorAll('#reporterSpeciesList .reporterSpeciesName').length,data:reporterSpeciesData,modal:reporterStatsModal.style.display,text:reporterStatsContent.textContent})");
-   return {pass:before===3&&s.items===0&&s.data===null&&s.modal==='none'&&s.text==='',evidence:{before,...s}};
+   // A real publication refresh clears the pending refresh flag after all lists are restored.
+   // Direct loaders leave that flag set, allowing the scheduled poll to replace the stats owner.
+   const s=await e(`
+    const results=await publicationRefresh();
+    const refreshed=Array.isArray(results)&&results.length>=3&&results.every(r=>r.status==='fulfilled'&&r.value===true)&&publicationAllowed()&&!publicationState.needsRefresh;
+    const owner=recentReportsList.querySelector('.reporterStatsLink');
+    const opened=refreshed&&await openReporterStats(owner);
+    const button=document.getElementById('reporterSpeciesOpen');
+    let loaded=false;
+    if(opened&&button){
+     // Keep the real button handler and capture its actual async request; never replace the response.
+     const original=openReporterSpecies;
+     let request;
+     openReporterSpecies=function(...args){request=original.apply(this,args);return request;};
+     try{button.click();}finally{openReporterSpecies=original;}
+     if(request)loaded=await request;
+    }
+    // Establish the visible-list precondition and expire it in the same browser task.
+    const before=document.querySelectorAll('#reporterSpeciesList .reporterSpeciesName').length;
+    const ownerConnected=!!owner&&owner.isConnected;
+    publicationState.until=Date.now()-1;publicationState.checkedMono=performance.now()-5001;
+    const allowedAfter=publicationAllowed();
+    return {refreshed,opened,loaded,ownerConnected,before,allowedAfter,items:document.querySelectorAll('#reporterSpeciesList .reporterSpeciesName').length,data:reporterSpeciesData,modal:reporterStatsModal.style.display,text:reporterStatsContent.textContent};
+   `);
+   return {pass:s.refreshed&&s.opened&&s.loaded===true&&s.ownerConnected&&s.before===3&&s.allowedAfter===false&&s.items===0&&s.data===null&&s.modal==='none'&&s.text==='',evidence:s};
   });
   // ── 이번 달 / 전체 기여자 ─────────────────────────────────────
   await e(refresh);
