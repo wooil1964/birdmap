@@ -326,7 +326,7 @@ def validate_sites(before, current, worker, *, base_commit, changes=(), trusted_
     require(isinstance(changes, (list, tuple)) and all(isinstance(r, dict) for r in changes),
             'Invalid change reviews')
     for review in changes:
-        require(review.get('kind') in ('species', 'new_site'), 'Unknown change review kind')
+        require(review.get('kind') in ('species', 'new_site', 'tide_mapping'), 'Unknown change review kind')
         _id(review.get('id'))
     review_keys = [(r.get('kind'), r.get('id')) for r in changes]
     require(len(set(review_keys)) == len(review_keys), 'Duplicate/conflicting change reviews')
@@ -383,14 +383,29 @@ def validate_sites(before, current, worker, *, base_commit, changes=(), trusted_
     return {'baseSiteCount': len(old), 'siteCount': len(new), 'addedIds': sorted(new.keys() - old.keys())}
 
 
+def _verified_station(row):
+    require(isinstance(row.get('tideStationCode'), str) and re.fullmatch(r'(DT|SO)_[0-9]{4}', row['tideStationCode'])
+            and type(row.get('mappingVersion')) is int and row['mappingVersion'] == 2
+            and row.get('codeVerified') is True and type(row.get('needsReview')) is bool,
+            'Tide mapping lacks verified station metadata')
+    _sources([row.get('codeSourceUrl')])
+
+
 def validate_mapping_extension(before, current, old_sites, new_sites, *, changes=(), base_commit=None,
                                verified_evidence_bases=()):
-    """Keep old tide links exact; admit complete links only for reviewed additions."""
+    """Keep old tide links exact unless reviewed; admit complete links only for reviewed additions."""
     old_ids, new_ids = {s['id'] for s in old_sites}, {s['id']: s for s in new_sites}
     old, new = before['sites'], current['sites']
     require(set(old) <= set(new), 'Existing tide mapping deleted')
     for sid in old:
-        require(old[sid] == new[sid], 'Existing tide mapping changed: ' + sid)
+        if old[sid] != new[sid]:
+            # A station correction is bound to the exact old and new rows and never moves the site itself.
+            review = _review(changes, 'tide_mapping', sid, base_commit, verified_evidence_bases)
+            require((review.get('beforeDigest'), review.get('afterDigest')) == (digest(old[sid]), digest(new[sid])),
+                    'Existing tide mapping changed: ' + sid)
+            require(all(old[sid][key] == new[sid].get(key) for key in ('name', 'lat', 'lon')),
+                    'Tide mapping site changed: ' + sid)
+            _verified_station(new[sid])
     added = set(new) - set(old)
     require(added <= (set(new_ids) - old_ids), 'Tide mapping is not a reviewed new site')
     expected = {sid for sid in set(new_ids) - old_ids if new_ids[sid].get('showTide') is True}
@@ -403,11 +418,7 @@ def validate_mapping_extension(before, current, old_sites, new_sites, *, changes
         require(site.get('showTide') is True and row.get('name') == site['name'], 'Tide mapping site mismatch')
         require((_number(row.get('lat'), 90), _number(row.get('lon'), 180)) == (site['lat'], site['lon']),
                 'Tide mapping coordinate mismatch')
-        require(isinstance(row.get('tideStationCode'), str) and re.fullmatch(r'(DT|SO)_[0-9]{4}', row['tideStationCode'])
-                and type(row.get('mappingVersion')) is int and row['mappingVersion'] == 2
-                and row.get('codeVerified') is True and type(row.get('needsReview')) is bool,
-                'New tide mapping lacks verified station metadata')
-        _sources([row.get('codeSourceUrl')])
+        _verified_station(row)
     counts = {'siteCount': len(new), 'mappedCount': sum(bool(r.get('tideStationCode')) for r in new.values()),
               'reviewCount': sum(r.get('needsReview') is True for r in new.values())}
     require(set(before) == set(current), 'Tide metadata schema changed')

@@ -297,6 +297,27 @@ class SiteDataChangeContractTests(_SiteDataFixture, unittest.TestCase):
             with self.subTest(mapping=bad), self.assertRaises(ValueError):
                 validate_mapping_extension(new, bad, self.current, self.current)
 
+    def test_station_correction_needs_evidence_bound_to_the_exact_rows(self):
+        source = 'https://evidence.example.test/tides'
+        row = dict(name='Existing site', lat=35.1, lon=126.1, tideStationCode='DT_0001', mappingVersion=2,
+                   codeVerified=True, codeSourceUrl=source, needsReview=True)
+        fixed = dict(row, tideStationCode='DT_0002', needsReview=False)
+        old = dict(sites={'901': row}, siteCount=1, mappedCount=1, reviewCount=1, mappingVersion=2)
+
+        def check(after=fixed, changes=None, **override):
+            review = dict(kind='tide_mapping', id='901', baseCommit=self.ref, reason='Measured', sources=[source],
+                          beforeDigest=digest(row), afterDigest=digest(after)) | override
+            new = dict(old, sites={'901': after}, reviewCount=int(after['needsReview'] is True))
+            validate_mapping_extension(old, new, self.before, self.before, base_commit=self.ref,
+                                       changes=[review] if changes is None else changes)
+        check()
+        for bad in (dict(changes=[]), dict(beforeDigest=digest(fixed)), dict(afterDigest=digest(row)), dict(reason=''),
+                    dict(sources=[]), dict(kind='species'), dict(id='902'), dict(baseCommit='b' * 40),
+                    dict(after=dict(fixed, lat=35.2)), dict(after=dict(fixed, name='Other')),
+                    dict(after=dict(fixed, tideStationCode='NEAREST')), dict(after=dict(fixed, codeVerified=False))):
+            with self.subTest(change=bad), self.assertRaises(ValueError):
+                check(**bad)
+
 
 class SiteDataBaselineTrustTests(_SiteDataFixture, unittest.TestCase):
     """Real temporary Git trees exercise the approval and event trust boundary."""
