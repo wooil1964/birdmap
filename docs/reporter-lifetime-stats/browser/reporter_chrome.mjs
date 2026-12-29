@@ -71,8 +71,8 @@ function hook(){
      }
      if(u.pathname==='/reports/pending')return reply(data(u,{spots:m.pendingSpots}));
      if(u.pathname==='/reports/recent-sites')return reply(data(u,{sites:[]}));
-     if(u.pathname.startsWith('/reports/site/')){const b=data(u,{ok:true,history:[{id,reporter:'합성검증',species:['직박구리'],date:new Date().toISOString().slice(0,10)}],total:1});if(m.deferHistory)return new Promise(resolve=>(m.deferredHistory||(m.deferredHistory=[])).push(()=>reply(b).then(resolve)));return reply(b);}
-     if(u.pathname==='/contributors/monthly')return reply(data(u,m.monthly||{month:'2026-10',approvedReports:0,publicContributors:0,contributors:[]}));
+     if(u.pathname.startsWith('/reports/site/')){const list=m.siteHistoryRows||[{id,reporter:'합성검증',species:['직박구리'],date:new Date().toISOString().slice(0,10)}],limit=Number(u.searchParams.get('limit'))||5,offset=Number(u.searchParams.get('offset'))||0;const b=data(u,{ok:true,siteId:decodeURIComponent(u.pathname.slice('/reports/site/'.length)),history:list.slice(offset,offset+limit),total:list.length,limit,offset});if(m.deferHistory)return new Promise(resolve=>(m.deferredHistory||(m.deferredHistory=[])).push(()=>reply(b).then(resolve)));return reply(b);}
+     if(u.pathname==='/contributors/monthly'){const month=u.searchParams.get('month');return reply(data(u,(month&&m.monthlyByDate?.[month])||m.monthly||{month:'2026-10',approvedReports:0,publicContributors:0,contributors:[]}));}
      if(u.pathname==='/reports/reporter-stats'){const b=data(u,m.statsBody||{speciesCount:3,reportCount:2},m.statsPub);delete b.ok;if(m.statsFail)return reply({error:'unavailable'},404);if(m.deferStats)return new Promise(resolve=>(m.deferredStats||(m.deferredStats=[])).push(()=>reply(b).then(resolve)));return reply(b);}
      if(u.pathname==='/reports/reporter-species'){if(m.speciesFail)return reply({error:'unavailable'},404);const b=data(u,m.speciesBody||{species:['참새','가마우지','까치'],restricted:true});delete b.ok;return reply(b);}
      if(u.pathname==='/contributors/all'){
@@ -164,6 +164,21 @@ try{
   });
   if(process.env.REPORTER_BASELINE_ONLY==='1')continue;
   await e(refresh);
+  await scenario(page,width,'site-species-complete-group-and-public-map',async e=>{
+   await e("clearSiteHistoryCache();__mock.actions.length=0;__mock.siteHistoryRows=Array.from({length:51},(_,i)=>({id:i===0?__mock.approved[0].history[0].id:'site-only-'+i,date:'2026-10-01',species:i===50?['참새']:i===49?['미확인']:['직박구리','직박구리'],...(i===49?{unclassified:['미확인']}:{}),reporter:'합성검증'}));window[__site.markerVar].closePopup();window[__site.markerVar].openPopup();");await e(tick);
+   await e("document.querySelector('.siteHistoryBox').open=true;document.querySelector('[data-site-history-view=species]').click();");
+   await e("new Promise(resolve=>{const end=Date.now()+4000;const t=setInterval(()=>{if(document.querySelectorAll('.siteHistorySpeciesBtn').length===3||Date.now()>end){clearInterval(t);resolve();}},25);})");
+   const grouped=await e("({summary:document.querySelector('.siteHistorySpeciesSummary')?.textContent,groups:document.querySelectorAll('.siteHistorySpeciesBtn').length,pages:__mock.actions.filter(a=>a.path.startsWith('/reports/site/')).map(a=>new URLSearchParams(a.search)).filter(q=>q.get('limit')==='50').map(q=>q.get('offset')),overflow:document.querySelector('.siteHistoryList').scrollWidth>document.querySelector('.siteHistoryList').clientWidth+2})");
+   await e("document.querySelector('.siteHistorySpeciesBtn').click();");
+   const detail=await e("({links:document.querySelectorAll('.siteHistoryMapBtn').length,rows:document.querySelectorAll('.siteHistoryEntry').length})");
+   await e("document.querySelector('.siteHistoryMapBtn').click();");
+   await e("new Promise(resolve=>{const end=Date.now()+3000;const t=setInterval(()=>{if(reportSpotLayers['synthetic-approved']?.isPopupOpen()||Date.now()>end){clearInterval(t);resolve();}},25);})");
+   const moved=await e("!!reportSpotLayers['synthetic-approved']?.isPopupOpen()");
+   await e("__mock.siteHistoryRows=null;publicationInvalidate('site species barrier');");
+   const cleared=await e("!document.querySelector('.siteHistorySpeciesBtn,.siteHistoryMapBtn')");
+   await e(refresh);
+   return {pass:grouped.groups===3&&grouped.summary.includes('2종 · 승인 제보 51건')&&grouped.summary.includes('분류 미확인 1개')&&grouped.pages.join(',')==='0,50'&&!grouped.overflow&&detail.links===1&&detail.rows===49&&moved&&cleared,evidence:{grouped,detail,moved,cleared}};
+  });
   await scenario(page,width,'history-counts-dialog',async e=>{
    await e("reportSpotLayers['synthetic-approved'].openPopup();");await e(tick);
    const before=await e("!!document.querySelector('.leaflet-popup .reporterStatsLink')");
@@ -248,13 +263,32 @@ try{
    const s=await e("({items:document.querySelectorAll('#reporterSpeciesList .reporterSpeciesName').length,data:reporterSpeciesData})");await e("__mock.speciesFail=false;");
    return {pass:s.items===0&&s.data===null,evidence:s};
   });
-  await e(refresh);
   await scenario(page,width,'species-list-cleared-on-expiry',async e=>{
-   await e("buildReportSearchIndex(__mock.approved);renderRecentReports();await openReporterStats(recentReportsList.querySelector('.reporterStatsLink'));document.getElementById('reporterSpeciesOpen').click();");await e("new Promise(r=>setTimeout(r,300))");
-   const before=await e("document.querySelectorAll('#reporterSpeciesList .reporterSpeciesName').length");
-   await e("publicationState.until=Date.now()-1;publicationState.checkedMono=performance.now()-5001;publicationAllowed();");
-   const s=await e("({items:document.querySelectorAll('#reporterSpeciesList .reporterSpeciesName').length,data:reporterSpeciesData,modal:reporterStatsModal.style.display,text:reporterStatsContent.textContent})");
-   return {pass:before===3&&s.items===0&&s.data===null&&s.modal==='none'&&s.text==='',evidence:{before,...s}};
+   // A real publication refresh clears the pending refresh flag after all lists are restored.
+   // Direct loaders leave that flag set, allowing the scheduled poll to replace the stats owner.
+   const s=await e(`
+    const results=await publicationRefresh();
+    const refreshed=Array.isArray(results)&&results.length>=3&&results.every(r=>r.status==='fulfilled'&&r.value===true)&&publicationAllowed()&&!publicationState.needsRefresh;
+    const owner=recentReportsList.querySelector('.reporterStatsLink');
+    const opened=refreshed&&await openReporterStats(owner);
+    const button=document.getElementById('reporterSpeciesOpen');
+    let loaded=false;
+    if(opened&&button){
+     // Keep the real button handler and capture its actual async request; never replace the response.
+     const original=openReporterSpecies;
+     let request;
+     openReporterSpecies=function(...args){request=original.apply(this,args);return request;};
+     try{button.click();}finally{openReporterSpecies=original;}
+     if(request)loaded=await request;
+    }
+    // Establish the visible-list precondition and expire it in the same browser task.
+    const before=document.querySelectorAll('#reporterSpeciesList .reporterSpeciesName').length;
+    const ownerConnected=!!owner&&owner.isConnected;
+    publicationState.until=Date.now()-1;publicationState.checkedMono=performance.now()-5001;
+    const allowedAfter=publicationAllowed();
+    return {refreshed,opened,loaded,ownerConnected,before,allowedAfter,items:document.querySelectorAll('#reporterSpeciesList .reporterSpeciesName').length,data:reporterSpeciesData,modal:reporterStatsModal.style.display,text:reporterStatsContent.textContent};
+   `);
+   return {pass:s.refreshed&&s.opened&&s.loaded===true&&s.ownerConnected&&s.before===3&&s.allowedAfter===false&&s.items===0&&s.data===null&&s.modal==='none'&&s.text==='',evidence:s};
   });
   // ── 이번 달 / 전체 기여자 ─────────────────────────────────────
   await e(refresh);
@@ -278,6 +312,16 @@ try{
    await e("closeReporterStats(false);closeContributorsModal();");
    const pass=summaryButton&&month.title==='2026년 10월 기여자'&&month.rows===1&&month.source==='monthly'&&month.selected==='true'&&all1.title==='전체 누적 기여자'&&all1.rows===200&&all1.more&&all1.source==='all'&&all1.month===null&&all1.meta.includes('공개 기여자 205명')&&all1.req.join(',')==='0'&&all2.rows===205&&!all2.more&&all2.last==='기여204'&&all2.req.join(',')==='0,200'&&search.join(',')==='기여200,기여201,기여202,기여203,기여204'&&none&&back.rows===1&&back.title==='2026년 10월 기여자'&&stat.req&&stat.req[0]==='all'&&stat.req[1]===null&&stat.req[2]===null&&stat.nums.join(',')==='3종,2건'&&stat.parent==='flex'&&!stat.overflow&&stat.dialogW<=width;
    return {pass,evidence:{summaryButton,month,all1,all2,search,none,back,stat}};
+  });
+  await scenario(page,width,'contributors-historical-month-rank-and-observation-statistics',async e=>{
+   await e("clearContributors();__mock.monthly={month:'2026-10',approvedReports:2,publicContributors:1,contributors:[{name:'합성검증',count:2}]};__mock.monthlyByDate={'2026-09':{month:'2026-09',approvedReports:6,publicContributors:3,contributors:[{name:'합성검증',count:2},{name:'동점회원',count:2},{name:'다른회원',count:1}]}};await loadContributors();openContributorsModal(true);contributorsMonthSelect.value='2026-09';await selectContributorsMonth('2026-09');");
+   const month=await e("({title:contributorsTitle.textContent,ranks:[...contributorsContent.querySelectorAll('.contribRank')].map(n=>n.textContent),current:contributorsData.month,options:contributorsMonthSelect.options.length,overflow:contributorsModal.querySelector('.monthTideDialog').scrollWidth>contributorsModal.querySelector('.monthTideDialog').clientWidth+2})");
+   await e("await openReporterStats(contributorsContent.querySelector('.reporterStatsLink'));");
+   const stat=await e("({title:reporterStatsTitle.textContent,monthly:reporterStatsContent.querySelector('.reporterStatsMonth')?.textContent,counts:[...reporterStatsContent.querySelectorAll('dd')].map(x=>x.textContent)})");
+   await e("publicationInvalidate('historical contribution barrier');__mock.monthlyByDate=null;");
+   const cleared=await e("contributorsMonthData===null&&reporterStatsContent.textContent===''&&!document.body.innerText.includes('동점회원')");
+   await e(refresh);
+   return {pass:month.title==='2026년 9월 기여자'&&month.ranks.join(',')==='1위,1위,3위'&&month.current==='2026-10'&&month.options===12&&!month.overflow&&stat.title.includes('합성검증')&&stat.monthly.includes('2026년 09월 승인 제보2건')&&stat.counts.join(',')==='3종,2건'&&cleared,evidence:{month,stat,cleared}};
   });
   for(const [label,body] of [['zero-count',"{scope:'all',approvedReports:1,publicContributors:1,offset:0,limit:200,contributors:[{name:'가',count:0}]}"],['bad-name',"{scope:'all',approvedReports:1,publicContributors:1,offset:0,limit:200,contributors:[{name:'',count:1}]}"],['wrong-offset',"{scope:'all',approvedReports:1,publicContributors:1,offset:5,limit:200,contributors:[{name:'가',count:1}]}"],['more-than-total',"{scope:'all',approvedReports:2,publicContributors:1,offset:0,limit:200,contributors:[{name:'가',count:1},{name:'나',count:1}]}"]]){
    await scenario(page,width,'contributors-all-bad-body-'+label,async e=>{

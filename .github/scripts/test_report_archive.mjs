@@ -171,3 +171,94 @@ test('species summary filters without moving exact individual DOM rows, and rest
   summary.children[1].onclick();assert.deepEqual(items.map(x=>x.hidden),[false,true,false]);assert.deepEqual(list.children.slice(1),items);
   summary.children[0].children[1].children[0].onclick();assert.deepEqual(items.map(x=>x.hidden),[false,false,false]);assert.deepEqual(list.children.slice(1),items);
 });
+
+// Phase 3: exact site grouping, bounded complete-page loading and map witness.
+function phaseSource(name){
+  const match=html.match(new RegExp('(?:async )?function '+name+'\\('));
+  assert.ok(match,name);const start=match.index,tail=html.slice(start),end=tail.indexOf('\n}');
+  assert.ok(end>0,name);return tail.slice(0,end+2);
+}
+test('site species groups count each report once and separate unclassified names',()=>{
+  const c=vm.createContext({});vm.runInContext(phaseSource('siteHistorySpeciesGroups'),c);
+  const rows=[{id:'1',date:'2026-12-29',species:['참새','참새','박새','미확인'],unclassified:['미확인']},{id:'2',date:'2026-12-28',species:['참새']}];
+  const result=JSON.parse(JSON.stringify(c.siteHistorySpeciesGroups(rows)));
+  assert.deepEqual(result.map(g=>[g.name,g.rows.length,g.latest,g.unknown]),[['참새',2,'2026-12-29',false],['박새',1,'2026-12-29',false],['미확인',1,'2026-12-29',true]]);
+});
+test('site map links require an exact approved public marker witness',()=>{
+  const a={kind:'spot',spotId:'a'},b={kind:'spot',spotId:'b'},pending={kind:'pending',spotId:'c'},w=new WeakMap([[a,'r1'],[b,'r2'],[pending,'r3']]);
+  const c=vm.createContext({reportSearchIndex:[a,b,pending],reporterStatsWitnesses:w,reportPublicSpots:{a:{},b:{locationHidden:true}}});
+  vm.runInContext(phaseSource('siteHistoryMapEntry'),c);
+  assert.equal(c.siteHistoryMapEntry('r1'),a);for(const id of ['r2','r3','other'])assert.equal(c.siteHistoryMapEntry(id),null);
+});
+function siteFixture(){
+  const f=fixture(),list=new f.Node(),box={_birdmapHistoryView:'species',querySelector:()=>list},popup={};
+  Object.assign(f.c,{publicationState:{generation:1},publicationAllowed:()=>f.c.permission,siteHistoryBoxIn:()=>box,renderSiteHistorySpecies:(_b,_s,_p)=>{f.rendered=true;}});
+  vm.runInContext(['siteHistorySpeciesStillCurrent','loadSiteHistorySpecies'].map(phaseSource).join('\n'),f.c);
+  return {...f,box,popup,list,start:()=>f.c.loadSiteHistorySpecies(box,{id:'1'},popup)};
+}
+const sitePage=(history,total,offset=0,publication=anchor)=>({ok:true,siteId:'1',history,total,limit:50,offset,publication});
+const sr=i=>({id:'site-r'+i,date:'2026-12-29',species:['참새']});
+test('site grouping loads all 51 records before revealing exact total',async()=>{
+  const f=siteFixture(),p=f.start();
+  assert.match(f.calls[0].path,/limit=50&offset=0/);
+  f.calls[0].resolve(sitePage(Array.from({length:50},(_,i)=>sr(i)),51));await f.flush();
+  assert.equal(f.box._birdmapSpeciesRows,null);assert.match(f.calls[1].path,/offset=50/);
+  f.calls[1].resolve(sitePage([sr(50)],51,50));await p;
+  assert.equal(f.box._birdmapSpeciesRows.length,51);
+});
+test('site grouping rejects duplicate records or changed totals without partial display',async()=>{
+  const f=siteFixture(),p=f.start();
+  f.calls[0].resolve(sitePage(Array.from({length:50},(_,i)=>sr(i)),51));await f.flush();
+  f.calls[1].resolve(sitePage([sr(0)],51,50));await p;
+  assert.equal(f.box._birdmapSpeciesRows,null);assert.match(f.list.textContent,/확인할 수 없습니다/);
+});
+test('site grouping discards an in-flight page after view change or revocation',async()=>{
+  const f=siteFixture(),p=f.start();f.box._birdmapSpeciesRequest++;f.c.permission=false;
+  f.calls[0].resolve(sitePage([sr(0)],1));await p;assert.equal(f.box._birdmapSpeciesRows,null);
+});
+// Phase 4: public statistics only, independent of grade eligibility.
+test('monthly choices cross year boundary and tied counts share overall rank',()=>{
+  const c=vm.createContext({});vm.runInContext(['contributorsMonthChoices','rankedContributors'].map(phaseSource).join('\n'),c);
+  const months=Array.from(c.contributorsMonthChoices('2027-01'));
+  assert.equal(months.length,12);assert.equal(months[1],'2026-12');assert.equal(months[11],'2026-02');
+  assert.deepEqual(Array.from(c.rankedContributors([{count:3},{count:3},{count:1}]),r=>r.rank),[1,1,3]);
+});
+function monthFixture(){
+  const f=fixture();
+  Object.assign(f.c,{contributorsData:{month:'2026-12',contributors:[{name:'A',count:2}],approvedReports:2,publicContributors:1},contributorsPublication:anchor,
+    contributorsModalMonth:'2026-12',contributorsMonthData:null,contributorsMonthPublication:null,contributorsMonthRequest:0,contributorsMonthState:'idle',
+    publicationState:{generation:1},contributorsCurrent:()=>f.c.permission,renderContributorsModal:()=>{}});
+  vm.runInContext(['contributorsPayload','contributorsMonthChoices','reporterMonthlyCount','selectContributorsMonth','resetContributorsModalMonth'].map(phaseSource).join('\n'),f.c);
+  return f;
+}
+const mp=(month,count=1)=>({month,approvedReports:count,publicContributors:1,contributors:[{name:'A',count}],publication:anchor});
+test('month lookup stays separate from current-month sidebar and ignores late response',async()=>{
+  const f=monthFixture(),p=f.c.selectContributorsMonth('2026-11'),q=f.c.selectContributorsMonth('2026-10');
+  assert.match(f.calls[0].path,/month=2026-11/);f.calls[1].resolve(mp('2026-10'));assert.equal(await q,true);f.calls[0].resolve(mp('2026-11'));assert.equal(await p,false);
+  assert.equal(f.c.contributorsData.month,'2026-12');assert.equal(f.c.contributorsMonthData.month,'2026-10');
+});
+test('monthly count must have same public snapshot and unambiguous witnessed name',()=>{
+  const f=monthFixture(),c=f.c;
+  assert.equal(c.reporterMonthlyCount('A',{source:'monthly',month:'2026-12'},anchor),2);
+  assert.equal(c.reporterMonthlyCount('A',{source:'all'},anchor),null);
+  assert.equal(c.reporterMonthlyCount('A',{source:'monthly',month:'2026-12'},{...anchor,revision:'2'}),null);
+  c.contributorsData.contributors.push({name:'A',count:1});assert.equal(c.reporterMonthlyCount('A',{source:'monthly',month:'2026-12'},anchor),null);
+});
+test('closing or invalidating a month cancels its pending result',async()=>{
+  const f=monthFixture(),p=f.c.selectContributorsMonth('2026-11');f.c.resetContributorsModalMonth();f.calls[0].resolve(mp('2026-11'));assert.equal(await p,false);assert.equal(f.c.contributorsMonthData,null);
+});
+
+// Preserve the existing paged record view when switching from the species view.
+test('switching to records uses the existing witnessed page without appending it twice',()=>{
+  const c=vm.createContext({publicationAllowed:()=>true,publicationDataAllowed:()=>true,document:{body:{contains:()=>true}},publicationState:{generation:1},siteHistoryEntryHtml:r=>r.id});
+  let count=0,downloads=0,allowed=true;const list={querySelector:()=>null,innerHTML:'',textContent:''};
+  const box={_birdmapHistoryView:'records',querySelector:sel=>sel==='.siteHistoryList'?list:null,querySelectorAll:()=>[]},popup={};
+  Object.assign(c,{siteHistoryBoxIn:()=>box,setSiteHistoryCount:(_b,n)=>{count=n;},loadSiteHistorySpecies:()=>downloads++,publicationDataAllowed:()=>allowed});
+  vm.runInContext(['renderSiteHistory','selectSiteHistoryView'].map(phaseSource).join('\n'),c);
+  const data={history:[{id:'one'}],total:2,publication:anchor};
+  c.renderSiteHistory(box,{id:'1'},data,popup);
+  assert.equal(count,2);assert.equal(box._birdmapLoaded.length,1);assert.match(list.innerHTML,/siteHistoryMoreBtn/);
+  c.selectSiteHistoryView(box,{id:'1'},popup,'species');assert.equal(downloads,1);
+  c.selectSiteHistoryView(box,{id:'1'},popup,'records');assert.equal(box._birdmapLoaded.length,1);assert.equal(count,2);
+  allowed=false;list.innerHTML='cleared';c.selectSiteHistoryView(box,{id:'1'},popup,'records');assert.equal(list.innerHTML,'cleared');
+});

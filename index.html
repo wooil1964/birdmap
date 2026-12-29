@@ -216,11 +216,12 @@
     <div id="contributorsMeta" class="monthTideMeta"></div>
     <div class="contribTools">
       <div class="contribScope" role="tablist" aria-label="기여자 범위">
-        <button id="contributorsScopeMonth" type="button" role="tab" aria-selected="true" onclick="selectContributorsScope('month')">이번 달</button>
+        <button id="contributorsScopeMonth" type="button" role="tab" aria-selected="true" onclick="selectContributorsScope('month')">월별</button>
         <button id="contributorsScopeAll" type="button" role="tab" aria-selected="false" tabindex="-1" onclick="selectContributorsScope('all')">전체 기여자</button>
       </div>
       <input id="contributorsSearch" type="search" placeholder="닉네임 검색" aria-label="닉네임 검색" autocomplete="off" oninput="renderContributorsModal()">
     </div>
+    <div id="contributorsMonthTools" class="contribTools contribMonthTools"><label for="contributorsMonthSelect">관찰 월</label><select id="contributorsMonthSelect" onchange="selectContributorsMonth(this.value)"></select></div>
     <div id="contributorsContent" class="monthTideContent"></div>
   </div>
 </div>
@@ -229,7 +230,7 @@
   <div class="monthTideDialog">
     <div class="monthTideHeader"><strong id="reporterStatsTitle">누적 출현 제보 통계</strong><button id="reporterStatsClose" type="button" onclick="closeReporterStats(true)">닫기</button></div>
     <div class="reporterStatsBody">
-    <div id="reporterStatsBasis" class="monthTideMeta">닉네임 기준 집계 · 같은 닉네임의 제보는 합산됩니다.<br>승인된 이름 공개 동의 제보만 집계합니다.</div>
+    <div id="reporterStatsBasis" class="monthTideMeta">닉네임 기준 집계 · 같은 닉네임의 제보는 합산됩니다.<br>승인된 이름 공개 동의 제보만 집계합니다.<br>공개 관찰 통계이며 회원 등급 심사에서 인정되는 기여 실적과는 다를 수 있습니다.</div>
     <div id="reporterStatsContent" class="monthTideContent" aria-live="polite"></div>
     </div>
   </div>
@@ -425,6 +426,14 @@ a.ebird,.btn.ebird{display:none !important}
 .contribRow{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:4px 11px;font-size:13px;color:#22333c}
 .contribName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:bold}
 .contribCount{flex:0 0 auto;white-space:nowrap;color:#31576f}
+.contribRank{flex:0 0 2.4em;color:#59767b;font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
+#contributorsContent .contribRow{padding:10px 4px;border-bottom:1px solid #e2e9ed;align-items:center}
+#contributorsContent .contribName{flex:1;white-space:normal;overflow-wrap:anywhere}
+#contributorsContent .contribCount{font-weight:700;font-variant-numeric:tabular-nums}
+.contribMonthTools[hidden]{display:none!important}
+.contribMonthTools label{font-size:13px;color:#435e6c}
+.contribMonthTools select{min-width:0;max-width:100%;min-height:36px;padding:5px 9px;border:1px solid #9bb3c4;border-radius:6px;background:#fff;color:#174d6f;font:inherit}
+@media(max-width:600px){.contribMonthTools select{min-height:44px;font-size:16px;flex:1}}
 .contribTools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px 0}
 .contribScope{display:flex;gap:4px}
 .contribScope button{padding:5px 10px;border:1px solid #2d6f9f;border-radius:6px;background:#fff;color:#174d6f;font:inherit;font-size:13px;cursor:pointer}
@@ -602,6 +611,15 @@ body.rightPanelOpen #recentReportsBox{display:none}
 .siteHistoryBy{font-size:11px;color:#6b7a83}
 .siteHistoryEmpty{font-size:12px;color:#6b7a83}
 .siteHistoryMoreBtn{margin-top:2px;padding:4px 9px;border:1px solid #bcc6cc;border-radius:5px;background:#fff;font:inherit;font-size:12px;cursor:pointer}
+.siteHistoryViews{display:flex;gap:4px;flex-wrap:wrap;margin:5px 0}
+.siteHistoryViews[hidden]{display:none!important}
+.siteHistoryViews button,.siteHistorySpeciesBtn,.siteHistoryBack,.siteHistoryMapBtn{padding:5px 7px;border:1px solid #a4b8bc;border-radius:5px;background:#fff;color:#285542;font:inherit;font-size:12px;cursor:pointer;text-align:left}
+.siteHistoryViews button[aria-pressed="true"]{background:#285542;border-color:#285542;color:#fff}
+.siteHistorySpeciesBtn{display:flex;justify-content:space-between;align-items:baseline;gap:6px;width:100%;margin:3px 0;overflow-wrap:anywhere}
+.siteHistorySpeciesBtn span:last-child{flex:0 0 auto;color:#5b6b72;font-size:11px}
+.siteHistorySpeciesSummary{margin:4px 0;font-size:12px;color:#31576f;line-height:1.5}
+.siteHistoryMapBtn{display:block;margin-top:4px}
+@media(max-width:600px){.siteHistoryViews button,.siteHistorySpeciesBtn,.siteHistoryBack,.siteHistoryMapBtn{min-height:44px}}
 .spotPopup{font-size:13px;line-height:1.6}
 .spotUndated{margin-top:4px;font-size:12px;color:#5a666e}
 .spotHiddenNote{margin-top:4px;font-size:11px;color:#5a666e;line-height:1.4}
@@ -742,6 +760,9 @@ body.monthTideOpen{overflow:hidden}
 .reporterStatsBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .reporterStatsNumbers{display:grid;grid-template-columns:1fr auto;gap:16px 12px;margin:8px 0;color:#174d6f}
 .reporterStatsNumbers dt{align-self:center}.reporterStatsNumbers dd{margin:0;font-size:22px;font-weight:bold}
+.reporterStatsNumbers dd{font-variant-numeric:tabular-nums}
+.reporterStatsMonth{margin:12px 0 4px;padding:10px;background:#f0f8f4;border:1px solid #cfe2d6;border-radius:7px;color:#285542;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.reporterStatsMonth strong{font-size:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
 body.reporterStatsOpen{overflow:hidden}
 
 
@@ -1729,6 +1750,7 @@ function closeReporterStats(restoreFocus){
  if(reporterStatsObserver){reporterStatsObserver.disconnect();reporterStatsObserver=null;}
  var modal=document.getElementById('reporterStatsModal'),content=document.getElementById('reporterStatsContent');
  if(modal)modal.style.display='none';if(content)content.textContent='';
+ var title=document.getElementById('reporterStatsTitle');if(title)title.textContent='누적 출현 제보 통계';
  document.body.classList.remove('reporterStatsOpen');
  if(restoreFocus&&owner&&owner.isConnected&&owner.getClientRects().length)owner.focus({preventScroll:true});
 }
@@ -1741,6 +1763,7 @@ function openReporterStats(trigger){
  if(!reporterStatsNameAllowed(name)||!reporterStatsContextAllowed(context))return Promise.resolve(false);
  closeReporterStats(false);reporterStatsOwner=trigger;
  var request=++reporterStatsRequest,generation=publicationState.generation,modal=document.getElementById('reporterStatsModal'),content=document.getElementById('reporterStatsContent');
+ var title=document.getElementById('reporterStatsTitle');if(title)title.textContent=name+'님의 관찰 통계';
  content.textContent='통계를 불러오는 중입니다.';modal.style.display='flex';document.body.classList.add('reporterStatsOpen');document.getElementById('reporterStatsClose').focus();
  reporterStatsObserver=new MutationObserver(function(){if(reporterStatsOwner&&!reporterStatsOwner.isConnected)closeReporterStats(false);});reporterStatsObserver.observe(document.body,{childList:true,subtree:true});
  var query=new URLSearchParams({reporter:name,source:context.source});if(context.source==='history')query.set('reportId',context.reportId);else if(context.source==='monthly')query.set('month',context.month);
@@ -1751,7 +1774,13 @@ function openReporterStats(trigger){
   [['누적 출현종 수',counts.speciesCount+'종'],['승인 제보 건수',counts.reportCount+'건']].forEach(function(pair,i){var label=document.createElement('dt'),value=document.createElement('dd');label.textContent=pair[0];
    if(i===0&&counts.speciesCount>0){var open=document.createElement('button');open.type='button';open.id='reporterSpeciesOpen';open.className='reporterSpeciesOpen';open.textContent=pair[1];open.setAttribute('aria-label',name+'님의 누적 출현종 '+pair[1]+' 이름 보기');open.onclick=function(){openReporterSpecies(query.toString(),request,generation);};value.appendChild(open);}
    else value.textContent=pair[1];
-   list.appendChild(label);list.appendChild(value);});content.appendChild(list);return true;
+   list.appendChild(label);list.appendChild(value);});content.appendChild(list);
+  var monthCount=context.source==='monthly'?reporterMonthlyCount(name,context,body.publication):null;
+  if(monthCount!==null&&monthCount<=counts.reportCount){
+   var card=document.createElement('div'),label=document.createElement('span'),value=document.createElement('strong');
+   card.className='reporterStatsMonth';label.textContent=context.month.replace('-','년 ')+'월 승인 제보';value.textContent=monthCount+'건';card.appendChild(label);card.appendChild(value);content.appendChild(card);
+  }
+  return true;
  }).catch(function(){if(reporterStatsStillCurrent(request,generation)){reporterStatsData=null;content.textContent='공개 통계를 확인할 수 없습니다. 잠시 후 다시 확인해 주세요.';}return false;});
 }
 /* 출현종 이름 목록. 숫자와 같은 증명(공개 이력·월간 목록·전체 목록)으로 /reports/reporter-species 를 부른다.
@@ -1831,7 +1860,7 @@ document.addEventListener('click',function(event){var node=event.target.closest&
 document.addEventListener('keydown',function(event){var node=event.target.closest&&event.target.closest('.reporterStatsLink');if(!node||(event.key!=='Enter'&&event.key!==' '))return;event.preventDefault();event.stopPropagation();openReporterStats(node);},true);
 window.addEventListener('load',function(){var map=typeof map_7010a44f6ac2025090f0fe07508ed485!=='undefined'?map_7010a44f6ac2025090f0fe07508ed485:null;if(map)map.on('popupclose',function(event){var node=event.popup&&event.popup.getElement();if(node&&reporterStatsOwner&&node.contains(reporterStatsOwner))closeReporterStats(false);});});
 
-function contributorRowElement(row,context){
+function contributorRowElement(row,context,rank){
   var item=document.createElement('div');
   item.className='contribRow';
   var name=reporterStatsElement(row.name,context||{source:'monthly',month:contributorsData&&contributorsData.month},false);
@@ -1840,6 +1869,7 @@ function contributorRowElement(row,context){
   var count=document.createElement('span');
   count.className='contribCount';
   count.textContent=row.count+'건';
+  if(Number.isSafeInteger(rank)&&rank>0){var order=document.createElement('span');order.className='contribRank';order.textContent=rank+'위';item.appendChild(order);}
   item.appendChild(name);
   item.appendChild(count);
   return item;
@@ -1848,6 +1878,59 @@ function contributorsCurrent(){return !!contributorsData&&publicationDataAllowed
 /* 전체 누적 기여자: /contributors/all 을 200명씩 받는다. 월간 목록과 같은 공개 조건(승인·이름 공개 동의)이다. */
 var CONTRIBUTORS_ALL_PAGE=200;
 var contributorsScope='month',contributorsAll=null,contributorsAllPublication=null,contributorsAllRequest=0,contributorsAllState='idle';
+// Historical public monthly statistics reuse the existing monthly endpoint and
+// are cleared on invalidation. They never replace the sidebar's current month.
+var contributorsModalMonth='',contributorsMonthData=null,contributorsMonthPublication=null,contributorsMonthRequest=0,contributorsMonthState='idle';
+function contributorsMonthChoices(current){
+  var parts=current.split('-').map(Number),months=[];
+  for(var i=0;i<12;i++){
+    var absolute=parts[0]*12+parts[1]-1-i;
+    months.push(Math.floor(absolute/12)+'-'+String(absolute%12+1).padStart(2,'0'));
+  }
+  return months;
+}
+function resetContributorsModalMonth(){
+  contributorsMonthRequest++;contributorsMonthData=null;contributorsMonthPublication=null;contributorsMonthState='idle';contributorsModalMonth='';
+}
+function contributorsSelectedMonth(){
+  if(contributorsCurrent()&&(!contributorsModalMonth||contributorsModalMonth===contributorsData.month))return {data:contributorsData,publication:contributorsPublication};
+  return contributorsMonthData&&contributorsMonthData.month===contributorsModalMonth&&publicationDataAllowed({publication:contributorsMonthPublication})?{data:contributorsMonthData,publication:contributorsMonthPublication}:null;
+}
+function reporterMonthlyCount(name,context,publication){
+  if(context.source!=='monthly')return null;
+  var source=null;
+  if(contributorsCurrent()&&contributorsData.month===context.month)source={data:contributorsData,publication:contributorsPublication};
+  else if(contributorsMonthData&&contributorsMonthData.month===context.month&&publicationDataAllowed({publication:contributorsMonthPublication}))source={data:contributorsMonthData,publication:contributorsMonthPublication};
+  if(!source||!publicationSame(source.publication,publication))return null;
+  var matched=source.data.contributors.filter(function(row){return row.name===name;});
+  return matched.length===1&&Number.isSafeInteger(matched[0].count)&&matched[0].count>0?matched[0].count:null;
+}
+function initContributorsMonthSelector(){
+  var select=document.getElementById('contributorsMonthSelect');
+  if(!select||!contributorsCurrent())return;
+  select.textContent='';contributorsModalMonth=contributorsData.month;
+  contributorsMonthChoices(contributorsData.month).forEach(function(month){
+    var option=document.createElement('option');option.value=month;option.textContent=month.replace('-','년 ')+'월';select.appendChild(option);
+  });
+  select.value=contributorsModalMonth;
+}
+function selectContributorsMonth(month){
+  if(!contributorsCurrent()||!contributorsMonthChoices(contributorsData.month).includes(month))return;
+  contributorsMonthRequest++;contributorsMonthData=null;contributorsMonthPublication=null;contributorsMonthState='idle';contributorsModalMonth=month;
+  if(month===contributorsData.month){renderContributorsModal();return;}
+  var request=contributorsMonthRequest,generation=publicationState.generation;
+  contributorsMonthState='loading';renderContributorsModal();
+  return publicationFetch('/contributors/monthly?month='+encodeURIComponent(month)).then(function(body){
+    if(request!==contributorsMonthRequest||generation!==publicationState.generation||!publicationDataAllowed(body))return false;
+    var data=contributorsPayload(body);
+    if(!data||data.month!==month||!Number.isSafeInteger(data.approvedReports)||data.approvedReports<0||data.publicContributors!==data.contributors.length||data.contributors.some(function(row){return !Number.isSafeInteger(row.count)||row.count<1;}))throw new Error('monthly contribution page invalid');
+    contributorsMonthData=data;contributorsMonthPublication=body.publication;contributorsMonthState='idle';return true;
+  }).catch(function(){if(request===contributorsMonthRequest){contributorsMonthData=null;contributorsMonthPublication=null;contributorsMonthState='failed';}return false;}).then(function(ok){if(request===contributorsMonthRequest)renderContributorsModal();return ok;});
+}
+function rankedContributors(rows){
+  var rank=0,last=null;
+  return rows.map(function(row,index){if(index===0||row.count!==last)rank=index+1;last=row.count;return {row:row,rank:rank};});
+}
 function contributorsAllCurrent(){return !!contributorsAll&&publicationDataAllowed({publication:contributorsAllPublication});}
 function contributorsAllPayload(data,offset){
   if(!data||data.scope!=='all'||data.offset!==offset||data.limit!==CONTRIBUTORS_ALL_PAGE||!Array.isArray(data.contributors))return null;
@@ -1889,23 +1972,29 @@ function renderContributorsModal(){
   if(!modal||modal.style.display!=='flex')return;
   var title=document.getElementById('contributorsTitle'),meta=document.getElementById('contributorsMeta'),content=document.getElementById('contributorsContent');
   var input=document.getElementById('contributorsSearch'),q=(input&&input.value||'').trim().toLowerCase();
-  var all=contributorsScope==='all',data=all?(contributorsAllCurrent()?contributorsAll:null):(contributorsCurrent()?contributorsData:null);
+  var all=contributorsScope==='all',monthSelection=contributorsSelectedMonth(),data=all?(contributorsAllCurrent()?contributorsAll:null):(monthSelection?monthSelection.data:null);
+  var monthTools=document.getElementById('contributorsMonthTools');if(monthTools)monthTools.hidden=all;
   meta.textContent='';content.textContent='';
   function note(text){var n=document.createElement('div');n.className='recentReportEmpty';n.textContent=text;content.appendChild(n);}
   if(all){
     title.textContent='전체 누적 기여자';
     if(!data){note(contributorsAllState==='loading'?'불러오는 중입니다.':'전체 기여자 정보를 불러오지 못했습니다.');return;}
   }else{
-    if(!data){note('기여자 정보를 불러오지 못했습니다.');return;}
+    if(!data){
+      title.textContent=contributorsModalMonth?contributorsModalMonth.replace('-','년 ')+'월 기여자':'월별 기여자';
+      note(contributorsMonthState==='loading'?'불러오는 중입니다.':'기여자 정보를 불러오지 못했습니다.');
+      if(contributorsMonthState==='failed'){var retry=document.createElement('button');retry.type='button';retry.className='contribMore';retry.textContent='다시 시도';retry.onclick=function(){selectContributorsMonth(contributorsModalMonth);};content.appendChild(retry);}
+      return;
+    }
     var parts=contributorsMonthParts(data.month);title.textContent=parts.year+'년 '+parts.month+'월 기여자';
   }
   meta.appendChild(document.createTextNode('승인 제보 '+data.approvedReports+'건'));
   meta.appendChild(document.createElement('br'));
   meta.appendChild(document.createTextNode('공개 기여자 '+data.publicContributors+'명'+(all&&data.contributors.length<data.publicContributors?' (불러온 '+data.contributors.length+'명에서 검색)':'')));
   var context=all?{source:'all'}:{source:'monthly',month:data.month};
-  var rows=data.contributors.filter(function(row){return !q||row.name.toLowerCase().indexOf(q)>=0;});
-  rows.forEach(function(row){content.appendChild(contributorRowElement(row,context));});
-  if(!data.contributors.length)note(all?'공개 기여자가 없습니다.':'이번 달 공개 기여자가 없습니다.');
+  var rows=rankedContributors(data.contributors).filter(function(item){return !q||item.row.name.toLowerCase().indexOf(q)>=0;});
+  rows.forEach(function(item){content.appendChild(contributorRowElement(item.row,context,item.rank));});
+  if(!data.contributors.length)note(all?'공개 기여자가 없습니다.':'선택한 월에 공개 기여자가 없습니다.');
   else if(!rows.length)note('검색 결과가 없습니다.');
   if(all&&data.contributors.length<data.publicContributors){
     var more=document.createElement('button');more.type='button';more.className='contribMore';
@@ -1914,6 +2003,7 @@ function renderContributorsModal(){
   }
 }
 function clearContributors(){
+ resetContributorsModalMonth();
  contributorsAllRequest++;contributorsAll=null;contributorsAllPublication=null;contributorsAllState='idle';contributorsScope='month';
  var search=document.getElementById('contributorsSearch');if(search)search.value='';
  contributorsRequest++;contributorsData=null;contributorsPublication=null;contributorsLoading=false;contributorsPromise=null;
@@ -2013,6 +2103,7 @@ function openContributorsModal(verified){
   var content=document.getElementById('contributorsContent');
   contributorsReturnFocus=document.activeElement;
   modal.style.display='flex';
+  resetContributorsModalMonth();initContributorsMonthSelector();
   var search=document.getElementById('contributorsSearch');if(search)search.value='';
   selectContributorsScope('month');
   modal.querySelector('.monthTideHeader button').focus();
@@ -2023,6 +2114,7 @@ function closeContributorsModal(){
   var modal=document.getElementById('contributorsModal');
   if(!modal||modal.style.display!=='flex')return;
   modal.style.display='none';
+  resetContributorsModalMonth();
   document.body.classList.remove('monthTideOpen');
   if(contributorsReturnFocus&&typeof contributorsReturnFocus.focus==='function')contributorsReturnFocus.focus();
   contributorsReturnFocus=null;
@@ -3531,6 +3623,8 @@ function siteHistoryContainerHtml(site){
   if(!reportsConfigured())return '';
   return '<details class="siteHistoryBox" data-site="'+escapeHtml(String(site.id))+'">'
     +'<summary class="siteHistoryTitle">최근 출현 이력<span class="siteHistoryCount"></span></summary>'
+    +'<div class="siteHistoryViews" hidden><button type="button" data-site-history-view="records" aria-pressed="true">관찰 기록</button>'
+    +'<button type="button" data-site-history-view="species" aria-pressed="false">출현종별 보기</button></div>'
     +'<div class="siteHistoryList siteHistoryEmpty">불러오는 중입니다.</div></details>';
 }
 
@@ -3785,18 +3879,33 @@ function clearRenderedSiteHistories(){
  boxes.forEach(function(box){
   if(Array.isArray(box._birdmapLoaded))box._birdmapLoaded.length=0;
   box._birdmapLoaded=[];
+  box._birdmapSpeciesRequest=(box._birdmapSpeciesRequest||0)+1;
+  box._birdmapSpeciesRows=null;box._birdmapHistoryView='records';box._birdmapHistoryPage=null;
+  var tools=box.querySelector('.siteHistoryViews');if(tools)tools.hidden=true;
   var list=box.querySelector('.siteHistoryList'),badge=box.querySelector('.siteHistoryCount');
   if(list){list.className='siteHistoryList siteHistoryEmpty';list.textContent='공개 이력의 최신 상태를 확인할 수 없습니다.';}
   if(badge)badge.textContent='';
  });
 }
 
-function renderSiteHistory(box,site,data,popup){
+function renderSiteHistory(box,site,data,popup,redraw){
   if(!box||!document.body.contains(box)||siteHistoryBoxIn(popup)!==box||!publicationDataAllowed(data))return;
-  var list=box.querySelector('.siteHistoryList');
-  box._birdmapLoaded=(box._birdmapLoaded||[]).concat(data.history);
-  var loaded=box._birdmapLoaded;
+  if(!redraw){
+    box._birdmapLoaded=(box._birdmapLoaded||[]).concat(data.history);
+    box._birdmapHistoryPage=data;
+  }
   setSiteHistoryCount(box,data.total);
+  var controls=box.querySelector('.siteHistoryViews');
+  if(controls){
+    controls.hidden=false;
+    controls.querySelectorAll('button').forEach(function(button){
+      button.setAttribute('aria-pressed',String(button.dataset.siteHistoryView===(box._birdmapHistoryView||'records')));
+      button.onclick=function(event){event.stopPropagation();selectSiteHistoryView(box,site,popup,button.dataset.siteHistoryView);};
+    });
+  }
+  if(box._birdmapHistoryView==='species')return;
+  var list=box.querySelector('.siteHistoryList');
+  var loaded=box._birdmapLoaded||[];
   if(!loaded.length){
     list.className='siteHistoryList siteHistoryEmpty';
     list.textContent='등록된 출현 이력이 없습니다.';
@@ -3820,6 +3929,105 @@ function renderSiteHistory(box,site,data,popup){
     });
   });
   if(popup&&popup.update)popup.update();
+}
+
+/* A site-species view is derived only from the complete, current public site
+   history, never coordinates or the general species guide. Each entry counts
+   at most once per name. Unclassified entries stay separate from species totals. */
+function siteHistorySpeciesGroups(rows){
+  var byName=new Map();
+  (rows||[]).forEach(function(row){
+    var unclassified=new Set(row.unclassified||[]);
+    (row.sightings||[]).forEach(function(item){if(item&&item.unclassified===true)unclassified.add(item.name);});
+    new Set(row.species||[]).forEach(function(name){
+      if(typeof name!=='string'||!name.trim())return;
+      var unknown=unclassified.has(name),key=JSON.stringify([name,unknown]),group=byName.get(key);
+      if(!group){group={name:name,unknown:unknown,latest:'',rows:[]};byName.set(key,group);}
+      group.rows.push(row);if(row.date>group.latest)group.latest=row.date;
+    });
+  });
+  return Array.from(byName.values()).sort(function(a,b){return Number(a.unknown)-Number(b.unknown)||b.rows.length-a.rows.length||a.name.localeCompare(b.name,'ko');});
+}
+function siteHistoryMapEntry(id){
+  var entry=reportSearchIndex.find(function(row){return reporterStatsWitnesses.get(row)===id&&(row.kind==='spot'||row.kind==='fixed');});
+  if(!entry)return null;
+  if(entry.kind==='spot'&&(!reportPublicSpots[entry.spotId]||reportPublicSpots[entry.spotId].locationHidden===true))return null;
+  return entry;
+}
+function siteHistorySpeciesStillCurrent(box,popup,request,generation){
+  return box._birdmapSpeciesRequest===request&&box._birdmapHistoryView==='species'&&generation===publicationState.generation&&siteHistoryBoxIn(popup)===box&&publicationAllowed();
+}
+function renderSiteHistorySpecies(box,site,popup,selected){
+  if(!box._birdmapSpeciesRows||!publicationAllowed()||siteHistoryBoxIn(popup)!==box||box._birdmapHistoryView!=='species')return;
+  var list=box.querySelector('.siteHistoryList'),rows=box._birdmapSpeciesRows,groups=siteHistorySpeciesGroups(rows);
+  list.className='siteHistoryList';list.textContent='';
+  var summary=document.createElement('div');summary.className='siteHistorySpeciesSummary';
+  var confirmed=groups.filter(function(group){return !group.unknown;}).length,unknown=groups.length-confirmed;
+  summary.textContent=confirmed+'종 · 승인 제보 '+rows.length+'건'+(unknown?' · 분류 미확인 '+unknown+'개(종수 제외)':'');
+  list.appendChild(summary);
+  function action(label,cls,fn){
+    var button=document.createElement('button');button.type='button';button.className=cls;button.textContent=label;
+    button.onclick=function(event){event.stopPropagation();fn();};return button;
+  }
+  if(selected){
+    list.appendChild(action('전체 종 목록','siteHistoryBack',function(){renderSiteHistorySpecies(box,site,popup,null);}));
+    var heading=document.createElement('div');heading.className='siteHistorySpeciesSummary';heading.textContent=selected.name+' · '+selected.rows.length+'건'+(selected.unknown?' (분류 미확인)':'');list.appendChild(heading);
+    selected.rows.forEach(function(row){
+      var item=document.createElement('div');item.innerHTML=siteHistoryEntryHtml(row);list.appendChild(item);
+      if(siteHistoryMapEntry(row.id)){
+        var mapButton=action('지도에서 보기','siteHistoryMapBtn',function(){
+          return publicationRouteCheck(function(){
+            if(siteHistoryBoxIn(popup)!==box||box._birdmapHistoryView!=='species'||!box._birdmapSpeciesRows||!box._birdmapSpeciesRows.some(function(current){return current.id===row.id;}))return false;
+            var target=siteHistoryMapEntry(row.id);if(!target)return false;
+            openReportEntry(target,true);return true;
+          }).then(function(ok){if(!ok&&mapButton.isConnected)mapButton.textContent='지도를 확인할 수 없습니다.';});
+        });
+        item.appendChild(mapButton);
+      }
+    });
+  }else{
+    groups.forEach(function(group){
+      var button=action('','siteHistorySpeciesBtn',function(){renderSiteHistorySpecies(box,site,popup,group);});
+      var name=document.createElement('span'),meta=document.createElement('span');
+      name.textContent=group.name+(group.unknown?' (분류 미확인)':'');meta.textContent=group.rows.length+'건 · '+recentReportDateText(group.latest);
+      button.appendChild(name);button.appendChild(meta);list.appendChild(button);
+    });
+    if(!groups.length)summary.textContent='등록된 출현종 이력이 없습니다.';
+  }
+  list.scrollTop=0;if(popup&&popup.update)popup.update();
+}
+async function loadSiteHistorySpecies(box,site,popup){
+  var request=box._birdmapSpeciesRequest=(box._birdmapSpeciesRequest||0)+1,generation=publicationState.generation;
+  var list=box.querySelector('.siteHistoryList'),rows=[],seen=new Set(),total=null,anchor=null,limit=50;
+  box._birdmapSpeciesRows=null;list.className='siteHistoryList siteHistoryEmpty';list.textContent='전체 출현종을 불러오는 중입니다.';
+  try{
+    do{
+      var offset=rows.length;
+      var page=await publicationFetch('/reports/site/'+encodeURIComponent(site.id)+'?limit='+limit+'&offset='+offset);
+      if(!siteHistorySpeciesStillCurrent(box,popup,request,generation))return;
+      if(!publicationDataAllowed(page)||page.ok!==true||String(page.siteId)!==String(site.id)||page.offset!==offset||page.limit!==limit||!Number.isSafeInteger(page.total)||page.total<0||page.total>1000||!Array.isArray(page.history)||page.history.length!==Math.min(limit,page.total-offset))throw new Error('site history page invalid');
+      if(total===null){total=page.total;anchor=page.publication;}
+      if(total!==page.total||!publicationSame(anchor,page.publication))throw new Error('site history changed');
+      page.history.forEach(function(row){
+        if(!row||typeof row.id!=='string'||seen.has(row.id)||!Array.isArray(row.species)||row.species.some(function(name){return typeof name!=='string'||!name.trim();})||!/^\d{4}-\d{2}-\d{2}$/.test(row.date))throw new Error('site history entry invalid');
+        seen.add(row.id);rows.push(row);
+      });
+    }while(rows.length<total);
+    if(!siteHistorySpeciesStillCurrent(box,popup,request,generation))return;
+    box._birdmapSpeciesRows=rows;renderSiteHistorySpecies(box,site,popup,null);
+  }catch(error){
+    if(!siteHistorySpeciesStillCurrent(box,popup,request,generation))return;
+    box._birdmapSpeciesRows=null;list.textContent='전체 출현종을 확인할 수 없습니다. ';
+    var retry=document.createElement('button');retry.type='button';retry.className='siteHistoryBack';retry.textContent='다시 시도';retry.onclick=function(event){event.stopPropagation();loadSiteHistorySpecies(box,site,popup);};list.appendChild(retry);
+  }
+}
+function selectSiteHistoryView(box,site,popup,view){
+  if(!publicationAllowed()||siteHistoryBoxIn(popup)!==box)return;
+  box._birdmapHistoryView=view==='species'?'species':'records';
+  box.querySelectorAll('.siteHistoryViews button').forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.siteHistoryView===box._birdmapHistoryView));});
+  if(view==='species'){loadSiteHistorySpecies(box,site,popup);return;}
+  box._birdmapSpeciesRequest=(box._birdmapSpeciesRequest||0)+1;box._birdmapSpeciesRows=null;
+  if(box._birdmapHistoryPage)renderSiteHistory(box,site,box._birdmapHistoryPage,popup,true);
 }
 
 function siteHistoryBoxIn(popup){
