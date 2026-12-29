@@ -30,7 +30,7 @@
 
 - 공통 검증은 `site_data_contract.py`의 `assert_repository_sites()`다. 고정 개수가 아니라 PR 기준 main의 `siteData`·`weather-proxy/src/sites.js`와 비교해 ID 삭제·중복·순서 변경, lat·lon·pelagic 무승인 변경, runtime·Worker 이름·환경·좌표 불일치, 필드 스키마 변경을 차단한다. 안내문 등 다른 필드 수정은 허용한다.
 - 기준: CI는 runner PR 병합 커밋의 main 부모, 로컬은 `git fetch origin main` 뒤 `merge-base HEAD origin/main`이다.
-- 종 변경·신규 탐조지는 `fixtures/site_data_change_reviews.json`에 근거(`baseCommit`은 main 조상, 종 전후 값·레코드 해시 일치)를 기록한다. 좌표·pelagic 변경 승인(`protectedApprovals`)은 기준 main에 있는 것만 인정되므로 같은 PR에서 추가해도 효력이 없다.
+- 종 변경·신규 탐조지는 `fixtures/site_data_change_reviews.json`에 근거(`baseCommit`은 main 조상, 종 전후 값·레코드 해시 일치)를 기록한다. 기존 탐조지의 조석 관측소 변경은 같은 파일에 `tide_mapping` 근거(변경 전·후 매핑 행 해시)를 기록해야 하며, 탐조지 이름·좌표는 바꿀 수 없다. 좌표·pelagic 변경 승인(`protectedApprovals`)은 기준 main에 있는 것만 인정되므로 같은 PR에서 추가해도 효력이 없다.
 - 검사는 근거 URL·승인 링크의 **형식**만 확인한다. 실제 근거의 진위는 사람의 검토로 확인한다.
 
 ## 보호 데이터·외부 코드 (C-1·C-2)
