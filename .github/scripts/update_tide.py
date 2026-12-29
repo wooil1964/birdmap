@@ -743,6 +743,11 @@ def build_daily_output(api_key: str, now: datetime, stats: RequestStats | None =
     month_count = sum(s.get("fallbackSource") == "tide_month" for s in results.values())
     for site_id, result in results.items():
         result["tomorrow"] = tomorrow_results[site_id]
+        notice = mapping_sites.get(site_id, {}).get("tideNotice")
+        for day in (result, result["tomorrow"]):
+            day.pop("notice", None)  # A cached day may carry a notice that was withdrawn since.
+            if notice:
+                day["notice"] = notice
     success, failed, reused = counts[0]
     tomorrow_success, tomorrow_failed, tomorrow_reused = counts[1]
     tomorrow_live_success = sum(has_tide_data(s) and s.get("stale") is not True for s in tomorrow_results.values())
@@ -782,11 +787,14 @@ def daily_output_is_complete(data: Any, now: datetime) -> bool:
     target_count = data.get("targetSiteCount")
     if not isinstance(sites, dict) or not isinstance(target_count, int) or len(sites) != target_count:
         return False
-    for day in sites.values():
+    # A corrected station must replace forecasts that are complete only for the old one.
+    codes = {site_id: entry.get("tideStationCode") for site_id, entry in load_station_mapping().items()}
+    for site_id, day in sites.items():
         next_day = day.get("tomorrow") if isinstance(day, dict) else None
         if (
             not has_tide_data(day) or day.get("date") != today or day.get("stale") is True
             or not has_tide_data(next_day) or next_day.get("date") != tomorrow or next_day.get("stale") is True
+            or {day.get("stationCode"), next_day.get("stationCode")} != {codes.get(site_id)}
         ):
             return False
     return True

@@ -2889,6 +2889,7 @@ function v24TideHtml(tide,site){
   html+=tideStaleWarningHtml(tide);
   html+=monthTideFallbackNoticeHtml(tide);
   html+=monthTideFallbackMissingHtml(tide);
+  if(tide.notice)html+='<div class="smallText v26TideStaleWarning">'+escapeHtml(tide.notice)+'</div>';
   html+='<div class="v26TideTomorrowEvents">';
   html+=v24TideDayColumnHtml('오늘',todayEvents);
   if(tide.tomorrow)html+=v24TideDayColumnHtml('내일',tomorrowEvents);
@@ -2983,7 +2984,7 @@ function closeMonthTideModal(){
 function v24BriefingInterpretation(site,today,tide){
   // 해석 문구의 월도 브라우저 현지시간이 아니라 KST 기준이어야 한다(기존 todayKstMonth 재사용).
   var month=todayKstMonth();
-  return [v252CurrentTargetSentence(site,month),v252WeatherSentence(site,today,tide),v251ScoreSentence(today),v251EnvironmentWeatherSentence(site),v25TideSentence(site)].filter(Boolean).join(' ');
+  return [v252CurrentTargetSentence(site,month),v252WeatherSentence(site,today,tide),v251ScoreSentence(today),v251EnvironmentWeatherSentence(site),tide&&tide.notice?'':v25TideSentence(site)].filter(Boolean).join(' ');
 }
 function v24LocalBirdingTipHtml(site){
   if(!site.localTipUse||!site.localBirdingTip)return '';
