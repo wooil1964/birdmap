@@ -16,12 +16,13 @@ const results=[],errors=[],pagination=[];
 const observePagination=process.env.REPORT_ARCHIVE_OBSERVE==='1';
 try{
   for(const width of [375,768,1440]){
+    const todayKst=new Date(Date.now()+9*60*60*1000).toISOString().slice(0,10);
     const db=fakeDb(Array.from({length:43},(_,i)=>({id:'archive-'+String(i).padStart(2,'0'),status:'approved',
       species:i===41?'저어새':['까치','참새','직박구리','흰뺨검둥오리'][i%4],lat:37+i*.001,lon:127+i*.001,
       public_lat:i===42?36:null,public_lon:i===42?126:null,site_id:'1',
-      observed_on:i===0?'2026-10-20':'2020-01-'+String(1+i%28).padStart(2,'0'),received_at:'2026-10-01T00:00:00Z',
+      observed_on:[0,1,4].includes(i)?todayKst:'2020-01-'+String(1+i%28).padStart(2,'0'),received_at:'2026-10-01T00:00:00Z',
       reporter:i===40?'비공개이름토큰':'합성 제보자 '+(i+1),name_public:i===40?0:1})));
-    await db.prepare("INSERT INTO sites(site_id,site_name,registry_source,registry_revision,source_record_json,created_at) VALUES('1','합성 공개 탐조지','index.html:siteData','test',?, '2026-10-21')").bind(JSON.stringify({region:'합성 공개 지역'})).run();
+    await db.prepare("INSERT INTO sites(site_id,site_name,registry_source,registry_revision,source_record_json,created_at) VALUES('1','합성 공개 탐조지','index.html:siteData','test',?, '2026-10-21')").bind(JSON.stringify({region:'서울 합성 공개 지역'})).run();
     const env=publicEnv(db,{REPORTS_PUBLICATION_REQUIRED:'true'});
     let failSearch=false,moreRequests=0,holdMore=false;const requests=[],pendingPages=[];
     async function pendingPage(){const deadline=Date.now()+10000;while(!pendingPages.length){if(Date.now()>deadline)throw Error('Deferred page did not arrive');await new Promise(resolve=>setTimeout(resolve,10));}}
@@ -48,8 +49,35 @@ try{
     });
     await page.goto('http://birdmap.test/',{waitUntil:'load',timeout:60000});
     await page.waitForFunction(()=>typeof map_7010a44f6ac2025090f0fe07508ed485!=='undefined'&&publicationAllowed()&&reportSearchIndex.length===43,{},{timeout:30000});
+    if(!await page.locator('#recentReportsList').isVisible())await page.locator('#recentReportsBox .birdmap-sheet-actions button:first-child').click();
+    await page.locator('#recentReportsList .recentSpeciesSummary').waitFor({state:'visible'});
+    const groups=await page.locator('#recentReportsList .recentSpeciesGroup').count();assert.equal(groups,2);
+    // The summary is taller than one standard report row on mobile. It must occupy
+    // its own max-content grid track rather than overlap the actionable report rows.
+    async function assertSummaryLayout(){
+      const layout=await page.locator('#recentReportsList').evaluate(list=>{
+        const summary=list.querySelector('.recentSpeciesSummary'),first=list.querySelector('.recentReportItem:not([hidden])');
+        const s=summary.getBoundingClientRect(),r=first.getBoundingClientRect();
+        const buttons=[...summary.querySelectorAll('button')].map(node=>node.getBoundingClientRect());
+        return {summaryBottom:s.bottom,firstTop:r.top,lastButtonBottom:Math.max(...buttons.map(b=>b.bottom))};
+      });
+      assert.ok(layout.firstTop>=layout.summaryBottom-1,JSON.stringify(layout));
+      assert.ok(layout.lastButtonBottom<=layout.summaryBottom+1,JSON.stringify(layout));
+    }
+    await assertSummaryLayout();
+    await page.getByRole('button',{name:'까치 2건 보기',exact:true}).click();
+    assert.equal(await page.locator('#recentReportsList .recentReportItem:not([hidden])').count(),2);
+    await assertSummaryLayout();
+    assert.equal(await page.locator('#recentReportsList').evaluate(list=>list.scrollTop),0);
+    await page.getByRole('button',{name:'개별 제보 보기',exact:true}).click();
+    assert.equal(await page.locator('#recentReportsList .recentReportItem:not([hidden])').count(),3);
     await page.locator('#reportArchiveOpen').click();
     await page.waitForFunction(()=>reportArchiveData?.reports.length===20);
+    await page.locator('#reportArchivePeriod').selectOption('7');await page.waitForFunction(()=>reportArchiveData?.total===3);
+    await page.locator('#reportArchiveRegion').selectOption('capital');await page.waitForFunction(()=>reportArchiveData?.total===3&&reportArchiveState==='idle'&&reportArchiveFilters.region==='capital');
+    await page.locator('#reportArchiveSearch').fill('참새');await page.waitForFunction(()=>reportArchiveData?.total===1&&reportArchiveState==='idle');
+    assert.match(await page.locator('#reportArchiveContent').innerText(),/참새/);
+    await page.getByRole('button',{name:'초기화',exact:true}).click();await page.waitForFunction(()=>reportArchiveData?.reports.length===20&&reportArchiveState==='idle');
     assert.equal(await page.locator('#reportArchiveContent .recentReportItem').count(),20);
     await page.screenshot({path:resolve(out,`archive-${width}.png`)});
     const fit=await page.locator('#reportArchiveModal .monthTideDialog').evaluate(node=>{const r=node.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;});assert.ok(fit);
@@ -118,7 +146,7 @@ try{
     assert.match(await page.locator('#reportArchiveContent').innerText(),/다시 시도/);failSearch=false;
     await page.getByRole('button',{name:'초기화',exact:true}).click();await page.waitForFunction(()=>reportArchiveData?.total===42);
     await page.getByRole('button',{name:'닫기',exact:true}).last().click();assert.equal(await page.locator('#reportArchiveModal').isVisible(),false);
-    results.push({width,pass:true,checks:['20/20/3 pagination','scroll/focus/query/row identity during append','duplicate activation','last-page keyboard loop','query and ESC races','public region search','private name exclusion','sensitive no map','reset','ESC/focus','existing marker','approval revision invalidation','error/retry','viewport fit'],apiRequests:requests.length});
+    results.push({width,pass:true,checks:['recent species grouping & individual restore','server period+region+search filters','20/20/3 pagination','scroll/focus/query/row identity during append','duplicate activation','last-page keyboard loop','query and ESC races','public region search','private name exclusion','sensitive no map','reset','ESC/focus','existing marker','approval revision invalidation','error/retry','viewport fit'],apiRequests:requests.length});
     await context.close();
   }
   assert.deepEqual(errors,[]);
