@@ -95,3 +95,27 @@ test('primary session and atomic state/approved/registry snapshot are reused',as
   e.REPORTS_DB={withSession(mode){sessions.push(mode);return {prepare:sql=>db.prepare(sql),batch:statements=>{batches.push(statements);return db.batch(statements);}};}};
   assert.equal((await search(e,{},a)).response.status,200);assert.deepEqual(sessions,['first-primary']);assert.equal(batches.length,1);assert.equal(batches[0].length,3);
 });
+
+test('structured filters cover the entire public result set before paging and combine with q',async()=>{
+  const rows=Array.from({length:45},(_,i)=>row('filter-'+String(i).padStart(2,'0'),{species:'참새',site_id:i<25?'1':'2',observed_on:'2026-12-28'}));
+  rows.push(row('old',{species:'참새',site_id:'1',observed_on:'2026-11-01'}),row('future',{species:'참새',site_id:'1',observed_on:'2027-01-01'}),row('other',{site_id:'1',observed_on:'2026-12-28'}));
+  rows.push(row('hidden-filter',{species:'참새',site_id:'1',observed_on:'2026-12-28',public_lat:36,public_lon:126}));
+  const e=env(rows);await site(e,'1','공개 서울 장소','서울·경기');await site(e,'2','공개 제주 장소','제주 제주시');
+  const filters={from:'2026-12-23',to:'2026-12-29',region:'capital'};
+  const first=(await search(e,{q:'참새',...filters})).body,second=(await search(e,{q:'참새',...filters,offset:'20'})).body;
+  assert.deepEqual(first.filters,filters);assert.equal(first.total,25);assert.equal(first.reports.length,20);assert.equal(first.hasMore,true);
+  assert.equal(second.total,25);assert.equal(second.reports.length,5);assert.equal(second.hasMore,false);
+  assert.equal(new Set([...first.reports,...second.reports].map(r=>r.id)).size,25);
+  assert.ok([...first.reports,...second.reports].every(r=>r.region==='서울·경기'&&!r.locationHidden&&r.id!=='hidden-filter'));
+  const dateOnly=(await search(e,{from:filters.from,to:filters.to,q:'참새'})).body;
+  assert.equal(dateOnly.total,46,'date filter alone keeps the protected public record without exposing its region');
+  assert.equal((await search(e,{region:'jeju',q:'참새'})).body.total,20);
+  assert.equal((await search(e,{})).body.filters,undefined,'legacy unfiltered response is unchanged');
+});
+test('filter arguments are singletons, enumerated regions and strict calendar dates',async()=>{
+  const e=env([]),a=await head(e);
+  for(const params of [{from:'2026-02-30'},{from:'2026-2-01'},{to:'2026-13-01'},{from:'2026-12-29',to:'2026-12-28'},{region:'toString'},{region:'unknown'}]){
+    assert.equal((await search(e,params,a)).response.status,400,JSON.stringify(params));
+  }
+  for(const suffix of ['&from=2026-12-01&from=2026-12-02','&to=2026-12-01&to=2026-12-02','&region=jeju&region=capital'])assert.equal((await call(e,path(a)+suffix)).status,400);
+});
