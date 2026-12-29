@@ -193,12 +193,12 @@ async function pc(page, label) {
 
   // Report click moves the map; reporter link opens the statistics.
   const centerBefore = await page.evaluate(() => map_7010a44f6ac2025090f0fe07508ed485.getCenter());
-  await page.click('#recentReportsList .recentReportItem:nth-child(3) .recentReportSpecies');
+  await page.click('#recentReportsList .recentReportItem:nth-child(3 of .recentReportItem) .recentReportSpecies');
   await page.waitForFunction(c => { const m = map_7010a44f6ac2025090f0fe07508ed485.getCenter(); return Math.abs(m.lat - c.lat) + Math.abs(m.lng - c.lng) > 0.01; }, centerBefore);
   const moved = await page.evaluate(() => { const c = map_7010a44f6ac2025090f0fe07508ed485.getCenter(); return { lat: c.lat, lng: c.lng, popup: !!document.querySelector('.leaflet-popup') }; });
   check(Math.abs(moved.lat - 34.7) < 0.3 && Math.abs(moved.lng - 126.7) < 0.3, label + ' clicking a report moves the map to it', moved);
   await page.evaluate(() => map_7010a44f6ac2025090f0fe07508ed485.closePopup());
-  await page.click('#recentReportsList .recentReportItem:first-child .reporterStatsLink');
+  await page.click('#recentReportsList .recentReportItem:nth-child(1 of .recentReportItem) .reporterStatsLink');
   await page.waitForFunction(() => document.getElementById('reporterStatsModal').style.display === 'flex' && /누적 출현종 수/.test(document.getElementById('reporterStatsContent').textContent));
   check(true, label + ' reporter name opens the cumulative statistics');
   await page.keyboard.press('Escape');

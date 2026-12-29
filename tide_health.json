@@ -1,21 +1,21 @@
 {
-  "checkedAt": "2026-12-29 09:10 KST",
+  "checkedAt": "2026-12-29 11:05 KST",
   "today": "2026-12-29",
   "tideTodayDate": "2026-12-29",
   "tideTodayFresh": true,
   "tideTodayStatus": "ok",
   "tideTodaySiteCount": 104,
   "siteCount": 104,
-  "status": "partial_api_success",
-  "apiLiveWarning": true,
+  "status": "ok",
+  "apiLiveWarning": false,
   "targetSiteCount": 104,
   "linkedSiteCount": 104,
   "uniqueStationCount": 43,
   "metricsDate": "2026-12-29",
   "liveSuccessCount": 104,
-  "tomorrowLiveSuccessCount": 96,
-  "tomorrowReusedCount": 3,
-  "tomorrowUnavailableSiteCount": 5,
+  "tomorrowLiveSuccessCount": 104,
+  "tomorrowReusedCount": 0,
+  "tomorrowUnavailableSiteCount": 0,
   "liveSuccessStationCount": 43,
   "failedCount": 0,
   "fallbackCount": 0,
@@ -26,9 +26,9 @@
   "staleSites": [],
   "monthFallbackCount": 0,
   "timeoutCount": 0,
-  "apiRequestCount": 47,
-  "requestedStationDateCount": 43,
-  "retryCount": 4,
+  "apiRequestCount": 4,
+  "requestedStationDateCount": 4,
+  "retryCount": 0,
   "budgetSkippedRequestCount": 0,
   "noStationCount": 0,
   "noStationSites": [],
@@ -214,7 +214,7 @@
   "tomorrowDateMatches": true,
   "dailyDateMismatchSiteIds": [],
   "tomorrowDateMismatchSiteIds": [],
-  "tideMonthGeneratedAt": "2026-12-28 07:22 KST",
+  "tideMonthGeneratedAt": "2026-12-29 10:58 KST",
   "tideMonthStatus": "partial",
   "tideMonthTargetCount": 28,
   "dailyOnlySiteIds": [
@@ -299,445 +299,220 @@
   "sitesWithoutTodayFallback": [],
   "monthStaleEntries": [
     {
-      "siteId": "9",
-      "name": "동검도",
-      "date": "2027-01-11",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "9",
-      "name": "동검도",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "9",
-      "name": "동검도",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "107",
-      "name": "매향리",
-      "date": "2027-01-11",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
       "siteId": "107",
       "name": "매향리",
       "date": "2027-01-20",
-      "error": "KHOA timeout",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "107",
       "name": "매향리",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
+      "date": "2027-01-28",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "12",
       "name": "시화호 대부도",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
+      "date": "2027-01-21",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "12",
-      "name": "시화호 대부도",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "156",
       "name": "국화도",
-      "date": "2027-01-01",
-      "error": "KHOA timeout",
+      "date": "2027-01-21",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-20 06:23 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "156",
-      "name": "국화도",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "156",
-      "name": "국화도",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "14",
       "name": "아산만 삽교호",
-      "date": "2027-01-01",
-      "error": "KHOA timeout",
+      "date": "2027-01-06",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "14",
       "name": "아산만 삽교호",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "date": "2027-01-20",
+      "error": "KHOA transport error: RemoteDisconnected",
+      "fallbackSource": "previous_month",
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "17",
       "name": "태안 해안",
-      "date": "2027-01-01",
-      "error": "KHOA timeout",
+      "date": "2027-01-06",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-20 06:23 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "17",
       "name": "태안 해안",
-      "date": "2027-01-19",
-      "error": "KHOA timeout",
+      "date": "2027-01-12",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "17",
-      "name": "태안 해안",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "122",
-      "name": "송림갯벌",
-      "date": "2027-01-03",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "122",
-      "name": "송림갯벌",
-      "date": "2027-01-19",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "122",
-      "name": "송림갯벌",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "122",
-      "name": "송림갯벌",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "19",
       "name": "유부도",
-      "date": "2027-01-03",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "19",
-      "name": "유부도",
-      "date": "2027-01-19",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "19",
-      "name": "유부도",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "19",
-      "name": "유부도",
-      "date": "2027-01-27",
+      "date": "2027-01-28",
       "error": "KHOA timeout",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "146",
       "name": "수라갯벌",
-      "date": "2027-01-03",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "146",
-      "name": "수라갯벌",
-      "date": "2027-01-19",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "146",
-      "name": "수라갯벌",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "146",
-      "name": "수라갯벌",
-      "date": "2027-01-27",
+      "date": "2027-01-28",
       "error": "KHOA timeout",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "20",
       "name": "새만금",
-      "date": "2027-01-03",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "20",
-      "name": "새만금",
-      "date": "2027-01-19",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "20",
-      "name": "새만금",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "20",
-      "name": "새만금",
-      "date": "2027-01-27",
+      "date": "2027-01-28",
       "error": "KHOA timeout",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "21",
-      "name": "동진강 만경강",
-      "date": "2027-01-03",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "21",
-      "name": "동진강 만경강",
-      "date": "2027-01-19",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "21",
-      "name": "동진강 만경강",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "21",
-      "name": "동진강 만경강",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "22",
       "name": "고창갯벌",
-      "date": "2027-01-19",
+      "date": "2027-01-13",
       "error": "KHOA timeout",
       "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
-      "siteId": "22",
-      "name": "고창갯벌",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
+      "siteId": "96",
+      "name": "함평만",
+      "date": "2027-01-05",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
-      "siteId": "22",
-      "name": "고창갯벌",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "siteId": "96",
+      "name": "함평만",
+      "date": "2027-01-13",
+      "error": "KHOA transport error: RemoteDisconnected",
+      "fallbackSource": "previous_month",
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "96",
       "name": "함평만",
       "date": "2027-01-19",
-      "error": "KHOA timeout",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "96",
       "name": "함평만",
       "date": "2027-01-20",
-      "error": "KHOA timeout",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
-      "siteId": "96",
-      "name": "함평만",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "siteId": "95",
+      "name": "무안갯벌",
+      "date": "2027-01-05",
+      "error": "KHOA transport error: RemoteDisconnected",
+      "fallbackSource": "previous_month",
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
+    },
+    {
+      "siteId": "95",
+      "name": "무안갯벌",
+      "date": "2027-01-13",
+      "error": "KHOA transport error: RemoteDisconnected",
+      "fallbackSource": "previous_month",
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "95",
       "name": "무안갯벌",
       "date": "2027-01-19",
-      "error": "KHOA timeout",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "95",
       "name": "무안갯벌",
       "date": "2027-01-20",
-      "error": "KHOA timeout",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
-      "siteId": "95",
-      "name": "무안갯벌",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "siteId": "68",
+      "name": "증도 지도갯벌",
+      "date": "2027-01-05",
+      "error": "KHOA transport error: RemoteDisconnected",
+      "fallbackSource": "previous_month",
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
+    },
+    {
+      "siteId": "68",
+      "name": "증도 지도갯벌",
+      "date": "2027-01-13",
+      "error": "KHOA transport error: RemoteDisconnected",
+      "fallbackSource": "previous_month",
+      "generatedAt": "2026-12-22 09:41 KST",
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "68",
       "name": "증도 지도갯벌",
       "date": "2027-01-19",
-      "error": "KHOA timeout",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "68",
       "name": "증도 지도갯벌",
       "date": "2027-01-20",
-      "error": "KHOA timeout",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "68",
-      "name": "증도 지도갯벌",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "99",
-      "name": "진도 해안",
-      "date": "2027-01-01",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "99",
@@ -746,340 +521,79 @@
       "error": "KHOA timeout",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "99",
-      "name": "진도 해안",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "99",
       "name": "진도 해안",
       "date": "2027-01-26",
-      "error": "KHOA timeout",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "99",
       "name": "진도 해안",
       "date": "2027-01-27",
-      "error": "KHOA timeout",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "70",
-      "name": "강진만",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "70",
-      "name": "강진만",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "26",
       "name": "여자만",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "26",
-      "name": "여자만",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
+      "date": "2027-01-28",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "25",
       "name": "순천만",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "25",
-      "name": "순천만",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
+      "date": "2027-01-28",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "71",
       "name": "보성 벌교갯벌",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "71",
-      "name": "보성 벌교갯벌",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
+      "date": "2027-01-28",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "72",
-      "name": "남해 창선 강진만",
-      "date": "2027-01-11",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-20 06:23 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "72",
-      "name": "남해 창선 강진만",
-      "date": "2027-01-19",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-20 06:23 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "72",
-      "name": "남해 창선 강진만",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "72",
-      "name": "남해 창선 강진만",
-      "date": "2027-01-26",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "72",
-      "name": "남해 창선 강진만",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "76",
       "name": "다대포 몰운대",
-      "date": "2027-01-11",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-20 06:23 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "76",
-      "name": "다대포 몰운대",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "76",
-      "name": "다대포 몰운대",
-      "date": "2027-01-26",
-      "error": "KHOA timeout",
+      "date": "2027-01-28",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "76",
-      "name": "다대포 몰운대",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "27",
       "name": "낙동강",
-      "date": "2027-01-11",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-20 06:23 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "27",
-      "name": "낙동강",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "27",
-      "name": "낙동강",
-      "date": "2027-01-26",
-      "error": "KHOA timeout",
+      "date": "2027-01-28",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "27",
-      "name": "낙동강",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "75",
-      "name": "부산 오륙도 이기대",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "75",
-      "name": "부산 오륙도 이기대",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "50",
-      "name": "청림운동장",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "50",
-      "name": "청림운동장",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "43",
-      "name": "경포호",
-      "date": "2027-01-04",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-20 06:23 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "43",
-      "name": "경포호",
-      "date": "2027-01-11",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-20 06:23 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "43",
-      "name": "경포호",
-      "date": "2027-01-18",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-19 07:04 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     },
     {
       "siteId": "43",
       "name": "경포호",
       "date": "2027-01-20",
-      "error": "KHOA timeout",
+      "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "43",
-      "name": "경포호",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "44",
-      "name": "양양남대천",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "44",
-      "name": "양양남대천",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "188",
-      "name": "이천항",
-      "date": "2027-01-20",
-      "error": "KHOA timeout",
-      "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-21 06:40 KST",
-      "refreshedAt": "2026-12-28 07:22 KST"
-    },
-    {
-      "siteId": "188",
-      "name": "이천항",
-      "date": "2027-01-27",
-      "error": "KHOA timeout",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-28 07:22 KST"
+      "refreshedAt": "2026-12-29 10:58 KST"
     }
   ]
 }

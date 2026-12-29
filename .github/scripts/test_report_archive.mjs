@@ -21,17 +21,17 @@ function fixture(){
     contains(node){return this===node||this.children.some(child=>child.contains(node));}
     querySelectorAll(){return this.controls||this.children.filter(n=>n.tagName==='BUTTON'&&!n.disabled);}
   }
-  const nodes=Object.fromEntries(['reportArchiveModal','reportArchiveContent','reportArchiveSearch','reportArchiveMeta'].map(id=>[id,new Node()]));
+  const nodes=Object.fromEntries(['reportArchiveModal','reportArchiveContent','reportArchiveSearch','reportArchiveMeta','reportArchivePeriod','reportArchiveRegion'].map(id=>[id,new Node()]));
   const owner=new Node('button'),classes=new Set(),calls=[],timers=new Map(),routes=[];let timer=0;
   c={Number,Set,Array,Promise,encodeURIComponent,REPORT_ARCHIVE_PAGE:20,reportArchiveData:null,reportArchivePublication:null,reportArchiveRequest:0,reportArchiveTimer:0,
-    reportArchiveState:'idle',reportArchiveQuery:'',reportArchiveReturnFocus:null,reportArchiveMessage:'',reportSearchIndex:[],reporterStatsWitnesses:new WeakMap(),reportPublicSpots:{},permission:true,
+    reportArchiveState:'idle',reportArchiveQuery:'',reportArchiveReturnFocus:null,reportArchiveMessage:'',reportArchiveFilters:{from:'',to:'',region:''},kstDateText:()=> '2026-12-29',kstDateTextBefore:days=>{const d=new Date('2026-12-29T00:00:00Z');d.setUTCDate(d.getUTCDate()-days);return d.toISOString().slice(0,10);},reportSearchIndex:[],reporterStatsWitnesses:new WeakMap(),reportPublicSpots:{},permission:true,
     document:{activeElement:owner,getElementById:id=>nodes[id],createElement:tag=>new Node(tag),body:{classList:{add:x=>classes.add(x),remove:x=>classes.delete(x)}}},
     publicationSame:(a,b)=>!!a&&!!b&&a.epoch===b.epoch&&a.revision===b.revision,
     publicationDataAllowed:b=>c.permission&&c.publicationSame(b.publication,anchor),publicationRouteCheck:fn=>Promise.resolve(fn()),openReportEntry:(...args)=>routes.push(args),
     publicationFetch:path=>new Promise((resolve,reject)=>calls.push({path,resolve,reject})),
     clearTimeout:id=>timers.delete(id),setTimeout:fn=>{timers.set(++timer,fn);return timer;},
   };
-  vm.createContext(c);vm.runInContext(['reporterStatsNameAllowed','reporterStatsContextAllowed','reporterStatsElement','reportArchiveCurrent','reportArchivePayload','clearReportArchive','loadReportArchive','searchReportArchive','resetReportArchiveSearch','renderReportArchive','openReportArchive','closeReportArchive','reportArchiveKeydown','openReportArchiveEntry'].map(source).join('\n'),c);
+  vm.createContext(c);vm.runInContext(['reporterStatsNameAllowed','reporterStatsContextAllowed','reporterStatsElement','readReportArchiveFilters','resetReportArchiveFilters','reportArchiveFilterQuery','reportArchiveFilterEcho','reportArchiveCurrent','reportArchivePayload','clearReportArchive','loadReportArchive','searchReportArchive','resetReportArchiveSearch','renderReportArchive','openReportArchive','closeReportArchive','reportArchiveKeydown','openReportArchiveEntry'].map(source).join('\n'),c);
   const flush=()=>new Promise(r=>setImmediate(r));
   return {c,nodes,calls,classes,owner,routes,Node,flush,timers};
 }
@@ -52,7 +52,7 @@ test('input debounce cancels in-flight query immediately and reset requests page
   const f=fixture();f.c.openReportArchive();f.nodes.reportArchiveSearch.value='이전검색';f.c.searchReportArchive(true);
   f.calls[0].resolve(page([row('old')]));await f.flush();assert.equal(f.c.reportArchiveData,null);
   f.c.resetReportArchiveSearch();assert.equal(f.timers.size,0);assert.equal(f.nodes.reportArchiveSearch.value,'');assert.match(f.calls[1].path,/offset=0&q=$/);
-  f.calls[1].resolve(page([]));await f.flush();assert.match(f.nodes.reportArchiveContent.textContent,/승인된 제보가 없습니다/);
+  f.calls[1].resolve(page([]));await f.flush();assert.match(f.nodes.reportArchiveContent.textContent,/공개 제보가 없습니다/);
 });
 test('close and ESC clear pending references, preserve other modal scroll lock, and restore focus',async()=>{
   const f=fixture();f.classes.add('monthTideOpen');f.c.openReportArchive();let stopped=false;
@@ -133,3 +133,41 @@ test('anonymous archive name stays plain text',async()=>{const f=fixture();f.c.o
 test('unverified archive reporter has no statistics link',async()=>{const f=fixture();f.c.openReportArchive();f.calls[0].resolve(page([row('unverified',{reporter:'미검증이름',verified:false})]));await f.flush();const link=f.nodes.reportArchiveContent.children[0].children[1].children[1];assert.equal(link.tagName,'SPAN');assert.equal(link.className,undefined);});
 
 test('three synthetic linked aliases retain their own verified history witnesses',async()=>{const f=fixture(),aliases=['행복합니다','행복합니다김○○','행복합니다 김○○'];f.c.openReportArchive();f.calls[0].resolve(page(aliases.map((reporter,i)=>row('synthetic-alias-'+i,{reporter}))));await f.flush();const links=f.nodes.reportArchiveContent.children.map(item=>item.children[1].children[1]);assert.deepEqual(links.map(link=>link.dataset.reporter),aliases);assert.deepEqual(links.map(link=>link.dataset.reporterReport),aliases.map((_,i)=>'synthetic-alias-'+i));assert.ok(links.every(link=>link.dataset.reporterSource==='history'&&link.tagName==='BUTTON'));});
+
+test('period and region filters are sent together with the search query and page offset',async()=>{
+  const f=fixture();f.c.openReportArchive();f.nodes.reportArchivePeriod.value='7';f.nodes.reportArchiveRegion.value='capital';f.nodes.reportArchiveSearch.value='참새';f.c.searchReportArchive(false);
+  const params=new URL('https://test'+f.calls[1].path).searchParams,filters={from:'2026-12-23',to:'2026-12-29',region:'capital'};
+  assert.equal(params.get('q'),'참새');assert.equal(params.get('from'),filters.from);assert.equal(params.get('to'),filters.to);assert.equal(params.get('region'),filters.region);
+  f.calls[1].resolve({...page(Array.from({length:20},(_,i)=>row('filter-'+i)),21),filters});await f.flush();
+  assert.match(f.nodes.reportArchiveMeta.textContent,/검색 결과 21건/);const more=f.c.loadReportArchive(true);
+  assert.match(f.calls[2].path,/offset=20/);assert.match(f.calls[2].path,/region=capital/);
+  f.calls[2].resolve({...page([row('filter-20')],21,20),filters});assert.equal(await more,true);
+  f.calls[0].resolve(page([row('old')]));await f.flush();assert.equal(f.c.reportArchiveData.reports.length,21);
+  f.c.resetReportArchiveSearch();assert.equal(f.nodes.reportArchivePeriod.value,'all');assert.equal(f.nodes.reportArchiveRegion.value,'');assert.match(f.calls[3].path,/offset=0&q=$/);
+});
+test('old Worker or mismatched filter echo fails closed instead of showing a partial or unfiltered result',async()=>{
+  const f=fixture();f.c.openReportArchive();f.nodes.reportArchivePeriod.value='30';f.nodes.reportArchiveRegion.value='jeju';f.c.searchReportArchive(false);
+  f.calls[1].resolve(page([row('wrong')]));await f.flush();assert.equal(f.c.reportArchiveData,null);assert.match(f.nodes.reportArchiveContent.textContent,/서버 업데이트 후/);assert.ok(!f.nodes.reportArchiveContent.textContent.includes('까치'));
+  f.c.loadReportArchive(false);f.calls[2].resolve({...page([row('wrong2')]),filters:{from:'2026-11-30',to:'2026-12-29',region:'capital'}});await f.flush();assert.equal(f.c.reportArchiveData,null);
+});
+test('unverified search DTO without a location flag is accepted only as location- and reporter-free',()=>{
+  const f=fixture(),body=page([{id:'auto',species:['까치'],date:'2026-12-29',verified:false,reporter:'do-not-show',siteName:'do-not-show',region:'do-not-show',target:{kind:'spot',spotId:'auto'}}]);
+  const result=f.c.reportArchivePayload(body,0);assert.ok(result);assert.equal(result.reports[0].locationHidden,true);assert.equal(result.reports[0].reporter,'');assert.equal(result.reports[0].target,undefined);assert.equal(result.reports[0].region,undefined);
+});
+test('recent species grouping counts each report once per species, keeps chronology and handles multi-species reports',()=>{
+  const c={};vm.createContext(c);vm.runInContext(source('recentSpeciesGroups'),c);
+  const entries=[{species:['참새','참새','까치'],date:'2026-12-29'},{species:['참새'],date:'2026-12-28'},{species:['박새','까치'],date:'2026-12-27'}];
+  const groups=JSON.parse(JSON.stringify(c.recentSpeciesGroups(entries)));
+  assert.deepEqual(groups,[{name:'참새',latest:'2026-12-29',indices:[0,1]},{name:'까치',latest:'2026-12-29',indices:[0,2]},{name:'박새',latest:'2026-12-27',indices:[2]}]);
+  assert.deepEqual(entries.map(e=>e.date),['2026-12-29','2026-12-28','2026-12-27']);
+});
+test('species summary filters without moving exact individual DOM rows, and restores them',()=>{
+  const f=fixture(),list=new f.Node('div'),items=Array.from({length:3},()=>new f.Node('div'));items.forEach(n=>list.appendChild(n));
+  list.querySelectorAll=selector=>selector==='.recentReportItem'?items:[];
+  f.c.recentSpeciesView='overview';f.c.recentSpeciesSelection='';f.c.recentReportDateText=x=>x;
+  vm.runInContext(source('recentSpeciesGroups')+'\n'+source('renderRecentSpeciesSummary'),f.c);
+  f.c.renderRecentSpeciesSummary(list,[{species:['참새'],date:'2026-12-29'},{species:['박새'],date:'2026-12-28'},{species:['참새'],date:'2026-12-27'}]);
+  const summary=list.children[0];assert.deepEqual(list.children.slice(1),items);assert.equal(summary.children[1].textContent,'참새2건 · 2026-12-29');
+  summary.children[1].onclick();assert.deepEqual(items.map(x=>x.hidden),[false,true,false]);assert.deepEqual(list.children.slice(1),items);
+  summary.children[0].children[1].children[0].onclick();assert.deepEqual(items.map(x=>x.hidden),[false,false,false]);assert.deepEqual(list.children.slice(1),items);
+});
