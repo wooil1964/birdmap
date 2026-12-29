@@ -483,7 +483,7 @@ body.reportArchiveOpen{overflow:hidden}
 .recentSpeciesSummary .recentSpeciesGroup{display:flex;justify-content:space-between;align-items:baseline;width:100%;gap:8px;text-align:left;margin:3px 0;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 .recentSpeciesSummary .recentSpeciesGroupMeta{flex:0 0 auto;font-size:11px;color:#59767b;font-weight:normal}
 @media(max-width:700px),(hover:none) and (pointer:coarse) and (max-width:1023px) and (max-height:500px){
-  body #recentReportsList:has(.recentSpeciesSummary){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  body #recentReportsList:has(.recentSpeciesSummary){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:max-content}
   body #recentReportsList:has(.recentSpeciesSummary) .recentReportItem{border-right:0}
   body #recentReportsList:has(.recentSpeciesSummary) .recentReportItem:nth-child(odd of .recentReportItem){border-right:1px solid #e1e7eb}
   .recentSpeciesSummary button{min-height:44px}.recentSpeciesSummary .recentSpeciesGroup{font-size:13px}
@@ -1415,7 +1415,7 @@ function renderRecentSpeciesSummary(list,entries){
         summary.appendChild(b);
       });
     }
-    if(focus)first.focus({preventScroll:true});
+    if(focus){list.scrollTop=0;first.focus({preventScroll:true});}
   }
   paint(false);
 }
