@@ -254,18 +254,35 @@ try{
    try{
     await e("closeReporterStats(false);window.__scrollSpecies=birdmapBirdFamilies.map(f=>f[1][0]).filter(Boolean).slice(0,50);__mock.statsBody={speciesCount:__scrollSpecies.length,reportCount:3};__mock.speciesBody={species:__scrollSpecies,restricted:false};buildReportSearchIndex(__mock.approved);renderRecentReports();await openReporterStats(recentReportsList.querySelector('.reporterStatsLink'));reporterSpeciesOpen.click();");
     await e("new Promise(r=>setTimeout(r,300))");
-    const before=await e("(function(){const body=document.querySelector('.reporterStatsBody'),header=reporterStatsModal.querySelector('.monthTideHeader'),content=reporterStatsContent;body.scrollTop=0;const b=body.getBoundingClientRect(),t=reporterSpeciesList.getBoundingClientRect();return {top:body.scrollTop,range:body.scrollHeight-body.clientHeight,innerOverflow:getComputedStyle(content).overflowY,innerChain:getComputedStyle(content).overscrollBehaviorY,headerTop:header.getBoundingClientRect().top,x:Math.round(t.left+t.width/2),y:Math.round(Math.min(b.bottom-12,t.bottom-12)),tableTop:t.top,bodyTop:b.top};})()");
-    if(before.range<=0||before.y<=before.tableTop||before.y<=before.bodyTop)return {pass:false,evidence:before};
-    if(width<769){
-     await browser.send('Input.synthesizeScrollGesture',{x:before.x,y:before.y,yDistance:-350,speed:800,gestureSourceType:'touch'},page.sessionId);
-    }else{
-     await browser.send('Input.dispatchMouseEvent',{type:'mouseWheel',x:before.x,y:before.y,deltaX:0,deltaY:350},page.sessionId);
+    await e("(function(){const body=document.querySelector('.reporterStatsBody');body.scrollTop=0;const trace=window.__reporterScrollTrace={trustedStarts:0,tableStarts:0,trustedMoves:0,ends:0,cancels:0};const events=['touchstart','touchmove','touchend','touchcancel'];const listen=ev=>{if(!ev.isTrusted)return;if(ev.type==='touchstart'){trace.trustedStarts++;if(reporterSpeciesList.contains(ev.target))trace.tableStarts++;}else if(ev.type==='touchmove')trace.trustedMoves++;else if(ev.type==='touchend')trace.ends++;else trace.cancels++;};events.forEach(type=>body.addEventListener(type,listen,{capture:true,passive:true}));window.__reporterScrollCleanup=()=>events.forEach(type=>body.removeEventListener(type,listen,true));})()");
+    const snapshot="(function(){const body=document.querySelector('.reporterStatsBody'),header=reporterStatsModal.querySelector('.monthTideHeader'),content=reporterStatsContent,b=body.getBoundingClientRect(),t=reporterSpeciesList.getBoundingClientRect(),last=reporterSpeciesList.querySelector('tbody tr:last-child').getBoundingClientRect(),x=Math.round(t.left+t.width/2),y=Math.round(Math.min(b.bottom,t.bottom)-40),hit=document.elementFromPoint(x,y),range=body.scrollHeight-body.clientHeight;return {top:body.scrollTop,range,innerOverflow:getComputedStyle(content).overflowY,innerChain:getComputedStyle(content).overscrollBehaviorY,touchAction:getComputedStyle(body).touchAction,headerTop:header.getBoundingClientRect().top,x,y,dy:Math.min(380,y-Math.ceil(b.top+24)),hitTable:!!hit&&reporterSpeciesList.contains(hit),hitTag:hit?.tagName||null,lastVisible:last.top>=b.top-1&&last.bottom<=b.bottom+1,atBottom:range-body.scrollTop<=2,viewport:{width:innerWidth,height:innerHeight,scale:visualViewport?.scale},trace:{...window.__reporterScrollTrace}};})()";
+    const before=await e(snapshot);
+    if(before.range<=0||!before.hitTable||before.dy<60)return {pass:false,evidence:{before}};
+    // Use real CDP touch down/move/up (same pattern as mobile-ui-20261026/verify.cjs).
+    // The compositor-only synthesizeScrollGesture did not move the body at any touch width.
+    async function drag(point){
+     const send=(type,touchPoints)=>browser.send('Input.dispatchTouchEvent',{type,touchPoints},page.sessionId);
+     await send('touchStart',[{x:point.x,y:point.y,id:1}]);
+     try{
+      for(let i=1;i<=12;i++){await send('touchMove',[{x:point.x,y:Math.round(point.y-point.dy*i/12),id:1}]);await new Promise(r=>setTimeout(r,25));}
+     }finally{await send('touchEnd',[]);}
     }
+    if(width<769)await drag(before);
+    else await browser.send('Input.dispatchMouseEvent',{type:'mouseWheel',x:before.x,y:before.y,deltaX:0,deltaY:350},page.sessionId);
     await e("new Promise(r=>setTimeout(r,350))");
-    const after=await e("(function(){const body=document.querySelector('.reporterStatsBody'),header=reporterStatsModal.querySelector('.monthTideHeader');return {top:body.scrollTop,headerTop:header.getBoundingClientRect().top};})()");
-    const end=await e("(function(){const body=document.querySelector('.reporterStatsBody');body.scrollTop=body.scrollHeight;const b=body.getBoundingClientRect(),last=reporterSpeciesList.querySelector('tbody tr:last-child').getBoundingClientRect();return {lastVisible:last.top>=b.top-1&&last.bottom<=b.bottom+1,headerTop:reporterStatsModal.querySelector('.monthTideHeader').getBoundingClientRect().top};})()");
-    return {pass:before.innerOverflow==='visible'&&before.innerChain==='auto'&&after.top>0&&after.headerTop===before.headerTop&&end.lastVisible&&end.headerTop===before.headerTop,evidence:{before,after,end}};
-   }finally{await e("closeReporterStats(false);__mock.speciesBody=null;__mock.statsBody=null;");}
+    const after=await e(snapshot);
+    let end=after,gestures=1;
+    // Require an actual input-driven scroll all the way to the final row, not a scrollTop assignment.
+    while(end.top>0&&!end.atBottom&&end.hitTable&&end.dy>=60&&gestures<12){
+     if(width<769)await drag(end);
+     else await browser.send('Input.dispatchMouseEvent',{type:'mouseWheel',x:end.x,y:end.y,deltaX:0,deltaY:Math.min(800,end.range-end.top+20)},page.sessionId);
+     await e("new Promise(r=>setTimeout(r,350))");
+     const next=await e(snapshot);gestures++;
+     if(next.top<=end.top){end=next;break;}end=next;
+    }
+    const trustedTouch=width>=769||(after.trace.trustedStarts>0&&after.trace.tableStarts>0);
+    return {pass:before.innerOverflow==='visible'&&before.innerChain==='auto'&&trustedTouch&&after.top>before.top&&after.headerTop===before.headerTop&&end.atBottom&&end.lastVisible&&end.headerTop===before.headerTop,evidence:{before,after,end,gestures,trustedTouch}};
+   }finally{await e("if(window.__reporterScrollCleanup)window.__reporterScrollCleanup();delete window.__reporterScrollCleanup;delete window.__reporterScrollTrace;closeReporterStats(false);__mock.speciesBody=null;__mock.statsBody=null;");}
   });
   for(const [label,body] of [['duplicate',"{species:['까치','까치'],restricted:false}"],['extra-field',"{species:['까치'],restricted:false,lat:37}"],['bad-flag',"{species:['까치'],restricted:'no'}"],['control-char',"{species:['까\\u0007치'],restricted:false}"]]){
    await scenario(page,width,'species-bad-body-fail-closed-'+label,async e=>{
