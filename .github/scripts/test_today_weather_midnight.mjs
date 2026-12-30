@@ -409,3 +409,23 @@ test('R2-4 출처 정보(_weatherState)가 없는 객체는 점수를 내지 않
   assert.equal(api.v251ScoreDisplayText({ score: 92, grade: '★★★★★', wind: '북풍 3m/s', rain: '강수 없음' }), '오늘 적합도 미확인');
   assert.equal(api.v251ScoreDisplayText({ score: 92, grade: '★★★★★', _weatherState: { scoreEligible: 1, dataCurrent: true } }), '오늘 적합도 미확인', 'truthy 는 검증된 true 가 아니다');
 });
+
+test('주간 갱신 장애의 보존 자료는 추천 후보에서 제외하고 갱신 실패를 표시한다', () => {
+  const reference = {generatedAt:'2026-09-07 05:00 KST', scoreEligible:false,
+    days:{'2026-09-07':{samples:[{scoreEligible:true,score:99}]}}};
+  const weatherWeek = {startDate:'2026-09-07',endDate:'2026-09-13',
+    generatedAt:'2026-09-07 10:00 KST',status:'api_failed_no_data',
+    savedReferenceSiteCount:1,savedReferenceLatestGeneratedAt:reference.generatedAt,
+    sites:{'1':{dataUnavailable:true,days:{},savedReference:reference}}};
+  const fn = new Function('weatherWeek','weatherToday','return ('+functionSource('weeklyWeatherCoverageText')+')({});');
+  const label = fn(weatherWeek,null);
+  assert.match(label,/주간 예보 갱신 실패/);
+  assert.match(label,/이전 예보 1곳 보존\(추천 제외/);
+  assert.match(label,/2026-09-07 05:00 KST/);
+  const weekSite = new Function('weatherWeek','weeklyDocVerified','site',
+    'return ('+functionSource('weeklyWeekSite')+')(site);');
+  assert.equal(weekSite(weatherWeek,()=>true,{id:1}),null);
+  assert.match(fn({...weatherWeek,status:'partial'},null),/일부 갱신 실패/);
+  assert.equal(fn({...weatherWeek,status:'ok',savedReferenceSiteCount:0},null),
+    '2026-09-07 ~ 2026-09-13 3시간 예보');
+});
