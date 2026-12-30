@@ -1,21 +1,21 @@
 {
-  "checkedAt": "2026-12-31 06:16 KST",
+  "checkedAt": "2026-12-31 08:42 KST",
   "today": "2026-12-31",
   "tideTodayDate": "2026-12-31",
   "tideTodayFresh": true,
   "tideTodayStatus": "ok",
   "tideTodaySiteCount": 104,
   "siteCount": 104,
-  "status": "partial_api_success",
-  "apiLiveWarning": true,
+  "status": "ok",
+  "apiLiveWarning": false,
   "targetSiteCount": 104,
   "linkedSiteCount": 104,
   "uniqueStationCount": 51,
   "metricsDate": "2026-12-31",
   "liveSuccessCount": 104,
-  "tomorrowLiveSuccessCount": 100,
-  "tomorrowReusedCount": 2,
-  "tomorrowUnavailableSiteCount": 2,
+  "tomorrowLiveSuccessCount": 104,
+  "tomorrowReusedCount": 0,
+  "tomorrowUnavailableSiteCount": 0,
   "liveSuccessStationCount": 51,
   "failedCount": 0,
   "fallbackCount": 0,
@@ -26,9 +26,9 @@
   "staleSites": [],
   "monthFallbackCount": 0,
   "timeoutCount": 0,
-  "apiRequestCount": 57,
-  "requestedStationDateCount": 51,
-  "retryCount": 6,
+  "apiRequestCount": 3,
+  "requestedStationDateCount": 3,
+  "retryCount": 0,
   "budgetSkippedRequestCount": 0,
   "noStationCount": 0,
   "noStationSites": [],
@@ -179,7 +179,7 @@
   "tomorrowDateMatches": true,
   "dailyDateMismatchSiteIds": [],
   "tomorrowDateMismatchSiteIds": [],
-  "tideMonthGeneratedAt": "2026-12-30 08:42 KST",
+  "tideMonthGeneratedAt": "2026-12-31 08:40 KST",
   "tideMonthStatus": "partial",
   "tideMonthTargetCount": 28,
   "dailyOnlySiteIds": [
@@ -264,13 +264,13 @@
   "sitesWithoutTodayFallback": [],
   "monthStaleEntries": [
     {
-      "siteId": "12",
-      "name": "시화호 대부도",
-      "date": "2027-01-12",
+      "siteId": "9",
+      "name": "동검도",
+      "date": "2027-01-15",
       "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-23 08:11 KST",
-      "refreshedAt": "2026-12-30 08:42 KST"
+      "generatedAt": "2026-12-24 08:01 KST",
+      "refreshedAt": "2026-12-31 08:40 KST"
     },
     {
       "siteId": "68",
@@ -279,52 +279,25 @@
       "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-30 08:42 KST"
+      "refreshedAt": "2026-12-31 08:40 KST"
     },
     {
-      "siteId": "70",
-      "name": "강진만",
-      "date": "2027-01-22",
+      "siteId": "99",
+      "name": "진도 해안",
+      "date": "2027-01-15",
       "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-23 08:11 KST",
-      "refreshedAt": "2026-12-30 08:42 KST"
+      "generatedAt": "2026-12-24 08:01 KST",
+      "refreshedAt": "2026-12-31 08:40 KST"
     },
     {
-      "siteId": "26",
-      "name": "여자만",
-      "date": "2027-01-29",
+      "siteId": "76",
+      "name": "다대포 몰운대",
+      "date": "2027-01-06",
       "error": "KHOA transport error: RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-30 08:42 KST"
-    },
-    {
-      "siteId": "25",
-      "name": "순천만",
-      "date": "2027-01-29",
-      "error": "KHOA transport error: RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-30 08:42 KST"
-    },
-    {
-      "siteId": "71",
-      "name": "보성 벌교갯벌",
-      "date": "2027-01-29",
-      "error": "KHOA transport error: RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-30 08:42 KST"
-    },
-    {
-      "siteId": "72",
-      "name": "남해 창선 강진만",
-      "date": "2027-01-29",
-      "error": "KHOA transport error: RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-30 08:42 KST"
+      "fallbackSource": "previous_month",
+      "generatedAt": "2026-12-24 08:01 KST",
+      "refreshedAt": "2026-12-31 08:40 KST"
     },
     {
       "siteId": "76",
@@ -333,7 +306,16 @@
       "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-30 08:42 KST"
+      "refreshedAt": "2026-12-31 08:40 KST"
+    },
+    {
+      "siteId": "27",
+      "name": "낙동강",
+      "date": "2027-01-06",
+      "error": "KHOA transport error: RemoteDisconnected",
+      "fallbackSource": "previous_month",
+      "generatedAt": "2026-12-24 08:01 KST",
+      "refreshedAt": "2026-12-31 08:40 KST"
     },
     {
       "siteId": "27",
@@ -342,7 +324,16 @@
       "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "none",
       "generatedAt": "",
-      "refreshedAt": "2026-12-30 08:42 KST"
+      "refreshedAt": "2026-12-31 08:40 KST"
+    },
+    {
+      "siteId": "75",
+      "name": "부산 오륙도 이기대",
+      "date": "2027-01-06",
+      "error": "KHOA transport error: RemoteDisconnected",
+      "fallbackSource": "previous_month",
+      "generatedAt": "2026-12-24 08:01 KST",
+      "refreshedAt": "2026-12-31 08:40 KST"
     },
     {
       "siteId": "43",
@@ -351,34 +342,25 @@
       "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
       "generatedAt": "2026-12-23 08:11 KST",
-      "refreshedAt": "2026-12-30 08:42 KST"
-    },
-    {
-      "siteId": "43",
-      "name": "경포호",
-      "date": "2027-01-29",
-      "error": "KHOA transport error: RemoteDisconnected",
-      "fallbackSource": "none",
-      "generatedAt": "",
-      "refreshedAt": "2026-12-30 08:42 KST"
+      "refreshedAt": "2026-12-31 08:40 KST"
     },
     {
       "siteId": "44",
       "name": "양양남대천",
-      "date": "2027-01-07",
+      "date": "2027-01-23",
       "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-23 08:11 KST",
-      "refreshedAt": "2026-12-30 08:42 KST"
+      "generatedAt": "2026-12-24 08:01 KST",
+      "refreshedAt": "2026-12-31 08:40 KST"
     },
     {
-      "siteId": "44",
-      "name": "양양남대천",
-      "date": "2027-01-14",
+      "siteId": "188",
+      "name": "이천항",
+      "date": "2027-01-06",
       "error": "KHOA transport error: RemoteDisconnected",
       "fallbackSource": "previous_month",
-      "generatedAt": "2026-12-23 08:11 KST",
-      "refreshedAt": "2026-12-30 08:42 KST"
+      "generatedAt": "2026-12-24 08:01 KST",
+      "refreshedAt": "2026-12-31 08:40 KST"
     }
   ]
 }
