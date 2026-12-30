@@ -250,6 +250,23 @@ try{
    const pass=button&&s.names.join(',')==='가마우지,까치,참새'&&s.restricted&&s.req&&s.req[0]===s.opened.reporter&&s.req[1]==='history'&&s.req[2]===s.opened.reporterReport&&s.req[3]==='publication-v1'&&s.focus==='reporterSpeciesSearch'&&s.dialogW<=width&&!s.overflow&&!s.coords&&searched.join(',')==='까치'&&none.items===0&&none.text.includes('검색 결과가 없습니다')&&tab;
    return {pass,evidence:{button,...s,searched,none,tab}};
   });
+  await scenario(page,width,'reporter-species-single-scroll-touch-and-wheel',async e=>{
+   try{
+    await e("closeReporterStats(false);window.__scrollSpecies=birdmapBirdFamilies.map(f=>f[1][0]).filter(Boolean).slice(0,50);__mock.statsBody={speciesCount:__scrollSpecies.length,reportCount:3};__mock.speciesBody={species:__scrollSpecies,restricted:false};buildReportSearchIndex(__mock.approved);renderRecentReports();await openReporterStats(recentReportsList.querySelector('.reporterStatsLink'));reporterSpeciesOpen.click();");
+    await e("new Promise(r=>setTimeout(r,300))");
+    const before=await e("(function(){const body=document.querySelector('.reporterStatsBody'),header=reporterStatsModal.querySelector('.monthTideHeader'),content=reporterStatsContent;body.scrollTop=0;const b=body.getBoundingClientRect(),t=reporterSpeciesList.getBoundingClientRect();return {top:body.scrollTop,range:body.scrollHeight-body.clientHeight,innerOverflow:getComputedStyle(content).overflowY,innerChain:getComputedStyle(content).overscrollBehaviorY,headerTop:header.getBoundingClientRect().top,x:Math.round(t.left+t.width/2),y:Math.round(Math.min(b.bottom-12,t.bottom-12)),tableTop:t.top,bodyTop:b.top};})()");
+    if(before.range<=0||before.y<=before.tableTop||before.y<=before.bodyTop)return {pass:false,evidence:before};
+    if(width<769){
+     await browser.send('Input.synthesizeScrollGesture',{x:before.x,y:before.y,yDistance:-350,speed:800,gestureSourceType:'touch'},page.sessionId);
+    }else{
+     await browser.send('Input.dispatchMouseEvent',{type:'mouseWheel',x:before.x,y:before.y,deltaX:0,deltaY:350},page.sessionId);
+    }
+    await e("new Promise(r=>setTimeout(r,350))");
+    const after=await e("(function(){const body=document.querySelector('.reporterStatsBody'),header=reporterStatsModal.querySelector('.monthTideHeader');return {top:body.scrollTop,headerTop:header.getBoundingClientRect().top};})()");
+    const end=await e("(function(){const body=document.querySelector('.reporterStatsBody');body.scrollTop=body.scrollHeight;const b=body.getBoundingClientRect(),last=reporterSpeciesList.querySelector('tbody tr:last-child').getBoundingClientRect();return {lastVisible:last.top>=b.top-1&&last.bottom<=b.bottom+1,headerTop:reporterStatsModal.querySelector('.monthTideHeader').getBoundingClientRect().top};})()");
+    return {pass:before.innerOverflow==='visible'&&before.innerChain==='auto'&&after.top>0&&after.headerTop===before.headerTop&&end.lastVisible&&end.headerTop===before.headerTop,evidence:{before,after,end}};
+   }finally{await e("closeReporterStats(false);__mock.speciesBody=null;__mock.statsBody=null;");}
+  });
   for(const [label,body] of [['duplicate',"{species:['까치','까치'],restricted:false}"],['extra-field',"{species:['까치'],restricted:false,lat:37}"],['bad-flag',"{species:['까치'],restricted:'no'}"],['control-char',"{species:['까\\u0007치'],restricted:false}"]]){
    await scenario(page,width,'species-bad-body-fail-closed-'+label,async e=>{
     await e("closeReporterStats(false);__mock.speciesBody="+body+";await openReporterStats(recentReportsList.querySelector('.reporterStatsLink'));document.getElementById('reporterSpeciesOpen').click();");await e("new Promise(r=>setTimeout(r,300))");
