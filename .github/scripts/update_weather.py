@@ -37,6 +37,8 @@ KST = timezone(timedelta(hours=9))
 REQUEST_RATE_LOCK = threading.Lock()
 LAST_REQUEST_AT = 0.0
 WINDY_UNAVAILABLE = threading.Event()
+OPEN_METEO_THROTTLED: set[str] = set()
+OPEN_METEO_THROTTLE_LOCK = threading.Lock()
 REQUEST_DEADLINE = float("inf")
 ATMOSPHERIC_PARAMETERS = [
     "wind",
@@ -129,7 +131,7 @@ def request_forecast(
         except urllib.error.HTTPError as exc:
             if exc.code in (401, 403, 429):
                 WINDY_UNAVAILABLE.set()
-            if attempt < MAX_REQUEST_ATTEMPTS and (exc.code == 429 or exc.code >= 500):
+            if attempt < MAX_REQUEST_ATTEMPTS and exc.code >= 500:
                 retry_after = exc.headers.get("Retry-After")
                 delay = float(retry_after) if retry_after and retry_after.isdigit() else 2**attempt
                 time.sleep(min(10.0, delay))
@@ -157,11 +159,24 @@ def request_open_meteo(url: str, parameters: dict[str, Any]) -> dict[str, Any]:
     )
     last_error: Exception | None = None
     for attempt in range(1, 4):
+        # A provider rate limit is shared by all sites in this refresh. Do not
+        # retry a throttled endpoint until the next scheduled refresh.
+        with OPEN_METEO_THROTTLE_LOCK:
+            if url in OPEN_METEO_THROTTLED:
+                raise RuntimeError("Open-Meteo request failed: HTTP 429 (request circuit open)")
         try:
             with urllib.request.urlopen(request, timeout=request_timeout(20)) as response:
                 if response.status != 200:
                     raise RuntimeError(f"Open-Meteo HTTP {response.status}")
                 return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                with OPEN_METEO_THROTTLE_LOCK:
+                    OPEN_METEO_THROTTLED.add(url)
+                raise RuntimeError("Open-Meteo request failed: HTTP 429") from None
+            last_error = exc
+            if attempt < 3:
+                time.sleep(attempt * 2)
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             last_error = exc
             if attempt < 3:
@@ -739,7 +754,7 @@ def build_week_days(
 
 
 def unavailable_week_entry(site: dict[str, Any], rule_key: str, error_message: str) -> dict[str, Any]:
-    """Weekly entries never fall back to previously saved forecasts; they stay empty instead."""
+    """The active weekly forecast stays empty; only a separate reference may be retained."""
     return {
         "name": site["name"],
         "ruleKey": rule_key,
@@ -799,6 +814,49 @@ def load_previous_sites() -> dict[str, Any]:
                       date=day.get("date") or str(day.get("forecastTime") or "")[:10])
             for sid, day in sites.items() if isinstance(day, dict) and not day.get("dataUnavailable")
             and any(day.get(key) is not None for key in ("temperature", "wind", "rain", "visibility", "wave"))}
+
+
+def load_previous_week() -> dict[str, Any]:
+    """Only retain references from a validated saved weekly document."""
+    if not WEEK_OUTPUT_PATH.exists():
+        return {}
+    # Import here to keep the shared validator usable as a standalone command.
+    from validate_weather_week import validate
+    try:
+        return validate(WEEK_OUTPUT_PATH, quiet=True)
+    except (AssertionError, OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
+        print(f"Previous weekly weather unavailable: {safe_error(exc)}", flush=True)
+        return {}
+
+
+def retain_week_reference(site_id: str, entry: dict[str, Any],
+                          previous: dict[str, Any], now: datetime) -> None:
+    """Keep the previous actual weekly samples outside the active forecast."""
+    if entry["days"]:
+        return
+    entry["dataUnavailable"] = True
+    old = previous.get("sites", {}).get(site_id, {})
+    if old.get("name") != entry.get("name") or old.get("ruleKey") != entry.get("ruleKey"):
+        return
+    if old.get("days") and any(
+        sample.get("scoreEligible") is True
+        for day in old["days"].values() for sample in day["samples"]
+    ):
+        reference = {
+            "sourceType": "saved_reference",
+            "scoreEligible": False,
+            "generatedAt": previous["generatedAt"],
+            "startDate": previous["startDate"],
+            "endDate": previous["endDate"],
+            "fieldSources": old.get("fieldSources", {}),
+            "fallbackSource": old.get("fallbackSource"),
+            "days": old["days"],
+        }
+    else:
+        reference = old.get("savedReference")
+    # Never re-stamp, extend, or turn a reference into an active forecast.
+    if reference and reference["endDate"] >= now.date().isoformat():
+        entry["savedReference"] = reference
 
 
 def process_site(
@@ -915,6 +973,8 @@ def main() -> None:
     global REQUEST_DEADLINE
     REQUEST_DEADLINE = time.monotonic() + 1200
     WINDY_UNAVAILABLE.clear()
+    with OPEN_METEO_THROTTLE_LOCK:
+        OPEN_METEO_THROTTLED.clear()
     api_key = os.environ.get("WINDY_API_KEY", "").strip()
     if not api_key:
         WINDY_UNAVAILABLE.set()
@@ -1077,6 +1137,11 @@ def main() -> None:
 def write_week_output(week_results: dict[str, Any], now: datetime) -> None:
     """Save the rolling seven-day, three-hour dataset built from the same API responses."""
     start_date, end_date = week_window(now)
+    if any(not entry["days"] for entry in week_results.values()):
+        previous_week = load_previous_week()
+        for site_id, entry in week_results.items():
+            retain_week_reference(site_id, entry, previous_week, now)
+    references = [entry["savedReference"] for entry in week_results.values() if "savedReference" in entry]
     sample_count = sum(len(day["samples"]) for site in week_results.values() for day in site["days"].values())
     site_with_samples = sum(bool(site["days"]) for site in week_results.values())
     unavailable_count = sum(bool(site.get("dataUnavailable")) for site in week_results.values())
@@ -1094,6 +1159,8 @@ def write_week_output(week_results: dict[str, Any], now: datetime) -> None:
         "siteWithSamplesCount": site_with_samples,
         "unavailableSiteCount": unavailable_count,
         "sampleCount": sample_count,
+        "savedReferenceSiteCount": len(references),
+        "savedReferenceLatestGeneratedAt": max((ref["generatedAt"] for ref in references), default=None),
         "scoreEligibleSampleCount": sum(
             bool(sample["scoreEligible"])
             for site in week_results.values()
@@ -1106,7 +1173,7 @@ def write_week_output(week_results: dict[str, Any], now: datetime) -> None:
     temporary_path.write_text(week_json_text(output), encoding="utf-8")
     temporary_path.replace(WEEK_OUTPUT_PATH)
     if output["status"] != "ok":
-        print(f"::warning::Weekly weather status={output['status']}; unavailable={unavailable_count}", flush=True)
+        print(f"::warning::Weekly weather status={output['status']}; unavailable={unavailable_count}; savedReference={len(references)}", flush=True)
     print(f"{WEEK_OUTPUT_PATH.name}: {len(week_results)} sites, {sample_count} samples saved", flush=True)
 
 

@@ -5618,7 +5618,17 @@ function todayTideLineText(site){
   return text;
 }
 function weeklyWeatherCoverageText(week){
-  if(weatherWeek&&weatherWeek.startDate&&weatherWeek.endDate)return weatherWeek.startDate+' ~ '+weatherWeek.endDate+' 3시간 예보';
+  if(weatherWeek&&weatherWeek.startDate&&weatherWeek.endDate){
+    var coverage=weatherWeek.startDate+' ~ '+weatherWeek.endDate+' 3시간 예보';
+    if(weatherWeek.status==='api_failed_no_data')coverage='주간 예보 갱신 실패';
+    else if(weatherWeek.status==='partial')coverage+=' · 일부 갱신 실패';
+    if(Number.isInteger(weatherWeek.savedReferenceSiteCount)&&weatherWeek.savedReferenceSiteCount>0){
+      coverage+=' · 이전 예보 '+weatherWeek.savedReferenceSiteCount+'곳 보존(추천 제외';
+      if(typeof weatherWeek.savedReferenceLatestGeneratedAt==='string')coverage+=', 최근 생성 '+weatherWeek.savedReferenceLatestGeneratedAt;
+      coverage+=')';
+    }
+    return coverage;
+  }
   var date=weatherToday&&typeof weatherToday.date==='string'?weatherToday.date:'';
   return date&&weeklyDateInRange(date,week)?weeklyDateLabel(date)+' 저장 예보(주간 자료 없음)':'확인 가능한 주간 일별 기상예보 없음';
 }
@@ -5708,7 +5718,7 @@ function renderTodayPanel(){
   body.appendChild(topTitle);
   var basisInfo=document.createElement('div');
   basisInfo.className='todayRankBasis';
-  basisInfo.textContent='추천 기간: '+week.start+' ~ '+week.end+' · 기상: '+weeklyWeatherCoverageText(week)+(weatherWeek&&typeof weatherWeek.generatedAt==='string'&&weatherWeek.generatedAt?'(예보 자료 생성 '+weatherWeek.generatedAt+')':'')+' · 조석: KHOA 예측자료';
+  basisInfo.textContent='추천 기간: '+week.start+' ~ '+week.end+' · 기상: '+weeklyWeatherCoverageText(week)+(weatherWeek&&typeof weatherWeek.generatedAt==='string'&&weatherWeek.generatedAt?(weatherWeek.status==='api_failed_no_data'?'(갱신 시도 '+weatherWeek.generatedAt+')':'(예보 자료 생성 '+weatherWeek.generatedAt+')'):'')+' · 조석: KHOA 예측자료';
   body.appendChild(basisInfo);
   if(!top.length){
     var none=document.createElement('div');

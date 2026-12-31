@@ -4,6 +4,7 @@ import io
 import json
 import tempfile
 import unittest
+import urllib.error
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -89,6 +90,34 @@ class WeatherTests(unittest.TestCase):
             self.assertEqual(output["sites"]["188"]["generatedAt"], "2026-08-25 18:49 KST")
             self.assertFalse(output["sites"]["188"]["scoreEligible"])
             self.assertIsNone(output["sites"]["19"]["score"])
+
+    def test_open_meteo_429_stops_remaining_endpoint_requests_for_run(self):
+        url = weather.OPEN_METEO_WEATHER_URL
+        limited = urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+        with patch.object(weather, "OPEN_METEO_THROTTLED", set()), \
+                patch.object(weather.urllib.request, "urlopen", side_effect=limited) as fetch, \
+                patch.object(weather.time, "sleep") as sleep:
+            with self.assertRaisesRegex(RuntimeError, "HTTP 429"):
+                weather.request_open_meteo(url, {"latitude": 35, "longitude": 129})
+            with self.assertRaisesRegex(RuntimeError, "circuit open"):
+                weather.request_open_meteo(url, {"latitude": 36, "longitude": 129})
+            self.assertEqual(fetch.call_count, 1)
+            sleep.assert_not_called()
+            # Marine may still be useful if atmospheric fallback is blocked.
+            with self.assertRaisesRegex(RuntimeError, "HTTP 429"):
+                weather.request_open_meteo(weather.OPEN_METEO_MARINE_URL, {})
+            self.assertEqual(fetch.call_count, 2)
+
+    def test_windy_429_opens_circuit_without_retry(self):
+        limited = urllib.error.HTTPError(weather.API_URL, 429, "Too Many Requests", {}, None)
+        with patch.object(weather, "WINDY_UNAVAILABLE", weather.threading.Event()), \
+                patch.object(weather.urllib.request, "urlopen", side_effect=limited) as fetch, \
+                patch.object(weather, "MIN_REQUEST_INTERVAL_SECONDS", 0):
+            with self.assertRaisesRegex(RuntimeError, "HTTP 429"):
+                weather.request_forecast("test-key", 35, 129, ["wind"], "gfs")
+            with self.assertRaisesRegex(RuntimeError, "circuit is open"):
+                weather.request_forecast("test-key", 36, 129, ["wind"], "gfs")
+            self.assertEqual(fetch.call_count, 1)
 
     def test_errors_redact_environment_key_and_query(self):
         with patch.dict(weather.os.environ, {"WINDY_API_KEY": "synthetic-secret"}):
@@ -238,6 +267,66 @@ class WeatherWeekTests(unittest.TestCase):
         self.assertEqual(week["sampleCount"], 0)
         self.assertEqual(week["sites"]["1"]["days"], {})
         self.assertTrue(week["sites"]["1"]["dataUnavailable"])
+
+    def test_weekly_outage_keeps_reference_separate_through_repeated_failures_and_recovery(self):
+        import validate_weather_week as validator
+        site2 = dict(self.site, id=2, name="다른 탐조지")
+        first = self.week_document()["sites"]["1"]
+        second = dict(first, name=site2["name"])
+        healthy = {"1": first, "2": second}
+        def outage(site):
+            return weather.unavailable_week_entry(site, "island_migrant", "HTTP 429")
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(weather, "WEEK_OUTPUT_PATH", Path(tmp) / "week.json"), \
+                patch.object(validator, "load_runtime_sites", return_value=[self.site, site2]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            path = weather.WEEK_OUTPUT_PATH
+            def publish(entries, now):
+                # Copy fixtures: the publisher annotates only failed site entries.
+                weather.write_week_output(json.loads(json.dumps(entries)), now)
+                return validator.validate(path, quiet=True)
+            good = publish(healthy, self.now)
+            self.assertEqual(good["scoreEligibleSampleCount"], 2)
+            partial = publish({"1": outage(self.site), "2": second}, self.now + timedelta(hours=1))
+            self.assertEqual(partial["status"], "partial")
+            self.assertEqual(partial["savedReferenceSiteCount"], 1)
+            self.assertEqual(partial["scoreEligibleSampleCount"], 1)
+            ref1 = partial["sites"]["1"]["savedReference"]
+            self.assertEqual(ref1["days"], first["days"])
+            self.assertEqual(ref1["generatedAt"], good["generatedAt"])
+            self.assertFalse(ref1["scoreEligible"])
+            self.assertEqual(partial["sites"]["1"]["days"], {})
+            all_failed = publish({"1": outage(self.site), "2": outage(site2)}, self.now + timedelta(hours=2))
+            self.assertEqual(all_failed["status"], "api_failed_no_data")
+            self.assertEqual(all_failed["savedReferenceSiteCount"], 2)
+            self.assertEqual(all_failed["scoreEligibleSampleCount"], 0)
+            self.assertEqual(all_failed["sampleCount"], 0)
+            self.assertEqual(all_failed["sites"]["1"]["savedReference"], ref1)
+            self.assertEqual(all_failed["sites"]["2"]["savedReference"]["generatedAt"], partial["generatedAt"])
+            recovered = publish(healthy, self.now + timedelta(hours=3))
+            self.assertEqual(recovered["status"], "ok")
+            self.assertEqual(recovered["savedReferenceSiteCount"], 0)
+            self.assertNotIn("savedReference", recovered["sites"]["1"])
+            self.assertEqual(recovered["scoreEligibleSampleCount"], 2)
+            expired = publish({"1": outage(self.site), "2": outage(site2)}, self.now + timedelta(days=7))
+            self.assertEqual(expired["savedReferenceSiteCount"], 0)
+            self.assertEqual(expired["sampleCount"], 0)
+
+    def test_weekly_reference_validator_rejects_reference_marked_eligible(self):
+        import validate_weather_week as validator
+        doc = self.week_document()
+        old = doc["sites"]["1"]
+        entry = weather.unavailable_week_entry(self.site, "island_migrant", "HTTP 429")
+        weather.retain_week_reference("1", entry, doc, self.now)
+        reference = entry["savedReference"]
+        doc["sites"]["1"] = entry
+        doc.update(status="api_failed_no_data", siteWithSamplesCount=0, unavailableSiteCount=1,
+                   sampleCount=0, scoreEligibleSampleCount=0, savedReferenceSiteCount=1,
+                   savedReferenceLatestGeneratedAt=reference["generatedAt"])
+        self.assertEqual(self.run_week_validator(doc)["sampleCount"], 0)
+        reference["scoreEligible"] = True
+        with self.assertRaisesRegex(AssertionError, "reference must not be eligible"):
+            self.run_week_validator(doc)
 
     def test_wave_required_sample_without_wave_cannot_score(self):
         samples = self.samples(self.days({"showWave": True}))
