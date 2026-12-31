@@ -7,6 +7,7 @@ import copy
 from datetime import datetime, timedelta
 import io
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -32,11 +33,22 @@ class FixedClock(datetime):
 class ValidatorTimeContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.today = json.loads((ROOT / "weather_today.json").read_text(encoding="utf-8"))
-        cls.week = json.loads((ROOT / "weather_week.json").read_text(encoding="utf-8"))
+        # Use the actual last healthy provider batch, not the currently mutable
+        # operating files. Malformed timestamp tests must exercise eligible data;
+        # a total outage has no eligible records and cannot test that contract.
+        ref = "e46a5f09eee342b34933fe0a20537fabb32291af"
+        def read_batch(path):
+            return json.loads(subprocess.check_output(
+                ["git", "show", f"{ref}:{path}"], cwd=ROOT, encoding="utf-8"))
+        cls.today = read_batch("weather_today.json")
+        cls.week = read_batch("weather_week.json")
+        assert cls.today["status"] == cls.week["status"] == "ok"
+        assert cls.today["scoreEligibleCount"] == 241
+        assert cls.week["scoreEligibleSampleCount"] == 13496
+        assert cls.today["generatedAt"] == cls.week["generatedAt"] == "2026-12-31 01:58 KST"
         # Time-contract fixtures represent the saved batch. Registry completeness is tested separately.
         cls.fixture_runtime = [s for s in load_runtime_sites() if str(s['id']) in cls.today['sites']]
-        # Upstream outages may make some saved records ineligible; changing only time must preserve that state.
+        # The fixed normal batch makes malformed-time rejection non-vacuous.
         cls.expected_eligible = sum(item.get('scoreEligible') is True for item in cls.today['sites'].values())
         cls.expected_samples = sum(len(day.get('samples', [])) for site in cls.week['sites'].values()
                                    for day in site.get('days', {}).values())
