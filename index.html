@@ -5718,7 +5718,7 @@ function renderTodayPanel(){
   body.appendChild(topTitle);
   var basisInfo=document.createElement('div');
   basisInfo.className='todayRankBasis';
-  basisInfo.textContent='추천 기간: '+week.start+' ~ '+week.end+' · 기상: '+weeklyWeatherCoverageText(week)+(weatherWeek&&typeof weatherWeek.generatedAt==='string'&&weatherWeek.generatedAt?('('+(weatherWeek.status==='api_failed_no_data'?'갱신 시도 ':'예보 자료 생성 ')+weatherWeek.generatedAt+')'):'')+' · 조석: KHOA 예측자료';
+  basisInfo.textContent='추천 기간: '+week.start+' ~ '+week.end+' · 기상: '+weeklyWeatherCoverageText(week)+(weatherWeek&&typeof weatherWeek.generatedAt==='string'&&weatherWeek.generatedAt?(weatherWeek.status==='api_failed_no_data'?'(갱신 시도 '+weatherWeek.generatedAt+')':'(예보 자료 생성 '+weatherWeek.generatedAt+')'):'')+' · 조석: KHOA 예측자료';
   body.appendChild(basisInfo);
   if(!top.length){
     var none=document.createElement('div');
