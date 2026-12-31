@@ -19,6 +19,24 @@ const siteContext = vm.createContext({});
 vm.runInContext(HTML.match(/var siteData=([^\n]+);/)[0] + '\n' + HTML.match(/siteData=siteData\.concat\([\s\S]*?\);/)[0], siteContext);
 const RUNTIME = JSON.parse(JSON.stringify(siteContext.siteData));
 const actualWeek = JSON.parse(readFileSync(join(ROOT, 'weather_week.json'), 'utf8'));
+// Stable, real provider batch: 241 sites / 13,496 eligible samples, generated 2026-12-31 01:58 KST.
+// Operations data may legitimately be empty during an outage; it cannot be the input to a
+// regression requiring ten recommendations. Keep the normal and outage checks independent.
+const NORMAL_WEATHER_REF = 'e46a5f09eee342b34933fe0a20537fabb32291af';
+const NORMAL_WEATHER_NOW = '2026-12-31T02:05:00+09:00';
+function normalForecastFixture() {
+  const read = (path) => JSON.parse(execFileSync('git', ['show', NORMAL_WEATHER_REF + ':' + path],
+    { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 << 20 }));
+  const weatherWeek = read('weather_week.json');
+  assert.equal(weatherWeek.status, 'ok');
+  assert.equal(weatherWeek.generatedAt, '2026-12-31 01:58 KST');
+  assert.equal(weatherWeek.siteCount, 241);
+  assert.equal(weatherWeek.sampleCount, 13496);
+  assert.equal(weatherWeek.scoreEligibleSampleCount, 13496);
+  return {weatherWeek, tideMonth:read('tide_month.json'), notices:read('notices.json'),
+    now:NORMAL_WEATHER_NOW, month:12, siteData:RUNTIME};
+}
+
 
 /* index.html에서 함수 하나를 중괄호 균형으로 잘라온다. */
 function functionSource(name) {
@@ -557,11 +575,9 @@ test('전체 inline JavaScript 문법 정상', () => {
   assert.ok(count>=3);
 });
 
-test('실데이터 190곳의 가을 추천·선상 안전·score 무변경 및 보고', () => {
-  const before=JSON.stringify(actualWeek);
-  const api=loadApi({weatherWeek:actualWeek,siteData:RUNTIME,
-    tideMonth:JSON.parse(readFileSync(join(ROOT,'tide_month.json'),'utf8')),
-    notices:JSON.parse(readFileSync(join(ROOT,'notices.json'),'utf8'))});
+test('고정 정상 실데이터의 추천 10곳·선상 안전·score 무변경 및 보고', () => {
+  const state=normalForecastFixture(), normalWeek=state.weatherWeek, before=JSON.stringify(normalWeek);
+  const api=loadApi(state);
   const window=api.weeklyInfo();
   const entries=RUNTIME.map((s,i)=>{const e=api.weeklyRecommendationForSite(s,window);return e&&{...e,stableOrder:i};}).filter(Boolean);
   const fields=entries.filter(e=>e.axes.field&&!e.axes.pelagic).sort(api.autumnFieldRank);
@@ -579,13 +595,29 @@ test('실데이터 190곳의 가을 추천·선상 안전·score 무변경 및 �
     }
     if(e.axes.pelagic)assert.equal(api.weeklyPelagicSafety(e.sample),true);
   }
-  assert.equal(JSON.stringify(actualWeek),before);
+  assert.equal(JSON.stringify(normalWeek),before);
   if(process.env.AUTUMN_REPORT==='1')console.log(JSON.stringify({
-    generatedAt:actualWeek.generatedAt,checkedAt:new Date().toISOString(),window,
+    generatedAt:normalWeek.generatedAt,checkedAt:state.now,window,
     core:[7,8,10,15,20].map(id=>{const e=fields.find(e=>Number(e.site.id)===id);return {id,name:e?.site.name,date:e?.recommendationDate,time:e?.recommendationTime,score:e?.score,fieldRank:fields.indexOf(e)+1};}),
     top:top.map(e=>({id:e.site.id,name:e.site.name,type:api.autumnAxisLabel(e.axes),slot:e.selectedAxis,date:e.recommendationDate,time:e.recommendationTime,score:e.score,mandatory:e.isMandatory,reasons:e.reasons})),
     pelagic:{evaluated:ships.length,safeSites:safeSites.length,safeSamples:safeSamples.length,selected:top.filter(e=>e.axes.pelagic).map(e=>({name:e.site.name,...e.sample}))}
   },null,2));
+});
+
+test('전체 기상 장애: 보존된 이전 정상 예보는 활성 추천으로 승격되지 않는다', () => {
+  const state=normalForecastFixture(), original=state.weatherWeek;
+  const outage={...original,generatedAt:'2026-12-31 02:06 KST',status:'api_failed_no_data',
+    siteWithSamplesCount:0,unavailableSiteCount:original.siteCount,sampleCount:0,scoreEligibleSampleCount:0,
+    savedReferenceSiteCount:original.siteCount,savedReferenceLatestGeneratedAt:original.generatedAt,
+    sites:Object.fromEntries(Object.entries(original.sites).map(([id,site])=>[id,{
+      name:site.name,ruleKey:site.ruleKey,dataUnavailable:true,days:{},
+      savedReference:{generatedAt:original.generatedAt,startDate:original.startDate,endDate:original.endDate,
+        sourceType:'saved_reference',scoreEligible:false,days:site.days}
+    }]))};
+  const before=JSON.stringify(outage), api=loadApi({...state,weatherWeek:outage,now:'2026-12-31T02:07:00+09:00'});
+  assert.equal(api.todayRecommendedSites().length,0);
+  for(const site of RUNTIME)assert.equal(api.weeklyWeekSite(site),null);
+  assert.equal(JSON.stringify(outage),before);
 });
 
 test('추천 caution은 mandatory/점수와 무관하며 미확인은 별도 상태',()=>{
@@ -648,11 +680,10 @@ test('물때 mandatory 후보의 이유를 남기고 추천 목록에서만 caut
  assert.equal(api.todayRecommendedSites().length,1);
 });
 
-test('실데이터 caution 전후 비교와 동풍·공지 보존',()=>{
- const api=loadApi({siteData:RUNTIME,weatherWeek:actualWeek,
-  tideMonth:JSON.parse(readFileSync(join(ROOT,'tide_month.json'),'utf8')),
-  // 운영 공지의 교체·만료와 무관하게 청림 공지 연계의 안전 판정을 검증한다.
-  notices:[{siteId:50,published:true}]});
+test('고정 정상 실데이터 caution 전후 비교와 동풍·공지 보존',()=>{
+ const state=normalForecastFixture();
+ // 운영 공지의 교체·만료와 무관하게 청림 공지 연계의 안전 판정을 검증한다.
+ const api=loadApi({...state,notices:[{siteId:50,published:true}]});
  const entries=RUNTIME.map((s,i)=>{const e=api.weeklyRecommendationForSite(s,api.weeklyInfo());return e&&{...e,stableOrder:i};}).filter(Boolean);
  const before=api.autumnBalancedRecommendations(entries),after=api.todayRecommendedSites();
  const site=entries.find(e=>String(e.site.id)==='50');
@@ -666,7 +697,7 @@ test('실데이터 caution 전후 비교와 동풍·공지 보존',()=>{
  if(api.weeklyRecommendationIsSafe(site)===false)assert.ok(!after.some(e=>e.site.id===site.site.id));
  if(process.env.CAUTION_REPORT==='1'){
   const describe=e=>({id:e.site.id,name:e.site.name,type:api.autumnAxisLabel(e.axes),date:e.recommendationDate,time:e.recommendationTime,score:e.score,mandatory:e.isMandatory,caution:api.todayWeatherCautionNote(e.today),slot:e.selectedAxis});
-  console.log(JSON.stringify({generatedAt:actualWeek.generatedAt,cheongrim:describe(site),before:before.map(describe),after:after.map(describe),added:after.filter(e=>!before.some(b=>b.site.id===e.site.id)).map(describe)},null,2));
+  console.log(JSON.stringify({generatedAt:state.weatherWeek.generatedAt,cheongrim:describe(site),before:before.map(describe),after:after.map(describe),added:after.filter(e=>!before.some(b=>b.site.id===e.site.id)).map(describe)},null,2));
  }
 });
 
